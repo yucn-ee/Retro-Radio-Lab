@@ -52,13 +52,13 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: `npm run test` passes with these tests.
     - _Requirements: 3.3, 3.4, 4.2, 4.5, 5.1_
 
-- [ ] 4. Offline render helpers
-  - [ ] 4.1 Implement `src/audio/offline.ts`
+- [x] 4. Offline render helpers
+  - [x] 4.1 Implement `src/audio/offline.ts`
     - `StageError(stage, cause)`, `ConfigError`, `assertFinite(stage, buf)`, and `renderOffline(stage, config, build)` that creates the `OfflineAudioContext` with `sampleRate: 48000`, awaits `startRendering()`, and wraps a rejection as `StageError(stage)`.
     - Done when: `npm run typecheck` passes.
     - _Requirements: 1.3, 10.1, 10.4, 10.5, 10.8_
 
-  - [ ] 4.2 Unit tests for helpers
+  - [x] 4.2 Unit tests for helpers
     - Create `tests/unit/offline.test.ts`: `assertFinite` throws naming the stage for NaN, +Infinity and -Infinity and passes finite buffers; `renderOffline` with a stub context that rejects yields `StageError` carrying the stage name; awaits happen in order with a resolving stub.
     - Done when: `npm run test` passes with these tests.
     - _Requirements: 10.4, 10.5, 10.6, 10.7, 10.8_

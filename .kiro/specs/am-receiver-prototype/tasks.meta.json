@@ -116,6 +116,35 @@
         "executionId": "063ee702-96fb-4643-b76e-ad90e1a32673",
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795086531575
+      },
+      {
+        "executionId": "94956283-e689-4454-aea9-4aaf6f527e10",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795089376972
+      },
+      {
+        "executionId": "94956283-e689-4454-aea9-4aaf6f527e10",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795089815407
+      }
+    ],
+    "4.2 Unit tests for helpers": [
+      {
+        "executionId": "e817fe72-2ba9-49ad-ae09-47f4a2b2544a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795090099180
+      },
+      {
+        "executionId": "e817fe72-2ba9-49ad-ae09-47f4a2b2544a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795090339121
+      }
+    ],
+    "4. Offline render helpers": [
+      {
+        "executionId": "e817fe72-2ba9-49ad-ae09-47f4a2b2544a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795090339207
       }
     ]
   }

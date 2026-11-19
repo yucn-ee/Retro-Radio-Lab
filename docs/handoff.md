@@ -1,14 +1,14 @@
-# Handoff
+﻿# Handoff
 
 ## Current state
 
-- Spec `am-receiver-prototype`: tasks 1.x, 2.x and 3.x done (3.2 tests written; the tasks.md checkbox is left to the orchestrator). Vite + TypeScript (strict) + Vitest scaffold works; `src/config/frequencyPlan.ts` holds the frequency plan; `src/state/receiverState.ts` holds Receiver_State; `src/dsp/sos.ts` holds the SOS designs (bandpass, low-pass, high-pass) and `sosResponse`; `tests/unit/receiverState.test.ts` has 68 example tests; `tests/unit/sos.test.ts` has 14 tests (closed-form and Jury-stability independent checks).
-- Last results: typecheck exit 0; test exit 0 (4 files, 90 tests); build exit 0.
+- Spec `am-receiver-prototype`: tasks 1.x, 2.x, 3.x and 4.x (4.1, 4.2) done (the tasks.md checkboxes are left to the orchestrator); `src/audio/offline.ts` holds StageError, ConfigError, assertFinite and renderOffline (injectable context factory); `tests/unit/offline.test.ts` has 27 Node stub tests. Vite + TypeScript (strict) + Vitest scaffold works; `src/config/frequencyPlan.ts` holds the frequency plan; `src/state/receiverState.ts` holds Receiver_State; `src/dsp/sos.ts` holds the SOS designs (bandpass, low-pass, high-pass) and `sosResponse`; `tests/unit/receiverState.test.ts` has 68 example tests; `tests/unit/sos.test.ts` has 14 tests (closed-form and Jury-stability independent checks).
+- Last results (after 4.2): typecheck exit 0; test exit 0 (5 files, 117 tests); build exit 0.
 - Installed: vite 8.3.8, typescript 5.9.3, vitest 5.1.1. `npm.cmd install` is already done.
 
 ## Git state
 
-- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit 78f85b1. Task 3.1 and 3.2 changes are uncommitted (`git status --short`: modified tasks.md, tasks.meta.json, development-log.md, handoff.md; untracked `src/dsp/`, `tests/unit/sos.test.ts`). The developer commits and pushes; the agent does not.
+- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit 594c5cb. Tasks 4.1 and 4.2 changes are uncommitted (`git status --short`: new `src/audio/`, new `tests/unit/offline.test.ts`; modified development-log.md, handoff.md, and the spec's tasks.md / tasks.meta.json). The developer commits and pushes; the agent does not.
 
 ## How to run
 
@@ -29,11 +29,12 @@ Run from the project root. Use `npm.cmd`, not `npm`.
 
 ## Still to verify
 
+- Task 5.3: first real browser `OfflineAudioContext` render (4.2 covers only Node stubs).
 - Task 10: browser `IIRFilterNode.getFrequencyResponse` versus the analytic `sosResponse`, and float32 effects between nodes. All filter values so far are TypeScript analytic (double precision).
 
 ## Next task
 
-- 4.1 Implement `src/audio/offline.ts`. Not started.
+- 5.1 Implement `src/audio/synthesis.ts`. Not started.
 
 ## Open items / risks
 

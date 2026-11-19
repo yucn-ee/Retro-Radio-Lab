@@ -159,3 +159,42 @@ Values below are the TypeScript analytic frequency response (double precision); 
 Real-pole pairing: 500-20000 Hz with 3 sections has 1 section with a real-pole pair (max radius 0.9681). 100-23000 Hz with 3 sections also has 1 (max radius 0.9935). 100-23000 Hz with 2 sections has none, so it was replaced. Both cases have finite coefficients, poles inside the unit circle, 0 dB (within 0.01 dB) at the warped centre and -3.01 dB (within 0.05 dB) at both edges. The test asserts that at least one real-pole section exists.
 
 Commands (logs in `.tmp-logs/task32-*.log`): `npm.cmd run typecheck` exit 0; `npm.cmd run test` exit 0 (4 files, 90 tests passed); `npm.cmd run build` exit 0. The first typecheck failed (exit 2) because `node:fs` has no type declarations (no @types/node); the file logging was replaced by `console.log`.
+
+## Task 4.1: Offline rendering helpers
+
+Created `src/audio/offline.ts`. No other module was changed.
+
+- Exports: `StageError(stage, cause?, detail?)`, `ConfigError`, `assertFinite(stage, buf)`, `renderOffline(stage, config, build, options?)`, plus the types `RenderConfig`, `RenderOptions`, `OfflineContextLike`.
+- `StageError`: `name = "StageError"`, readonly `stage`, original error kept in `cause` (also passed via `ErrorOptions`); message is `Stage "<stage>" failed: <original message>`.
+- `assertFinite`: throws `StageError(stage)` naming the first NaN/Infinity sample index.
+- `renderOffline`: sample rate is fixed to `FS` (48 kHz) and not caller-configurable; context options are `{ numberOfChannels, length: lengthSamples, sampleRate: FS }` (default 1 channel).
+  - Invalid `lengthSamples` (not a positive integer) or `numberOfChannels` (not an integer >= 1) throw `ConfigError`, not wrapped, before any context is created.
+  - Errors thrown by `build`, by context creation, or by `startRendering()`, and a result whose sample rate or length differs from the request, become `StageError(stage, cause)`. A `StageError` of the same stage is rethrown as is.
+- Testability: `options.createContext` is an injectable factory. The default `new OfflineAudioContext(o)` is resolved at call time, so importing the module in Node does not touch the global.
+- Commands: `npm.cmd run typecheck` exit 0; `npm.cmd run test` exit 0 (4 files, 90 tests, unchanged); `npm.cmd run build` exit 0 (4 modules; `offline.ts` is not imported yet).
+- No browser render has been executed yet. Real `OfflineAudioContext` behaviour is first exercised in task 5.3.
+
+### Task 4.2: Unit tests for helpers
+
+File created: `tests/unit/offline.test.ts` (27 new tests; `src/audio/offline.ts` was not changed, no bug found).
+
+Coverage:
+
+- `assertFinite` (5): finite buffers (empty, 0, -0, ±1e30) pass; NaN, +Infinity and -Infinity at index 3 throw `StageError` (also `instanceof Error`) with the stage name and index in the message.
+- Context options (2): factory receives exactly `{ numberOfChannels, length, sampleRate: 48000 }` (also equal to `FS`); default channels 1, explicit 4 passed through.
+- Config validation (8): `lengthSamples` 0, -1, 1.5, NaN, Infinity and `numberOfChannels` 0, 1.5, -1 reject with `ConfigError` (not `StageError`); the factory is never called.
+- Ordering and success (3): async build finishes before `startRendering` (log `create, build:start, build:end, startRendering`); synchronous build; `startRendering` called once; `build` gets the created context; the resolved buffer is returned by identity.
+- Failures (5): throwing factory, sync throwing build, rejected build promise, rejecting `startRendering` (build already ran), non-Error rejection. Each yields `StageError` with the stage name, `cause` identical to the original and the original message in the text.
+- Output mismatch (2): sample rate 44100, and length N-1, give `StageError` with `cause` undefined.
+- Wrapping (2): same-stage `StageError` is rethrown as the same instance; a `StageError` from a different stage is wrapped (outer stage = renderOffline stage, cause = inner error).
+- Default factory (1): with no global `OfflineAudioContext` in Node and no `createContext`, the result is a `StageError` caused by a `ReferenceError`. No globals are modified.
+
+Stub approach: a local `harness()` builds a plain object with a `vi.fn` `startRendering` and a `vi.fn` factory that append to an event log. Fakes are cast locally (`as unknown as OfflineAudioContext` / `AudioBuffer`); production types were not widened.
+
+Commands (run with `npm.cmd`, output redirected to `.tmp-logs`):
+
+- `npm.cmd run typecheck`: exit 0 (first run exit 2 on mock typing in the test file, fixed with `Mock<...>` types).
+- `npm.cmd run test`: exit 0, 5 files, 117 tests passed (90 before + 27 new).
+- `npm.cmd run build`: exit 0.
+
+These are Node stub tests. The real browser `OfflineAudioContext` is first exercised in task 5.3.
