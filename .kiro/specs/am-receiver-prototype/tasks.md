@@ -63,7 +63,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: `npm run test` passes with these tests.
     - _Requirements: 10.4, 10.5, 10.6, 10.7, 10.8_
 
-- [ ] 5. AM signal synthesis
+- [x] 5. AM signal synthesis
   - [x] 5.1 Implement `src/audio/synthesis.ts`
     - `StationConfig` validation (`m` finite and in [0, 1], else `ConfigError`; carrier and sideband below Nyquist), `renderSynthesis(stations, lengthSamples)`.
     - Per station: carrier `OscillatorNode` with a `PeriodicWave` carrying phase, `GainNode amGain` (`gain = A_c`), modulator (tone `OscillatorNode` or buffer source) into `GainNode depth` (`gain = A_c·m`) connected to `amGain.gain`. Both stations connect to the destination so native summing gives the composite. Station enable flags. Render length 48000 samples for tone tests.
@@ -75,7 +75,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: `npm run test` passes with these tests.
     - _Requirements: 1.6_
 
-  - [ ] 5.3 Temporary console check from the page
+  - [x] 5.3 Temporary console check from the page
     - Edit `src/main.ts` and `index.html` to add a "Synthesis check" button that renders both stations and logs: composite length 48000, `sampleRate` 48000, peak ≤ 0.9, all values finite.
     - Done when: the developer clicks the button in a local browser and the console shows these values, or the logged values are confirmed by the developer.
     - _Requirements: 1.3, 1.4, 1.5, 10.4_

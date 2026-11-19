@@ -216,3 +216,22 @@ File created: `tests/unit/synthesis.test.ts` (57 new tests). One source change i
 - Stub tests (clearly graph wiring only): the factory is called once with `{ numberOfChannels: 1, length: 48000, sampleRate: 48000 }` and the result is the stub's buffer; 2 oscillators are created per enabled tone station (4 for defaults, 2 with B disabled, frequencies 1000 and 8000); amGain value = A_c and depth gain = A_c*m; PeriodicWave arrays are [0, sin phi] and [0, cos phi] (phi = 0 and pi/2) with `disableNormalization: true`; a rejecting `startRendering` becomes `StageError` with stage "synthesis" and the original `cause`.
 - Commands (`npm.cmd`, output in `.tmp-logs`): `typecheck` exit 0; `test` exit 0, 6 files, 174 tests passed (117 before + 57 new); `build` exit 0.
 - Not verified: the stub tests do not check the AM waveform, its peak, or the sideband positions. Those stay unverified until task 5.3 (browser render) and 10.1.
+
+### Task 5.3 (code part): Temporary console check from the page
+Browser check NOT yet run; awaiting the developer's console result.
+- Files changed: `index.html` (button `#synthesis-check` and `<pre id="synthesis-result">`), `src/main.ts` (click wiring), new `src/verify/synthesisCheck.ts` (pure logic), new `tests/unit/synthesisCheck.test.ts` (4 tests; an addition beyond the task text, to support the check).
+- Check logic: on click (ignored while running; button disabled until `finally`), `renderSynthesis(defaultStations(), TONE_RENDER_SAMPLES)` runs on a real `OfflineAudioContext`; `summarizeSynthesis` computes sampleRate, length, numberOfChannels, peak (max |x| over finite samples of channel 0), finite, firstNonFiniteIndex. Nothing runs on page load except wiring; status shows "Ready". No FFT (task 10.1).
+- PASS criteria: sampleRate = 48000, length = 48000, numberOfChannels = 1, all samples finite, peak <= 0.9 + 1e-6. `PEAK_TOLERANCE = 1e-6` covers float32 rounding of the 0.9 design bound (sum of A_c*(1+m)). Each failed condition adds a reason string.
+- Logging: `console.info("[synthesis-check]", summary)` (summary includes `navigator.userAgent`), then `console.info("[synthesis-check] PASS")` or `console.error("[synthesis-check] FAIL", reasons)`. The same summary is shown as JSON in the page.
+- Error classification: `ConfigError` logs `{ type, message }`; `StageError` logs `{ type, stage, message, cause }`; anything else logs `{ type: "other", message, cause }`, all via `console.error("[synthesis-check] ERROR", ...)`.
+- Commands (`npm.cmd`, logs in `.tmp-logs/task53-*.log`): `typecheck` exit 0; `test` exit 0, 7 files, 178 tests passed (174 + 4 new); `build` exit 0, 8 modules transformed (was 4).
+- Browser check NOT yet run; awaiting the developer's console result.
+
+### Task 5.3 (browser part): developer result
+
+- Run by the developer in Chrome 157 on Windows, real `OfflineAudioContext` (no stub), button "Synthesis check", default stations A and B enabled. Page showed PASS.
+- Console values: sampleRate 48000, length 48000, numberOfChannels 1, peak 0.7613749504089355, finite true, firstNonFiniteIndex null, pass true, reasons [].
+- All 5.3 criteria met: sampleRate = 48000, length = 48000, peak <= 0.9 (+1e-6 tolerance), all samples finite.
+- Why the peak is about 0.76 and not 0.90: 0.90 is the analytic bound sum of A_c(1 + m) over both stations. With carrier phase 0, the 8 kHz (fs/6) and 16 kHz (fs/3) carriers are only sampled at the values 0 and +/-sin(60 deg) = +/-0.866, so the sampled composite cannot exceed 0.9 x 0.866 = 0.779; the two envelopes also do not peak on the same sample. 0.761 is consistent with this and is not a defect.
+- Not verified by this check: carrier and sideband positions (FFT, task 10.1), the receiver chain, demodulation quality, adjacent-channel rejection. Task 5.3 confirms only that the real browser render produces a finite 48 kHz mono buffer of the right length within the peak bound.
+- No code changed in this step; only task status and docs were updated.

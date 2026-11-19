@@ -170,6 +170,25 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795118692034
       }
+    ],
+    "5.3 Temporary console check from the page": [
+      {
+        "executionId": "f03ab335-69a9-4fd6-b2fe-ecc4b32be06d",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795119154047
+      },
+      {
+        "executionId": "d70e4788-a771-48d9-89c0-15eeb83ca3b8",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795120408379
+      }
+    ],
+    "5. AM signal synthesis": [
+      {
+        "executionId": "d70e4788-a771-48d9-89c0-15eeb83ca3b8",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795120408487
+      }
     ]
   }
 }
