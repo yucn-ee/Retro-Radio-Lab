@@ -41,13 +41,13 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: `npm run test` passes with these tests.
     - _Requirements: 3.1, 3.5, 3.6_
 
-- [ ] 3. SOS filter design module
-  - [ ] 3.1 Implement `src/dsp/sos.ts`
+- [x] 3. SOS filter design module
+  - [x] 3.1 Implement `src/dsp/sos.ts`
     - `Sos` type, cookbook low-pass/high-pass sections with linear Q (Q tables from the design), Butterworth bandpass design (prototype poles, bandpass transform, bilinear with prewarping, normalised at the warped geometric centre), `sosResponse` analytic magnitude and phase.
     - Done when: `npm run typecheck` passes.
     - _Requirements: 3.3, 3.4, 4.1, 4.2, 4.8_
 
-  - [ ] 3.2 Unit tests for the filter designs
+  - [x] 3.2 Unit tests for the filter designs
     - Create `tests/unit/sos.test.ts`: 4-section A and B bandpass poles inside the unit circle; -3 dB edges at 5500/10500 Hz and 13500/18500 Hz within ±0.05 dB; analytic ACR about 43.5 dB (within 1 dB) for both tunings; detector LPF (4th-order, 2500 Hz), DC-block HPF (2nd-order, 20 Hz) and speech pre-filter (8th-order, 1700 Hz) attenuation values match the design table within 0.1 dB.
     - Done when: `npm run test` passes with these tests.
     - _Requirements: 3.3, 3.4, 4.2, 4.5, 5.1_

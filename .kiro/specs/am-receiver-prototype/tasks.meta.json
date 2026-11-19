@@ -74,6 +74,49 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795084599850
       }
+    ],
+    "3.1 Implement `src/dsp/sos.ts`": [
+      {
+        "executionId": "73c022fa-869b-467e-bc8d-3238b3235993",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795084920148
+      },
+      {
+        "executionId": "73c022fa-869b-467e-bc8d-3238b3235993",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795085168324
+      }
+    ],
+    "3.2 Unit tests for the filter designs": [
+      {
+        "executionId": "c929adbd-e62c-4a9f-806b-b599d470e014",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795085350549
+      },
+      {
+        "executionId": "c929adbd-e62c-4a9f-806b-b599d470e014",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795086248066
+      }
+    ],
+    "3. SOS filter design module": [
+      {
+        "executionId": "c929adbd-e62c-4a9f-806b-b599d470e014",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795086248144
+      }
+    ],
+    "4.1 Implement `src/audio/offline.ts`": [
+      {
+        "executionId": "063ee702-96fb-4643-b76e-ad90e1a32673",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795086502138
+      },
+      {
+        "executionId": "063ee702-96fb-4643-b76e-ad90e1a32673",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795086531575
+      }
     ]
   }
 }

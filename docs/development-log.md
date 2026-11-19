@@ -103,3 +103,59 @@ Commands (output redirected to `.tmp-logs/task22-*.log`, read from file):
 - `npm.cmd run build`: exit 0, 4 modules transformed.
 
 Known risk: a throwing subscriber propagates out of `set()` after commit and later subscribers are skipped; to be handled during UI integration. No test locks this behaviour in.
+
+### Task 3.1: SOS filter design and analysis (`src/dsp/sos.ts`)
+Files: `src/dsp/sos.ts` (new). Pure TypeScript, double precision, no Web Audio, Node APIs or dependencies.
+Implemented: `Sos` type; `designButterworthBandpass(fs, f1, f2, sections)`; `designButterworthLowpass(fs, fc, order)`; `designButterworthHighpass(fs, fc, order)`; `sosResponse(sos, fs, freqsHz)` (magDb floored at |H| = 1e-300, phase wrapped to (-pi, pi]); small helpers `butterworthQs(order)` and `maxPoleRadius(sos)`.
+Method:
+- Bandpass: edge prewarp, prototype poles exp(j pi (2k+N-1)/(2N)), low-pass to band-pass transform, bilinear transform. One pole of each conjugate pair per section, numerator [1, 0, -1], gain normalised to 0 dB at the warped geometric centre with g^(1/N) per section. Throws `Error` if any pole radius >= 1 or the section count is not N.
+- Low-pass/high-pass: RBJ cookbook sections with linear Q, Q_k = 1 / (2 sin(pi (2k-1) / (2 order))), sorted ascending. The `BiquadFilterNode` Q-in-dB pitfall is noted in the file header.
+Validation (`RangeError`): non-finite or non-positive fs; bandpass edges not satisfying 0 < f1 < f2 < fs/2; sections not an integer >= 1; cutoff not in (0, fs/2); order not a positive even integer.
+Self-check (analytic, double precision, not measured in the browser). A temporary file `tests/unit/_tmp_sos_check.test.ts` was created, run once, and deleted. No permanent tests (those are task 3.2).
+
+| Quantity | Design-document prediction | Analytic value computed by sos.ts |
+|---|---|---|
+| Q values, orders 2/4/8 | table in design | identical to 7 decimals |
+| 4-section bandpass max pole radius | 0.9080 | 0.9080 (A and B) |
+| 3 / 5 / 6 section max pole radius | 0.8789 / 0.9258 / 0.9378 | 0.8789 / 0.9258 / 0.9378 |
+| -3 dB band A (4 sections) | 5500-10500 Hz | 5499.9-10500.4 Hz (0.5 Hz search grid) |
+| -3 dB band B (4 sections) | 13500-18500 Hz | 13499.5-18500.5 Hz (0.5 Hz search grid) |
+| Gain at warped centre | 0 dB | 0.0000 dB |
+| ACR(A), ACR(B), 4 sections | 43.50 dB | 43.50 dB, 43.50 dB |
+| ACR 3 / 5 / 6 sections | 32.62 / 54.37 / 65.24 dB | 32.62 / 54.37 / 65.24 dB |
+| LPF 4th order 2500 Hz: 2500 / 8000 / 16000 Hz | -3.01 / -43.5 / -81.7 dB | -3.01 / -43.50 / -81.66 dB |
+| HPF 2nd order 20 Hz: 20 / 100 Hz | -3.01 / -0.007 dB | -3.010 / -0.007 dB |
+| Speech LPF 8th order 1700 Hz: 1500 / 1700 / 2000 / 2500 / 5500 Hz | -0.54 / -3.01 / -11.7 / -27.1 / -84.4 dB | -0.54 / -3.01 / -11.71 / -27.14 / -84.39 dB |
+
+All values agree with the design within tolerance. Extra: a wide band (500-20000 Hz, 3 sections) designs without error (pole radius 0.9681), exercising the real-pole pairing path.
+Commands (output redirected to `.tmp-logs/task31-*.log`, read from file):
+- `npm.cmd run typecheck`: exit 0.
+- `npm.cmd run test`: exit 0, 3 files, 76 tests passed (after the temporary check file was deleted).
+- `npm.cmd run build`: exit 0, 4 modules transformed (sos.ts is not imported yet).
+
+## Task 3.2: Unit tests for the filter designs
+
+Created `tests/unit/sos.test.ts` with 14 tests (total suite: 4 files, 90 tests). `src/dsp/sos.ts` was not modified.
+
+Independent-check method: expectations come from the design-document tables and closed-form theory, not from the function under test.
+- Bandpass: closed form |H|^2 = 1/(1 + ((W^2 - W0^2)/(W B))^(2N)) with prewarped edges, compared with `sosResponse` within 0.01 dB (A at 3000, 5500, 8000, 10500, 14000, 16000, 20000 Hz; B at 6 frequencies).
+- Low-pass/high-pass: closed forms 1/(1 + (W/Wc)^(2N)) and 1/(1 + (Wc/W)^(2N)), within 0.01 dB.
+- `sosResponse` versus a direct e^{jw} polynomial evaluation at 6200 Hz (9 decimals).
+- Stability: Jury triangle (|a2| < 1, |a1| < 1 + a2) and quadratic-formula roots computed in the test; `maxPoleRadius` compared with 0.9080 (within 1e-3).
+
+Values below are the TypeScript analytic frequency response (double precision); not a browser IIRFilterNode measurement (task 10).
+
+| Quantity | Design value | Analytic value |
+|---|---|---|
+| A gain at 7 / 8 / 9 kHz | -0.000 / 0 / -0.009 dB | -0.0003 / -0.0000 / -0.0092 dB |
+| B gain at 14.6 / 16 / 17.4 kHz | -0.079 / 0 / -0.010 dB | -0.0793 / -0.0000 / -0.0104 dB |
+| Edge gains (5500, 10500, 13500, 18500 Hz) | -3.0103 dB | -3.0103 dB each |
+| ACR(A), ACR(B) | 43.50 dB (min 30 dB) | 43.495 dB, 43.495 dB |
+| Max pole radius A, B | 0.9080 | 0.90796, 0.90796 |
+| LPF4/2500: 2000 / 2500 / 8000 / 16000 Hz | -0.66 / -3.01 / -43.5 / -81.7 dB | -0.658 / -3.010 / -43.495 / -81.665 dB |
+| HPF2/20: 20 / 100 Hz | -3.01 / -0.007 dB | -3.0103 / -0.0069 dB |
+| Speech LPF8/1700: 1500 / 1700 / 2000 / 2500 / 5500 Hz | -0.54 / -3.01 / -11.7 / -27.1 / -84.4 dB | -0.542 / -3.010 / -11.707 / -27.143 / -84.394 dB |
+
+Real-pole pairing: 500-20000 Hz with 3 sections has 1 section with a real-pole pair (max radius 0.9681). 100-23000 Hz with 3 sections also has 1 (max radius 0.9935). 100-23000 Hz with 2 sections has none, so it was replaced. Both cases have finite coefficients, poles inside the unit circle, 0 dB (within 0.01 dB) at the warped centre and -3.01 dB (within 0.05 dB) at both edges. The test asserts that at least one real-pole section exists.
+
+Commands (logs in `.tmp-logs/task32-*.log`): `npm.cmd run typecheck` exit 0; `npm.cmd run test` exit 0 (4 files, 90 tests passed); `npm.cmd run build` exit 0. The first typecheck failed (exit 2) because `node:fs` has no type declarations (no @types/node); the file logging was replaced by `console.log`.
