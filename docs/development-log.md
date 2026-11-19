@@ -47,3 +47,20 @@ Notes:
 - Checked against the approved `requirements.md` (Req 3.2: no LO or mixing stage; Frequency Plan: AudioWorklet decided after measurement) and `design.md` (direct BPF architecture; AudioWorklet only as a candidate / last-resort filter option). Both edits are consistent. No requirement, design, task or DSP change.
 - `docs/project-brief.md` (Technical Stack table): AudioWorklet marked optional / future consideration; Milestone 1 uses OfflineAudioContext.
 - `.kiro/steering/project-rules.md` (DSP Correctness Rule 1): "mixing/tuning" replaced with "tunable band-pass frequency selection"; states that Milestone 1 uses no mixer, BFO or local-oscillator mixing, and other receiver architectures may be evaluated separately later. No requirement, design, task or DSP change.
+
+## 2026-11-19
+
+### Task 1.3: Frequency plan constants
+
+Files created:
+
+- `src/config/frequencyPlan.ts`: `FS` 48000, `NYQUIST_HZ`, carriers 8000/16000, tones 1000/1400, `CARRIER_AMPLITUDE` 0.25, `MOD_INDEX` 0.8, `BASEBAND_LIMIT_HZ` 2000, analysis window 4800..28799 inclusive (`ANALYSIS_WINDOW_LENGTH` 24000), `BPF_DEFAULT_BANDWIDTH_HZ` 5000, a `STATIONS` table, derived helpers `sidebandsHz` and `bpfEdgesHz`, and `isBelowNyquist` / `assertBelowNyquist` (strictly below fs/2, finite, non-negative; the assert throws `RangeError` with the label). Header comment records the scaled-simulation note (8/16 kHz are audio-band proxies at 48 kHz, 530-1700 kHz is background only, not IF because no mixer).
+- `tests/unit/frequencyPlan.test.ts`: carriers, derived sidebands (7000/9000, 14600/17400), BPF edges for tunings A and B (5500/10500, 13500/18500) below Nyquist; helper rejects 24000, above, negative, NaN; window length 24000 starting at 100 ms; integer tone cycles (500 and 700) in the window.
+
+Commands (output redirected to `.tmp-logs/task13-*.log`, read from file):
+
+- `npm.cmd run typecheck`: exit 0.
+- `npm.cmd run test`: exit 0, 2 files, 8 tests passed (7 new + 1 smoke).
+- `npm.cmd run build`: exit 0, 4 modules transformed.
+
+Issue: foreground terminal output was garbled again, so results were read from the log files.

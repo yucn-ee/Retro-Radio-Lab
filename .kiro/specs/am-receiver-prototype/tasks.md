@@ -8,7 +8,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
 
 ## Tasks
 
-- [ ] 1. Project setup
+- [x] 1. Project setup
   - [x] 1.1 Blocking check: confirm Node.js LTS is installed
     - Run `node --version` and `npm --version`.
     - If either is missing, STOP and ask the developer to install Node.js LTS or to explicitly approve its installation. Do not install software or change system settings without explicit permission.
@@ -23,7 +23,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: `npm run typecheck`, `npm run test` (passes with a trivial smoke test or no-tests allowed), and `npm run build` succeed.
     - _Requirements: none (project infrastructure, steering Technology Constraints)_
 
-  - [ ] 1.3 Frequency plan constants
+  - [x] 1.3 Frequency plan constants
     - Create `src/config/frequencyPlan.ts` with `FS = 48000`, Nyquist, carriers 8000/16000, tones 1000/1400, `A_c = 0.25`, `m = 0.80`, baseband limit 2000, analysis window `[4800, 28799]`, BPF default bandwidth 5000, with a comment recording the scaled-simulation note.
     - Add a Nyquist check helper and a unit test `tests/unit/frequencyPlan.test.ts` asserting all carriers, sidebands and BPF edges are below Nyquist.
     - Done when: `npm run test` and `npm run typecheck` pass.

@@ -2,8 +2,12 @@
 
 ## Current state
 
-- Spec `am-receiver-prototype`: tasks 1.1 and 1.2 done. Vite + TypeScript (strict) + Vitest scaffold works.
+- Spec `am-receiver-prototype`: tasks 1.1, 1.2 and 1.3 done. Vite + TypeScript (strict) + Vitest scaffold works; `src/config/frequencyPlan.ts` holds the frequency plan constants and Nyquist helpers.
 - Installed: vite 8.3.8, typescript 5.9.3, vitest 5.1.1. `npm.cmd install` is already done.
+
+## Git state
+
+- Repo is on `main`, origin `https://github.com/yucn-ee/rrl.git`. Changes from task 1.3 are uncommitted. The developer commits and pushes; the agent does not.
 
 ## How to run
 
@@ -17,15 +21,15 @@ Run from the project root. Use `npm.cmd`, not `npm`.
 ## Environment notes
 
 - PowerShell Execution Policy blocks `npm.ps1`; use `npm.cmd`. Policy is unchanged.
-- Do not use `-ExecutionPolicy Bypass`, change the Execution Policy, or elevate privileges. Task 1.2 helper scripts used a one-off per-process bypass; see `docs/development-log.md`. Report terminal problems to the developer first.
+- Do not use `-ExecutionPolicy Bypass`, change the Execution Policy, or elevate privileges. Report terminal problems to the developer first.
+- Foreground terminal output can be garbled; redirect to `.tmp-logs/*.log` and read the file (include the exit code).
 - Not installed: Playwright, fast-check, Python packages.
 - `.tmp-logs/` holds temporary command logs and is git-ignored.
 
 ## Next task
 
-- 1.3 Frequency plan constants (`src/config/frequencyPlan.ts` and `tests/unit/frequencyPlan.test.ts`). Not started.
+- 2.1 Implement `src/state/receiverState.ts`. Not started.
 
 ## Open items
 
-- No git repository yet. The developer will create the GitHub repository and make the first commit. The agent does not commit or push.
-- requirements.md AudioWorklet wording: resolved. AudioWorklet is a candidate to be decided after measuring continuous tuning in a later milestone.
+- None.
