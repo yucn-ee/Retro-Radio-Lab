@@ -64,13 +64,13 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - _Requirements: 10.4, 10.5, 10.6, 10.7, 10.8_
 
 - [ ] 5. AM signal synthesis
-  - [ ] 5.1 Implement `src/audio/synthesis.ts`
+  - [x] 5.1 Implement `src/audio/synthesis.ts`
     - `StationConfig` validation (`m` finite and in [0, 1], else `ConfigError`; carrier and sideband below Nyquist), `renderSynthesis(stations, lengthSamples)`.
     - Per station: carrier `OscillatorNode` with a `PeriodicWave` carrying phase, `GainNode amGain` (`gain = A_c`), modulator (tone `OscillatorNode` or buffer source) into `GainNode depth` (`gain = A_c·m`) connected to `amGain.gain`. Both stations connect to the destination so native summing gives the composite. Station enable flags. Render length 48000 samples for tone tests.
     - Done when: `npm run typecheck` passes.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6_
 
-  - [ ] 5.2 Unit tests for station configuration
+  - [x] 5.2 Unit tests for station configuration
     - Create `tests/unit/synthesis.test.ts`: `m > 1.0` and non-finite `m` throw `ConfigError`; `m = 1.0` and `m = 0.8` accepted; a sideband at or above Nyquist is rejected.
     - Done when: `npm run test` passes with these tests.
     - _Requirements: 1.6_

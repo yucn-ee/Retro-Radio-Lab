@@ -146,6 +146,30 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795090339207
       }
+    ],
+    "5.1 Implement `src/audio/synthesis.ts`": [
+      {
+        "executionId": "fda40d68-0957-4f27-be49-02c178e14aa9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795116630865
+      },
+      {
+        "executionId": "fda40d68-0957-4f27-be49-02c178e14aa9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795118165712
+      }
+    ],
+    "5.2 Unit tests for station configuration": [
+      {
+        "executionId": "1093b904-7abf-4ef6-ba06-f450f9e17fac",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795118344872
+      },
+      {
+        "executionId": "1093b904-7abf-4ef6-ba06-f450f9e17fac",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795118692034
+      }
     ]
   }
 }

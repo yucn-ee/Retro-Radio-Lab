@@ -1,14 +1,14 @@
-﻿# Handoff
+# Handoff
 
 ## Current state
 
-- Spec `am-receiver-prototype`: tasks 1.x, 2.x, 3.x and 4.x (4.1, 4.2) done (the tasks.md checkboxes are left to the orchestrator); `src/audio/offline.ts` holds StageError, ConfigError, assertFinite and renderOffline (injectable context factory); `tests/unit/offline.test.ts` has 27 Node stub tests. Vite + TypeScript (strict) + Vitest scaffold works; `src/config/frequencyPlan.ts` holds the frequency plan; `src/state/receiverState.ts` holds Receiver_State; `src/dsp/sos.ts` holds the SOS designs (bandpass, low-pass, high-pass) and `sosResponse`; `tests/unit/receiverState.test.ts` has 68 example tests; `tests/unit/sos.test.ts` has 14 tests (closed-form and Jury-stability independent checks).
-- Last results (after 4.2): typecheck exit 0; test exit 0 (5 files, 117 tests); build exit 0.
+- Spec `am-receiver-prototype`: tasks 1.x, 2.x, 3.x, 4.x, 5.1 and 5.2 done; `src/audio/synthesis.ts` (StationConfig, validateStation, buildStationGraph, renderSynthesis, defaultStations) written but never run in a browser; `renderSynthesis` is `async`, so all errors are rejected Promises; `tests/unit/synthesis.test.ts` has 57 tests (config validation plus stub graph wiring) (the tasks.md checkboxes are left to the orchestrator); `src/audio/offline.ts` holds StageError, ConfigError, assertFinite and renderOffline (injectable context factory); `tests/unit/offline.test.ts` has 27 Node stub tests. Vite + TypeScript (strict) + Vitest scaffold works; `src/config/frequencyPlan.ts` holds the frequency plan; `src/state/receiverState.ts` holds Receiver_State; `src/dsp/sos.ts` holds the SOS designs (bandpass, low-pass, high-pass) and `sosResponse`; `tests/unit/receiverState.test.ts` has 68 example tests; `tests/unit/sos.test.ts` has 14 tests (closed-form and Jury-stability independent checks).
+- Last results (after 5.2): typecheck exit 0; test exit 0 (6 files, 174 tests); build exit 0.
 - Installed: vite 8.3.8, typescript 5.9.3, vitest 5.1.1. `npm.cmd install` is already done.
 
 ## Git state
 
-- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit 594c5cb. Tasks 4.1 and 4.2 changes are uncommitted (`git status --short`: new `src/audio/`, new `tests/unit/offline.test.ts`; modified development-log.md, handoff.md, and the spec's tasks.md / tasks.meta.json). The developer commits and pushes; the agent does not.
+- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit 35e98fd (HEAD). Task 5.1 and 5.2 changes are uncommitted (new `src/audio/synthesis.ts`, `tests/unit/synthesis.test.ts`; modified development-log.md, handoff.md, tasks.md, tasks.meta.json). The developer commits and pushes; the agent does not.
 
 ## How to run
 
@@ -29,13 +29,15 @@ Run from the project root. Use `npm.cmd`, not `npm`.
 
 ## Still to verify
 
+- AM waveform, peak and sideband positions are unverified (stub tests check wiring only).
 - Task 5.3: first real browser `OfflineAudioContext` render (4.2 covers only Node stubs).
 - Task 10: browser `IIRFilterNode.getFrequencyResponse` versus the analytic `sosResponse`, and float32 effects between nodes. All filter values so far are TypeScript analytic (double precision).
 
 ## Next task
 
-- 5.1 Implement `src/audio/synthesis.ts`. Not started.
+- 5.3 Temporary console check from the page. Not started; needs the developer to run the dev server and a browser.
 
 ## Open items / risks
 
 - Receiver_State: a subscriber that throws propagates out of `set()` after the state is committed, and later subscribers are skipped. Handle during UI integration. Not covered by a test on purpose.
+
