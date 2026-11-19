@@ -64,3 +64,42 @@ Commands (output redirected to `.tmp-logs/task13-*.log`, read from file):
 - `npm.cmd run build`: exit 0, 4 modules transformed.
 
 Issue: foreground terminal output was garbled again, so results were read from the log files.
+
+## 2026-11-19
+
+### Task 2.1: Receiver_State
+
+Files created:
+
+- `src/state/receiverState.ts`: `ReceiverStateData`, `ReceiverState`, `createReceiverState(init?)` and frozen `RECEIVER_STATE_DEFAULTS`. Defaults come from `frequencyPlan.ts`: `bpfCenterHz` 8000 (`CARRIER_A_HZ`), `bpfBandwidthHz` 5000 (`BPF_DEFAULT_BANDWIDTH_HZ`), `bpfSections` 4, `outputGain` 1.
+- `get()` returns the current frozen snapshot. `set(patch)` merges the patch with the current state, validates the merged candidate as a whole, then commits atomically and notifies subscribers (only after success). `subscribe(fn)` returns an unsubscribe function. `createReceiverState(init)` validates too.
+- Validation throws `RangeError` for: non-finite values, centre outside [0, 24000], edges (centre ± bandwidth/2, via `bpfEdgesHz`) not satisfying `0 < f1 < f2 < 24000`, bandwidth <= 0, sections not an integer in [1, 8], gain outside [0, 1]. A failed update leaves the state unchanged.
+
+Commands (output redirected to `.tmp-logs/task21-*.log`, read from file):
+
+- `npm.cmd run typecheck`: exit 0.
+- `npm.cmd run test`: exit 0, 2 files, 8 tests passed (no new tests; those are task 2.2).
+- `npm.cmd run build`: exit 0, 4 modules transformed (the new module is not imported yet).
+
+Issues: foreground terminal output was garbled again, so results were read from the log files. A subscriber that throws propagates out of `set()` after the state is committed; later subscribers are skipped. This is unspecified in the design and was left simple.
+
+## 2026-11-19
+
+### Task 2.2: Receiver_State example unit tests
+
+Files:
+
+- `tests/unit/receiverState.test.ts` (new): 68 tests (many are `it.each` cases).
+- `src/state/receiverState.ts` (minimal fix): added a `merge()` helper.
+
+Coverage: defaults (8000 / 5000 / 4 / 1, compared with frequencyPlan constants); frozen snapshots (assignment throws `TypeError`, earlier snapshots unchanged); later mutation of the `init` or `patch` object does not affect state; valid round trip, partial patch, tuning to 16000, valid init, valid edge (center 21000, bandwidth 5000, f2 = 23500); `RangeError` for center (-1, 24001, 0, 24000), bandwidth (0, negative), sections (0, 9, 2.5), gain (-0.1, 1.1), NaN / +Infinity / -Infinity for every field, edge violations (23000 and 2000 with bandwidth 5000), and explicit `undefined` for a known key (documented as rejected, current behaviour). Each invalid case is checked for `set()` (state unchanged, same snapshot object) and `createReceiverState(init)` (throws). A mixed patch with one invalid field is not partially applied. Subscribe: one notification with the new state after a successful `set()`, none after a failed `set()`, none after unsubscribe, double unsubscribe harmless.
+
+Unknown-field leak: by code inspection, the old `{ ...current, ...patch }` merge copied unknown keys (such as `foo`) into the state. I did not run a failing test before the fix, so the leak was identified by reading the code, not by an observed failing run. Before: `set({ bpfCenterHz: 16000, foo: 1 })` and `createReceiverState({ foo: 1 })` would put `foo` into `get()`. After: the candidate is built only from `bpfCenterHz`, `bpfBandwidthHz`, `bpfSections`, `outputGain`, each taken from the patch only if present (`hasOwnProperty`), otherwise from the current state. Unknown keys are ignored silently. Explicit `undefined` for a known key is still passed to validation and rejected. Two tests cover the unknown-key behaviour.
+
+Commands (output redirected to `.tmp-logs/task22-*.log`, read from file):
+
+- `npm.cmd run typecheck`: exit 0.
+- `npm.cmd run test`: exit 0, 3 files, 76 tests passed (68 new in `receiverState.test.ts`).
+- `npm.cmd run build`: exit 0, 4 modules transformed.
+
+Known risk: a throwing subscriber propagates out of `set()` after commit and later subscribers are skipped; to be handled during UI integration. No test locks this behaviour in.

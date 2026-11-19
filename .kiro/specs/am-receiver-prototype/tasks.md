@@ -29,14 +29,14 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: `npm run test` and `npm run typecheck` pass.
     - _Requirements: 1.1, 1.2, 2.2, 2.3, 2.4, 2.5, Frequency Plan_
 
-- [ ] 2. Receiver_State
-  - [ ] 2.1 Implement `src/state/receiverState.ts`
+- [x] 2. Receiver_State
+  - [x] 2.1 Implement `src/state/receiverState.ts`
     - Defaults: `bpfCenterHz` 8000, `bpfBandwidthHz` 5000, `bpfSections` 4, `outputGain` 1.
     - `get()`, `set(patch)`, `subscribe(fn)`; throw `RangeError` for centre outside [0, 24000], edges violating `0 < f1 < f2 < 24000`, non-positive bandwidth, sections not an integer in [1, 8], gain outside [0, 1]. An invalid update leaves the state unchanged.
     - Done when: `npm run typecheck` passes.
     - _Requirements: 3.1, 3.5, 3.6_
 
-  - [ ] 2.2 Example unit tests for Receiver_State
+  - [x] 2.2 Example unit tests for Receiver_State
     - Create `tests/unit/receiverState.test.ts`: defaults, valid round trip, each invalid input throws `RangeError` and leaves state unchanged, subscribe notification.
     - Done when: `npm run test` passes with these tests.
     - _Requirements: 3.1, 3.5, 3.6_
