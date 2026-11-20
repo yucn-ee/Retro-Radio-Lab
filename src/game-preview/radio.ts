@@ -20,6 +20,7 @@ export function mountRadio(onChange: (settings: Partial<RadioSettings>) => void)
   const power = getElement("power-status");
   const input = getElement<HTMLInputElement>("frequency");
   const dialControl = getElement("dial");
+  const dialHint = getElement("dial-hint");
   const frequencyValue = getElement<HTMLOutputElement>("frequency-value");
   const scale = getElement("frequency-scale");
   const scaleLabels = getElement("scale-labels");
@@ -30,6 +31,7 @@ export function mountRadio(onChange: (settings: Partial<RadioSettings>) => void)
   const filterValue = getElement("filter-value");
   const presets = Array.from(filter.querySelectorAll<HTMLInputElement>("input"));
   let renderedFrequencyKhz: number | undefined;
+  let hasTuned = false;
   let drag: { pointerId: number; lastBearing: number | undefined; angle: number } | undefined;
 
   input.min = String(dial.min);
@@ -46,7 +48,9 @@ export function mountRadio(onChange: (settings: Partial<RadioSettings>) => void)
   function setFrequency(frequencyKhz: number) {
     const snapped = dial.min + Math.round((frequencyKhz - dial.min) / dial.step) * dial.step;
     const frequency = Math.max(dial.min, Math.min(dial.max, snapped));
-    if (frequency !== renderedFrequencyKhz) onChange({ frequencyKhz: frequency });
+    if (frequency === renderedFrequencyKhz) return;
+    hasTuned = true;
+    onChange({ frequencyKhz: frequency });
   }
 
   function paintDial(angle: number) {
@@ -128,10 +132,14 @@ export function mountRadio(onChange: (settings: Partial<RadioSettings>) => void)
 
   return {
     finishTurn,
+    resetTutorial() {
+      hasTuned = false;
+    },
     render(settings: RadioSettings, powered: boolean) {
       renderedFrequencyKhz = settings.frequencyKhz;
       panel.dataset.powered = String(powered);
       power.textContent = powered ? "On" : "Standby";
+      dialHint.hidden = !powered || hasTuned;
       input.disabled = scaleControl.disabled = down.disabled = up.disabled = filter.disabled = !powered;
       input.value = String(settings.frequencyKhz);
       input.setAttribute("aria-valuetext", `${settings.frequencyKhz} kHz`);

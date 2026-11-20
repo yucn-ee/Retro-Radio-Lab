@@ -1,14 +1,17 @@
+import { mountDeskNote } from "./desk-note";
 import { getElement } from "./dom";
 import { mountModeSelection, type Mode } from "./mode";
 import { mountNarrative } from "./narrative";
 import { mountRadio } from "./radio";
 import { defaultRadioSettings, type RadioSettings } from "./radio-settings";
 import { canAdvance, chapters, type ChapterId } from "./story";
+import { mountWorkshop } from "./workshop";
 import "./styles.css";
 
 type Session = {
   readonly radio: RadioSettings;
   readonly greetedBobo: boolean;
+  readonly noteRead: boolean;
 } & ({ readonly mode: "story"; readonly chapter: ChapterId } | { readonly mode: "free" });
 
 const workshop = getElement("workshop");
@@ -22,12 +25,19 @@ const radio = mountRadio((settings) => {
 
   session = { ...session, radio: { ...session.radio, ...settings } };
   radio.render(session.radio, true);
-  if (session.mode === "story") narrative.renderObjective(session.chapter, session.radio);
+  if (session.mode === "story") narrative.renderObjective(session.chapter, session.radio, session.noteRead);
+});
+const workshopView = mountWorkshop(radio.finishTurn);
+mountDeskNote(() => {
+  if (!session || session.noteRead) return;
+  session = { ...session, noteRead: true };
+  if (session.mode === "story") narrative.renderObjective(session.chapter, session.radio, session.noteRead);
 });
 
 function enterMode(mode: Mode | undefined) {
-  radio.finishTurn();
-  const initial = { radio: defaultRadioSettings, greetedBobo: false } as const;
+  workshopView.reset();
+  radio.resetTutorial();
+  const initial = { radio: defaultRadioSettings, greetedBobo: false, noteRead: false } as const;
   switch (mode) {
     case "story":
       session = { ...initial, mode, chapter: "intro" };
@@ -50,7 +60,7 @@ function renderScene(active: Session) {
   radio.render(active.radio, chapter !== "intro");
   renderBobo(active);
 
-  if (chapter) narrative.renderStory(chapter, active.radio);
+  if (chapter) narrative.renderStory(chapter, active.radio, active.noteRead);
   else narrative.renderFree();
 }
 
@@ -64,7 +74,11 @@ function advanceChapter() {
 
   const chapter = chapters[session.chapter].next;
   const settings = chapter === "intro" ? defaultRadioSettings : session.radio;
-  session = { ...session, chapter, radio: settings, greetedBobo: false };
+  if (chapter === "intro") {
+    workshopView.reset();
+    radio.resetTutorial();
+  }
+  session = { ...session, chapter, radio: settings, greetedBobo: false, noteRead: chapter !== "intro" && session.noteRead };
   renderScene(session);
   narrative.focusChapter();
 }

@@ -1,6 +1,6 @@
 import { bandwidths, type RadioSettings } from "./radio-settings";
 
-const moonlightFrequencyKhz = 1080;
+export const moonlightFrequencyKhz = 1080;
 
 export type ChapterId = "intro" | "tune" | "bobo" | "broadcast" | "ending";
 export type Speaker = "player" | "bobo" | "host";
@@ -23,7 +23,7 @@ export const chapters: Record<ChapterId, Chapter> = {
     kicker: "Prologue",
     title: "The last repair",
     lines: [
-      { speaker: "player", text: "Granddad always left the lamp on for me. Now the workshop key is mine. There’s one receiver left on his bench, with a folded note tucked under it." },
+      { speaker: "player", text: "Granddad always left the lamp on for me. Now the key is mine, and his last receiver is still on the bench." },
     ],
     action: "Power on the receiver",
     next: "tune",
@@ -32,7 +32,7 @@ export const chapters: Record<ChapterId, Chapter> = {
     kicker: "Tuning",
     title: "A station after dark",
     lines: [
-      { speaker: "player", text: `Granddad penciled “Moonlight Radio, ${moonlightFrequencyKhz} AM” on the note. Inside is a photo of a kitten asleep beside a radio. He wrote 1978 in the corner.` },
+      { speaker: "player", text: "A folded note is tucked beside the receiver. Granddad must have left it there for a reason." },
     ],
     action: "Follow the signal",
     next: "bobo",
@@ -41,7 +41,7 @@ export const chapters: Record<ChapterId, Chapter> = {
     kicker: "Filtering",
     title: "A little listener",
     lines: [
-      { speaker: "player", text: "That’s the kitten from the photo. I think I’ll call you Bobo. Granddad wrote that the host said good night to you every night, until a storm cut off her farewell." },
+      { speaker: "player", text: "A kitten. I think I’ll call you Bobo. Granddad wrote that the host said good night to you every night, until a storm cut off her farewell." },
       { speaker: "bobo", text: "Bobo turns both ears toward the speaker and waits." },
     ],
     action: "Recover the farewell",

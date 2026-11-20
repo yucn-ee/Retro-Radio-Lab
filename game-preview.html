@@ -32,11 +32,19 @@
             <h1 id="workshop-title" tabindex="-1">Grandfather’s workshop</h1>
             <p>2026 <span aria-hidden="true">·</span> 11:47 PM</p>
           </div>
-          <button class="back-to-modes" id="back-to-modes" type="button"><span aria-hidden="true">←</span> Modes</button>
+          <div class="scene-actions">
+            <button class="scene-action" id="recall-note" type="button" aria-haspopup="dialog" hidden>Read note</button>
+            <button class="scene-action" id="return-workshop" type="button" hidden><span aria-hidden="true">←</span> Workshop</button>
+            <button class="scene-action" id="back-to-modes" type="button">Modes</button>
+          </div>
         </header>
 
         <div class="desk">
           <div class="desk-instruments">
+            <button class="desk-note" id="desk-note" type="button" aria-label="Read Granddad’s note" aria-haspopup="dialog">
+              <span class="note-fold" aria-hidden="true"></span>
+              <span class="prop-caption" aria-hidden="true">Read note</span>
+            </button>
             <button class="bobo" id="bobo" type="button" hidden aria-pressed="false">
               <span class="bobo-figure" aria-hidden="true">
                 <span class="bobo-tail"></span>
@@ -50,9 +58,9 @@
             </button>
 
             <section class="radio" id="radio" aria-labelledby="radio-title" data-powered="false">
-              <div class="radio-panel">
+              <div class="radio-panel" id="radio-panel" inert>
                 <div class="radio-heading">
-                  <h2 id="radio-title">AM Receiver</h2>
+                  <h2 id="radio-title" tabindex="-1">AM Receiver</h2>
                   <span class="power-status"><i aria-hidden="true"></i><span id="power-status">Standby</span></span>
                 </div>
 
@@ -104,9 +112,13 @@
                   </div>
                 </div>
 
-                <p class="control-help" id="tune-help">Turn the knob in a circle or click the scale. Use − / + to fine-tune.</p>
+                <p class="visually-hidden" id="tune-help">Drag clockwise to raise the frequency. Use the arrow keys or − and + to fine-tune.</p>
               </div>
+              <button class="inspect-radio" id="inspect-radio" type="button" aria-label="Inspect the receiver">
+                <span class="prop-caption" aria-hidden="true">Inspect receiver</span>
+              </button>
             </section>
+            <p class="dial-hint" id="dial-hint" hidden>Drag around the knob to tune.</p>
           </div>
         </div>
 
@@ -114,6 +126,13 @@
           <section id="story-narration" aria-labelledby="chapter-title" hidden>
             <p class="chapter-kicker" id="chapter-kicker"></p>
             <h2 class="narrative-title" id="chapter-title" tabindex="-1"></h2>
+            <div class="story-controls">
+              <p class="objective-label">Next step</p>
+              <p class="objective" id="objective-text" role="status"></p>
+              <button class="chapter-action" id="chapter-action" type="button">
+                <span id="action-label"></span><span aria-hidden="true">→</span>
+              </button>
+            </div>
             <div class="dialogue" id="dialogue" aria-live="polite"></div>
           </section>
 
@@ -121,19 +140,25 @@
             <p class="chapter-kicker">Free Mode</p>
             <h2 class="narrative-title" id="free-title">The bench is yours.</h2>
             <p class="free-copy">Sweep the AM band and switch filters whenever you like.</p>
-            <p class="free-status">Use the arrow keys to fine-tune when the knob is focused.</p>
           </section>
 
           <div class="bobo-response" id="bobo-response" role="status"></div>
-          <div class="story-controls" id="story-controls" hidden>
-            <p class="objective-label">Next step</p>
-            <p class="objective" id="objective-text" role="status"></p>
-            <button class="chapter-action" id="chapter-action" type="button">
-              <span id="action-label"></span><span aria-hidden="true">→</span>
-            </button>
-          </div>
-          <p class="integration-status">DSP integration pending <span aria-hidden="true">·</span> Audio unavailable</p>
         </aside>
+
+        <dialog class="note-reader" id="note-reader" aria-labelledby="note-title">
+          <h2 class="visually-hidden" id="note-title">Granddad’s note</h2>
+          <div class="note-paper" id="note-front">
+            <p class="note-ink" id="note-clue"></p>
+            <span class="note-date">1978</span>
+          </div>
+          <figure class="note-photo" id="note-photo" hidden>
+            <figcaption>1978</figcaption>
+          </figure>
+          <div class="note-actions">
+            <button class="scene-action" id="flip-note" type="button" hidden>View photograph</button>
+            <form method="dialog"><button class="scene-action" id="dismiss-note" autofocus>Put note down</button></form>
+          </div>
+        </dialog>
       </section>
     </main>
     <script type="module" src="/src/game-preview/main.ts"></script>

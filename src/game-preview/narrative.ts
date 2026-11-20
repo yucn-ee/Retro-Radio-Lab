@@ -26,7 +26,6 @@ function renderLine(line: Line): HTMLElement {
 export function mountNarrative(onAdvance: () => void) {
   const story = getElement("story-narration");
   const free = getElement("free-narration");
-  const controls = getElement("story-controls");
   const kicker = getElement("chapter-kicker");
   const title = getElement("chapter-title");
   const dialogue = getElement("dialogue");
@@ -37,29 +36,31 @@ export function mountNarrative(onAdvance: () => void) {
 
   action.addEventListener("click", onAdvance);
 
-  function renderObjective(chapter: ChapterId, radio: RadioSettings) {
+  function renderObjective(chapter: ChapterId, radio: RadioSettings, noteRead: boolean) {
     const instruction = getObjective(chapter, radio);
     const ready = instruction === undefined;
-    const message = instruction ?? chapters[chapter].action;
+    const message = chapter === "tune" && instruction && !noteRead
+      ? "Check Granddad’s note for the station."
+      : instruction ?? chapters[chapter].action;
     if (objective.textContent !== message) objective.textContent = message;
     objective.classList.toggle("visually-hidden", ready);
     action.hidden = action.disabled = !ready;
   }
 
   return {
-    renderStory(chapter: ChapterId, radio: RadioSettings) {
+    renderStory(chapter: ChapterId, radio: RadioSettings, noteRead: boolean) {
       const entry = chapters[chapter];
       free.hidden = true;
-      story.hidden = controls.hidden = false;
+      story.hidden = false;
       kicker.textContent = entry.kicker;
       title.textContent = entry.title;
       dialogue.replaceChildren(...entry.lines.map(renderLine));
       actionLabel.textContent = entry.action;
-      renderObjective(chapter, radio);
+      renderObjective(chapter, radio, noteRead);
     },
     renderFree() {
       free.hidden = false;
-      story.hidden = controls.hidden = true;
+      story.hidden = true;
     },
     renderObjective,
     renderBobo(greeted: boolean, chapter?: ChapterId) {
