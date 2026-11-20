@@ -189,6 +189,18 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795120408487
       }
+    ],
+    "6.1 Bandpass filter graph in `src/audio/receiver.ts`": [
+      {
+        "executionId": "3031b5ad-6ed0-4b51-8340-298c628acce3",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795120760300
+      },
+      {
+        "executionId": "41da2d31-2ae0-4385-acc8-b8dec0ef70a4",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795149858738
+      }
     ]
   }
 }

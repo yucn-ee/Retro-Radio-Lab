@@ -81,7 +81,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - _Requirements: 1.3, 1.4, 1.5, 10.4_
 
 - [ ] 6. Bandpass filter and envelope detector graph
-  - [ ] 6.1 Bandpass filter graph in `src/audio/receiver.ts`
+  - [x] 6.1 Bandpass filter graph in `src/audio/receiver.ts`
     - Build N `IIRFilterNode` sections from the Receiver_State via `designButterworthBandpass`; a new graph is built on each render. No oscillator multiplication or mixer stage.
     - Done when: `npm run typecheck` passes and a render with tuned-A state produces a finite BPF output buffer.
     - _Requirements: 3.2, 3.3, 3.4, 4.1, 4.9_
