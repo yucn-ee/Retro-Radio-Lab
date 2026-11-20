@@ -1,97 +1,75 @@
 import { getElement } from "./dom";
+import { mountModeSelection, type Mode } from "./mode";
+import { mountNarrative } from "./narrative";
 import { mountRadio } from "./radio";
-import { advanceStory, bandwidths, canAdvance, chapters, dial, startGame } from "./story";
+import { defaultRadioSettings, type RadioSettings } from "./radio-settings";
+import { canAdvance, chapters, type ChapterId } from "./story";
 import "./styles.css";
 
-const game = getElement("game-preview");
-const progress = getElement("chapter-progress");
-const count = getElement("chapter-count");
-const kicker = getElement("chapter-kicker");
-const title = getElement("chapter-title");
-const text = getElement("chapter-text");
-const transcript = getElement("transcript");
-const transcriptLine = getElement("transcript-line");
-const objective = getElement("objective");
-const objectiveText = getElement("objective-text");
-const action = getElement<HTMLButtonElement>("chapter-action");
-const actionLabel = getElement("action-label");
+type Session = {
+  readonly radio: RadioSettings;
+  readonly greetedBobo: boolean;
+} & ({ readonly mode: "story"; readonly chapter: ChapterId } | { readonly mode: "free" });
+
+const workshop = getElement("workshop");
 const bobo = getElement<HTMLButtonElement>("bobo");
-const boboResponse = getElement("bobo-response");
+let session: Session | undefined;
 
-const chapterMarkers = chapters.map((chapter) => {
-  const marker = document.createElement("li");
-  marker.textContent = chapter.name;
-  progress.append(marker);
-  return marker;
-});
-
-let state = startGame();
+const modeSelection = mountModeSelection(enterMode);
+const narrative = mountNarrative(advanceChapter);
 const radio = mountRadio((settings) => {
-  state = { ...state, radio: { ...state.radio, ...settings } };
-  radio.render(state.radio, true);
-  renderObjective();
+  if (!session) return;
+
+  session = { ...session, radio: { ...session.radio, ...settings } };
+  radio.render(session.radio, true);
+  if (session.mode === "story") narrative.renderObjective(session.chapter, session.radio);
 });
 
-function renderObjective() {
-  const chapter = chapters.find((entry) => entry.id === state.chapter)!;
-  const ready = canAdvance(state);
-  const hint = "instruction" in chapter ? chapter.instruction : "";
-  let message = hint;
-  if (ready && state.chapter === "tune") {
-    message = `${dial.station} kHz selected. Follow the signal to search the workshop.`;
+function enterMode(mode: Mode | undefined) {
+  const initial = { radio: defaultRadioSettings, greetedBobo: false } as const;
+  switch (mode) {
+    case "story":
+      session = { ...initial, mode, chapter: "intro" };
+      break;
+    case "free":
+      session = { ...initial, mode };
+      break;
+    default:
+      session = undefined;
   }
-  if (ready && state.chapter === "bobo") {
-    message = `Narrow (${bandwidths.narrow} kHz) selected. The farewell transcript is ready.`;
-  }
-  if (objectiveText.textContent !== message) objectiveText.textContent = message;
-  objective.hidden = !hint;
-  action.disabled = !ready;
+
+  if (session) renderScene(session);
+  modeSelection.show(mode);
 }
 
-function renderChapter() {
-  const index = chapters.findIndex((chapter) => chapter.id === state.chapter);
-  const chapter = chapters[index];
+function renderScene(active: Session) {
+  const chapter = active.mode === "story" ? active.chapter : undefined;
+  workshop.dataset.chapter = chapter ?? "free";
+  bobo.hidden = chapter === "intro" || chapter === "tune";
+  radio.render(active.radio, chapter !== "intro");
+  renderBobo(active);
 
-  game.dataset.chapter = chapter.id;
-  count.textContent = `${index + 1} / ${chapters.length}`;
-  chapterMarkers.forEach((marker, position) => {
-    marker.dataset.visited = String(position < index);
-    if (position === index) marker.setAttribute("aria-current", "step");
-    else marker.removeAttribute("aria-current");
-  });
-
-  kicker.textContent = chapter.kicker;
-  title.textContent = chapter.title;
-  text.textContent = chapter.text;
-  transcript.hidden = !("transcript" in chapter);
-  transcriptLine.textContent = "transcript" in chapter ? chapter.transcript : "";
-
-  bobo.hidden = chapter.id === "intro" || chapter.id === "tune";
-  renderBobo();
-  radio.render(state.radio, chapter.id !== "intro");
-  actionLabel.textContent = chapter.action;
-  renderObjective();
+  if (chapter) narrative.renderStory(chapter, active.radio);
+  else narrative.renderFree();
 }
 
-function renderBobo() {
-  bobo.setAttribute("aria-pressed", String(state.greetedBobo));
-  boboResponse.hidden = !state.greetedBobo;
-  boboResponse.textContent = state.greetedBobo
-    ? "Bobo tips their head toward you and inches closer to the warm light."
-    : "";
+function renderBobo(active: Session) {
+  bobo.setAttribute("aria-pressed", String(active.greetedBobo));
+  narrative.renderBobo(active.greetedBobo, active.mode === "story" ? active.chapter : undefined);
 }
 
-action.addEventListener("click", () => {
-  const next = advanceStory(state);
-  if (next === state) return;
-  state = next;
-  renderChapter();
-  title.focus();
-});
+function advanceChapter() {
+  if (session?.mode !== "story" || !canAdvance(session.chapter, session.radio)) return;
+
+  const chapter = chapters[session.chapter].next;
+  const settings = chapter === "intro" ? defaultRadioSettings : session.radio;
+  session = { ...session, chapter, radio: settings, greetedBobo: false };
+  renderScene(session);
+  narrative.focusChapter();
+}
 
 bobo.addEventListener("click", () => {
-  state = { ...state, greetedBobo: !state.greetedBobo };
-  renderBobo();
+  if (!session || bobo.hidden) return;
+  session = { ...session, greetedBobo: !session.greetedBobo };
+  renderBobo(session);
 });
-
-renderChapter();

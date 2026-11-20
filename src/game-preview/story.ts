@@ -1,94 +1,91 @@
-// These are fictional dial values for the preview. DSP uses its own frequency plan.
-export const dial = { min: 540, max: 1600, step: 10, station: 1080 } as const;
-export const bandwidths = { wide: 10, medium: 6, narrow: 3 } as const;
+import { bandwidths, type RadioSettings } from "./radio-settings";
 
-export interface RadioSettings {
-  readonly frequencyKhz: number;
-  readonly bandwidth: keyof typeof bandwidths;
+const moonlightFrequencyKhz = 1080;
+
+export type ChapterId = "intro" | "tune" | "bobo" | "broadcast" | "ending";
+export type Speaker = "player" | "bobo" | "host";
+
+export interface Line {
+  readonly speaker: Speaker;
+  readonly text: string;
 }
 
-export const chapters = [
-  {
-    id: "intro",
-    name: "Arrival",
+interface Chapter {
+  readonly kicker: string;
+  readonly title: string;
+  readonly lines: readonly Line[];
+  readonly action: string;
+  readonly next: ChapterId;
+}
+
+export const chapters: Record<ChapterId, Chapter> = {
+  intro: {
     kicker: "Prologue",
-    title: "Grandfather’s workbench",
-    text: "In 2026, you inherit your grandfather’s repair shop. An old AM receiver waits under the lamp, with a folded note tucked beneath it. You clean its contacts and find a penciled frequency on the back.",
-    instruction: "Switch on the receiver to check the dial.",
+    title: "The last repair",
+    lines: [
+      { speaker: "player", text: "Granddad always left the lamp on for me. Now the workshop key is mine. There’s one receiver left on his bench, with a folded note tucked under it." },
+    ],
     action: "Power on the receiver",
+    next: "tune",
   },
-  {
-    id: "tune",
-    name: "Tuning",
+  tune: {
     kicker: "Tuning",
-    title: "A station after midnight",
-    text: `Your grandfather penciled “Moonlight Radio, ${dial.station} AM” on the note. Beside it is a photograph of a tiny cat asleep beside a radio in a salvage yard. The date on the back is 1978.`,
-    instruction: `Turn the dial to ${dial.station} kHz. Use − and + to move in ${dial.step} kHz steps.`,
+    title: "A station after dark",
+    lines: [
+      { speaker: "player", text: `Granddad penciled “Moonlight Radio, ${moonlightFrequencyKhz} AM” on the note. Inside is a photo of a kitten asleep beside a radio. He wrote 1978 in the corner.` },
+    ],
     action: "Follow the signal",
+    next: "bobo",
   },
-  {
-    id: "bobo",
-    name: "Bobo",
+  bobo: {
     kicker: "Filtering",
     title: "A little listener",
-    text: "A small cat appears in the lamplight. You call them Bobo. In 1978, Bobo slept by that radio and waited for the woman on Moonlight Radio to say good night. A storm cut off her final broadcast before she could say it to Bobo.",
-    instruction: `Keep the dial at ${dial.station} kHz and switch the filter to Narrow (${bandwidths.narrow} kHz).`,
+    lines: [
+      { speaker: "player", text: "That’s the kitten from the photo. I think I’ll call you Bobo. Granddad wrote that the host said good night to you every night, until a storm cut off her farewell." },
+      { speaker: "bobo", text: "Bobo turns both ears toward the speaker and waits." },
+    ],
     action: "Recover the farewell",
+    next: "broadcast",
   },
-  {
-    id: "broadcast",
-    name: "Broadcast",
+  broadcast: {
     kicker: "The farewell",
     title: "One more good night",
-    text: "The host mailed your grandfather her farewell recording. His note marks a message she recorded after he wrote to tell her about her smallest listener.",
-    transcript: "“This is for the little cat in the salvage yard. Someone told me you listen every night. I’m glad you’re here. Find a warm place to curl up. Good night, little one.”",
+    lines: [
+      { speaker: "player", text: "Granddad kept a recording the host mailed him after the storm. In the margin he wrote, “For the little one in the yard.”" },
+      { speaker: "host", text: "“There’s a little cat out there who listens every night. Your friend from the repair shop wrote to tell me. I’m glad you’re here. Curl up somewhere warm. Good night, little one.”" },
+    ],
     action: "Stay with Bobo",
+    next: "ending",
   },
-  {
-    id: "ending",
-    name: "Good night",
+  ending: {
     kicker: "Epilogue",
     title: "A place to stay",
-    text: "Bobo settles beneath the lamp, paws tucked under their chest. They’ve waited since 1978 to hear those words. You leave the lamp on and pull up a chair. Bobo decides to stay.",
+    lines: [
+      { speaker: "player", text: "I thought Bobo might leave once they heard her. Instead they settle by the receiver. I pull up a chair and leave the lamp on." },
+      { speaker: "bobo", text: "Bobo tucks their paws beneath them and closes their eyes." },
+    ],
     action: "Play again",
+    next: "intro",
   },
-] as const;
+};
 
-type ChapterId = (typeof chapters)[number]["id"];
-
-export interface GameState {
-  readonly chapter: ChapterId;
-  readonly radio: RadioSettings;
-  readonly greetedBobo: boolean;
+export function canAdvance(chapter: ChapterId, radio: RadioSettings): boolean {
+  const onStation = radio.frequencyKhz === moonlightFrequencyKhz;
+  if (chapter === "tune") return onStation;
+  if (chapter === "bobo") return onStation && radio.bandwidth === "narrow";
+  return true;
 }
 
-export function startGame(): GameState {
-  return {
-    chapter: "intro",
-    radio: { frequencyKhz: 820, bandwidth: "wide" },
-    greetedBobo: false,
-  };
-}
-
-export function isOnStation(radio: RadioSettings): boolean {
-  return radio.frequencyKhz === dial.station;
-}
-
-export function canAdvance(state: GameState): boolean {
-  switch (state.chapter) {
-    case "tune":
-      return isOnStation(state.radio);
-    case "bobo":
-      return isOnStation(state.radio) && state.radio.bandwidth === "narrow";
-    default:
-      return true;
+export function getObjective(chapter: ChapterId, radio: RadioSettings): string {
+  if (chapter === "tune") {
+    return canAdvance(chapter, radio)
+      ? "Moonlight Radio is tuned in."
+      : `Tune to ${moonlightFrequencyKhz} kHz.`;
   }
-}
-
-export function advanceStory(state: GameState): GameState {
-  if (!canAdvance(state)) return state;
-  if (state.chapter === "ending") return startGame();
-
-  const current = chapters.findIndex((chapter) => chapter.id === state.chapter);
-  return { ...state, chapter: chapters[current + 1].id };
+  if (chapter === "bobo") {
+    return canAdvance(chapter, radio)
+      ? "The farewell transcript is ready."
+      : `Tune to ${moonlightFrequencyKhz} kHz and select Narrow (${bandwidths.narrow} kHz).`;
+  }
+  return "";
 }

@@ -1,0 +1,76 @@
+import { getElement } from "./dom";
+import type { RadioSettings } from "./radio-settings";
+import { canAdvance, chapters, getObjective, type ChapterId, type Line, type Speaker } from "./story";
+
+const speakerNames: Record<Speaker, string> = {
+  player: "Inner voice",
+  bobo: "Bobo",
+  host: "Moonlight Radio · Farewell transcript",
+};
+
+function renderLine(line: Line): HTMLElement {
+  const block = document.createElement(line.speaker === "host" ? "blockquote" : "div");
+  block.className = "line";
+  block.dataset.speaker = line.speaker;
+
+  const speaker = document.createElement("span");
+  speaker.className = "speaker-name";
+  speaker.textContent = speakerNames[line.speaker];
+
+  const text = document.createElement("p");
+  text.textContent = line.text;
+  block.append(speaker, text);
+  return block;
+}
+
+export function mountNarrative(onAdvance: () => void) {
+  const story = getElement("story-narration");
+  const free = getElement("free-narration");
+  const controls = getElement("story-controls");
+  const kicker = getElement("chapter-kicker");
+  const title = getElement("chapter-title");
+  const dialogue = getElement("dialogue");
+  const objective = getElement("objective-text");
+  const action = getElement<HTMLButtonElement>("chapter-action");
+  const actionLabel = getElement("action-label");
+  const boboResponse = getElement("bobo-response");
+
+  action.addEventListener("click", onAdvance);
+
+  function renderObjective(chapter: ChapterId, radio: RadioSettings) {
+    const message = getObjective(chapter, radio);
+    if (objective.textContent !== message) objective.textContent = message;
+    action.disabled = !canAdvance(chapter, radio);
+  }
+
+  return {
+    renderStory(chapter: ChapterId, radio: RadioSettings) {
+      const entry = chapters[chapter];
+      free.hidden = true;
+      story.hidden = controls.hidden = false;
+      kicker.textContent = entry.kicker;
+      title.textContent = entry.title;
+      dialogue.replaceChildren(...entry.lines.map(renderLine));
+      actionLabel.textContent = entry.action;
+      renderObjective(chapter, radio);
+    },
+    renderFree() {
+      free.hidden = false;
+      story.hidden = controls.hidden = true;
+    },
+    renderObjective,
+    renderBobo(greeted: boolean, chapter?: ChapterId) {
+      if (!greeted) {
+        boboResponse.replaceChildren();
+        return;
+      }
+      const text = chapter === "ending"
+        ? "One ear twitches. Bobo stays curled up by the receiver."
+        : "Bobo looks up at me and blinks slowly.";
+      boboResponse.replaceChildren(renderLine({ speaker: "bobo", text }));
+    },
+    focusChapter() {
+      title.focus();
+    },
+  };
+}

@@ -1,5 +1,5 @@
 import { getElement } from "./dom";
-import { bandwidths, dial, type RadioSettings } from "./story";
+import { bandwidths, dial, type RadioSettings } from "./radio-settings";
 
 function dialPosition(frequencyKhz: number): number {
   return (frequencyKhz - dial.min) / (dial.max - dial.min);
@@ -78,7 +78,7 @@ export function mountRadio(onChange: (settings: Partial<RadioSettings>) => void)
     render(settings: RadioSettings, powered: boolean) {
       const position = dialPosition(settings.frequencyKhz);
       panel.dataset.powered = String(powered);
-      power.textContent = powered ? "Powered · preview" : "Standby";
+      power.textContent = powered ? "On" : "Standby";
       input.disabled = scaleControl.disabled = down.disabled = up.disabled = filter.disabled = !powered;
       input.value = String(settings.frequencyKhz);
       input.setAttribute("aria-valuetext", `${settings.frequencyKhz} kHz`);
