@@ -1,5 +1,6 @@
 import { getElement } from "./dom";
 import { bandwidths, dial, type RadioSettings } from "./radio-settings";
+import type { TuningFeedback } from "./tuning-feedback";
 
 const minDialAngle = -150;
 const maxDialAngle = 150;
@@ -15,7 +16,16 @@ function tuningAngle(frequencyKhz: number): number {
   return minDialAngle + dialPosition(frequencyKhz) * dialSweep;
 }
 
-export function mountRadio(onChange: (settings: Partial<RadioSettings>) => void) {
+function frequencyAtAngle(angle: number): number {
+  return dial.min + ((angle - minDialAngle) / dialSweep) * (dial.max - dial.min);
+}
+
+interface RadioOptions {
+  onChange(settings: Partial<RadioSettings>): void;
+  readTuning(dialKhz: number, selectedKhz: number): TuningFeedback;
+}
+
+export function mountRadio({ onChange, readTuning }: RadioOptions) {
   const panel = getElement("radio");
   const power = getElement("power-status");
   const input = getElement<HTMLInputElement>("frequency");
@@ -25,6 +35,8 @@ export function mountRadio(onChange: (settings: Partial<RadioSettings>) => void)
   const scale = getElement("frequency-scale");
   const scaleLabels = getElement("scale-labels");
   const scaleControl = getElement<HTMLButtonElement>("tune-scale");
+  const signalMeter = getElement("signal-meter");
+  const tuningStatus = getElement("tuning-status");
   const down = getElement<HTMLButtonElement>("tune-down");
   const up = getElement<HTMLButtonElement>("tune-up");
   const filter = getElement<HTMLFieldSetElement>("bandwidths");
@@ -45,17 +57,30 @@ export function mountRadio(onChange: (settings: Partial<RadioSettings>) => void)
     scaleLabels.append(label);
   }
 
-  function setFrequency(frequencyKhz: number) {
+  function setFrequency(frequencyKhz: number): boolean {
     const snapped = dial.min + Math.round((frequencyKhz - dial.min) / dial.step) * dial.step;
     const frequency = Math.max(dial.min, Math.min(dial.max, snapped));
-    if (frequency === renderedFrequencyKhz) return;
+    if (frequency === renderedFrequencyKhz) return false;
     hasTuned = true;
     onChange({ frequencyKhz: frequency });
+    return true;
   }
 
   function paintDial(angle: number) {
     dialControl.style.setProperty("--dial-angle", `${angle}deg`);
     scale.style.setProperty("--needle-position", `${((angle - minDialAngle) / dialSweep) * 100}%`);
+  }
+
+  function paintReception(frequencyKhz: number) {
+    const reading = input.disabled ? undefined : readTuning(frequencyKhz, input.valueAsNumber);
+    const strength = reading?.strength ?? 0;
+    const locked = reading?.locked ?? false;
+    signalMeter.style.setProperty("--signal-strength", String(strength));
+    signalMeter.setAttribute("aria-valuenow", String(Math.round(strength * 100)));
+    if (panel.dataset.locked === String(locked)) return;
+
+    panel.dataset.locked = String(locked);
+    tuningStatus.textContent = locked ? "Station tuned." : "";
   }
 
   function finishTurn() {
@@ -65,6 +90,7 @@ export function mountRadio(onChange: (settings: Partial<RadioSettings>) => void)
     dialControl.removeAttribute("data-turning");
     if (dialControl.hasPointerCapture(pointerId)) dialControl.releasePointerCapture(pointerId);
     paintDial(tuningAngle(input.valueAsNumber));
+    paintReception(input.valueAsNumber);
   }
 
   function tuneDirectly(frequencyKhz: number) {
@@ -122,8 +148,8 @@ export function mountRadio(onChange: (settings: Partial<RadioSettings>) => void)
     const degrees = Math.atan2(Math.sin(delta), Math.cos(delta)) * degreesPerRadian;
     drag.angle = Math.max(minDialAngle, Math.min(maxDialAngle, drag.angle + degrees));
     paintDial(drag.angle);
-    const travel = (drag.angle - minDialAngle) / dialSweep;
-    setFrequency(dial.min + travel * (dial.max - dial.min));
+    const frequency = frequencyAtAngle(drag.angle);
+    if (!setFrequency(frequency)) paintReception(frequency);
   });
 
   dialControl.addEventListener("lostpointercapture", (event) => {
@@ -145,6 +171,7 @@ export function mountRadio(onChange: (settings: Partial<RadioSettings>) => void)
       input.setAttribute("aria-valuetext", `${settings.frequencyKhz} kHz`);
       frequencyValue.value = powered ? String(settings.frequencyKhz) : "—";
       if (!drag) paintDial(tuningAngle(settings.frequencyKhz));
+      paintReception(drag ? frequencyAtAngle(drag.angle) : settings.frequencyKhz);
       for (const preset of presets) preset.checked = preset.value === settings.bandwidth;
       filterValue.textContent = `${bandwidths[settings.bandwidth]} kHz`;
     },

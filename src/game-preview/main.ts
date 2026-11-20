@@ -4,7 +4,8 @@ import { mountModeSelection, type Mode } from "./mode";
 import { mountNarrative } from "./narrative";
 import { mountRadio } from "./radio";
 import { defaultRadioSettings, type RadioSettings } from "./radio-settings";
-import { canAdvance, chapters, type ChapterId } from "./story";
+import { canAdvance, chapters, moonlightFrequencyKhz, type ChapterId } from "./story";
+import { previewTuningFeedback } from "./tuning-feedback";
 import { mountWorkshop } from "./workshop";
 import "./styles.css";
 
@@ -20,12 +21,15 @@ let session: Session | undefined;
 
 const modeSelection = mountModeSelection(enterMode);
 const narrative = mountNarrative(advanceChapter);
-const radio = mountRadio((settings) => {
-  if (!session) return;
+const radio = mountRadio({
+  onChange(settings) {
+    if (!session) return;
 
-  session = { ...session, radio: { ...session.radio, ...settings } };
-  radio.render(session.radio, true);
-  if (session.mode === "story") narrative.renderObjective(session.chapter, session.radio, session.noteRead);
+    session = { ...session, radio: { ...session.radio, ...settings } };
+    radio.render(session.radio, true);
+    if (session.mode === "story") narrative.renderObjective(session.chapter, session.radio, session.noteRead);
+  },
+  readTuning: (dialKhz, selectedKhz) => previewTuningFeedback(dialKhz, selectedKhz, moonlightFrequencyKhz),
 });
 const workshopView = mountWorkshop(radio.finishTurn);
 mountDeskNote(() => {

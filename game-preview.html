@@ -84,15 +84,25 @@
                         <span class="scale-needle" aria-hidden="true"></span>
                         <button id="tune-scale" type="button" tabindex="-1" disabled aria-label="Set frequency on the scale"></button>
                       </div>
+                      <div class="tuner-reception">
+                        <div class="signal-meter" id="signal-meter" role="meter" aria-label="Simulated signal strength" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                          <span aria-hidden="true">Signal</span>
+                          <span class="signal-track" aria-hidden="true"><span class="signal-fill"></span></span>
+                        </div>
+                        <span class="tuned-indicator" aria-hidden="true"><i></i>Tuned</span>
+                        <span class="visually-hidden" id="tuning-status" role="status"></span>
+                      </div>
                     </div>
 
                     <div class="radio-controls">
                       <fieldset class="filter" id="bandwidths" disabled>
                         <legend>Filter bandwidth</legend>
-                        <div class="filter-options">
-                          <label><input type="radio" name="bandwidth" value="wide" checked /><span>Wide</span></label>
-                          <label><input type="radio" name="bandwidth" value="medium" /><span>Mid</span></label>
-                          <label><input type="radio" name="bandwidth" value="narrow" /><span>Narrow</span></label>
+                        <div class="filter-switch">
+                          <span class="filter-slot" aria-hidden="true"></span>
+                          <span class="filter-lever" aria-hidden="true"></span>
+                          <label><input type="radio" name="bandwidth" value="wide" aria-label="Wide, 10 kHz" checked /><span>Wide</span></label>
+                          <label><input type="radio" name="bandwidth" value="medium" aria-label="Mid, 6 kHz" /><span>Mid</span></label>
+                          <label><input type="radio" name="bandwidth" value="narrow" aria-label="Narrow, 3 kHz" /><span>Narrow</span></label>
                         </div>
                         <span class="filter-readout" id="filter-value">10 kHz</span>
                       </fieldset>
