@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#15110e" />
+    <title>Ghosts in the Frequency · Retro Radio Lab</title>
+  </head>
+  <body>
+    <main class="game" id="game-preview">
+      <header class="game-header">
+        <span class="brand">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          Retro Radio Lab
+        </span>
+        <span class="integration-status"><i aria-hidden="true"></i> DSP integration pending</span>
+      </header>
+
+      <div class="game-title">
+        <h1>Ghosts in the Frequency</h1>
+        <p>A late-night radio restoration story.</p>
+      </div>
+
+      <div class="workbench">
+        <section class="workshop" aria-labelledby="workshop-title">
+          <div class="scene-caption">
+            <h2 id="workshop-title">The workshop</h2>
+            <p>2026 <span aria-hidden="true">·</span> 11:47 PM</p>
+          </div>
+          <button class="bobo" id="bobo" type="button" hidden aria-pressed="false">
+            <span class="bobo-figure" aria-hidden="true">
+              <span class="bobo-tail"></span>
+              <span class="bobo-body"></span>
+              <span class="bobo-head">
+                <span class="bobo-ear"></span><span class="bobo-ear"></span>
+                <span class="bobo-face"><i></i><i></i></span>
+              </span>
+            </span>
+            <span class="bobo-label">Greet Bobo</span>
+          </button>
+        </section>
+
+        <section class="radio" id="radio" aria-labelledby="radio-title" data-powered="false">
+          <div class="radio-panel">
+            <div class="radio-heading">
+              <h2 id="radio-title">AM Receiver</h2>
+              <span class="power-status"><i aria-hidden="true"></i><span id="power-status">Standby</span></span>
+            </div>
+
+            <div class="radio-face">
+              <div class="speaker" aria-hidden="true">
+                <span class="speaker-emblem">AM</span>
+              </div>
+
+              <div class="console">
+                <div class="tuner">
+                  <div class="tuner-readout">
+                    <span>AM <span class="tuner-band">· Broadcast band</span></span>
+                    <div class="frequency-readout">
+                      <output id="frequency-value" for="frequency" aria-live="off">—</output>
+                      <span>kHz</span>
+                    </div>
+                  </div>
+                  <div class="frequency-scale" id="frequency-scale">
+                    <div class="scale-labels" id="scale-labels" aria-hidden="true"></div>
+                    <div class="scale-ticks" aria-hidden="true"></div>
+                    <span class="scale-needle" aria-hidden="true"></span>
+                    <button id="tune-scale" type="button" tabindex="-1" disabled aria-label="Set frequency on the scale"></button>
+                  </div>
+                </div>
+
+                <div class="radio-controls">
+                  <fieldset class="filter" id="bandwidths" disabled>
+                    <legend>Filter bandwidth</legend>
+                    <div class="filter-options">
+                      <label><input type="radio" name="bandwidth" value="wide" checked /><span>Wide</span></label>
+                      <label><input type="radio" name="bandwidth" value="medium" /><span>Mid</span></label>
+                      <label><input type="radio" name="bandwidth" value="narrow" /><span>Narrow</span></label>
+                    </div>
+                    <span class="filter-readout" id="filter-value">10 kHz</span>
+                  </fieldset>
+
+                  <div class="fine-tuning">
+                    <button id="tune-down" class="tune-step" type="button" aria-label="Decrease frequency" disabled>−</button>
+                    <div class="dial-group">
+                      <div class="dial" id="dial">
+                        <span class="dial-cap" aria-hidden="true"><i></i></span>
+                        <input id="frequency" type="range" disabled aria-label="Tuning frequency" aria-describedby="tune-help" />
+                      </div>
+                      <span class="dial-label">Tuning</span>
+                    </div>
+                    <button id="tune-up" class="tune-step" type="button" aria-label="Increase frequency" disabled>+</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <p class="control-help" id="tune-help">Drag the knob or click the scale to tune. Use − / + for fine adjustment.</p>
+          </div>
+        </section>
+
+        <section class="journal" id="journal" aria-labelledby="chapter-title">
+          <header class="journal-header">
+            <span class="journal-heading"><span class="book-icon" aria-hidden="true"></span> Field notes</span>
+            <span class="chapter-count" id="chapter-count"></span>
+          </header>
+
+          <ol class="chapter-progress" id="chapter-progress" aria-label="Story progress"></ol>
+
+          <div class="chapter" id="chapter" aria-live="polite">
+            <p class="chapter-kicker" id="chapter-kicker"></p>
+            <h2 id="chapter-title" tabindex="-1">Grandfather’s workbench</h2>
+            <p class="chapter-text" id="chapter-text"></p>
+            <blockquote class="transcript" id="transcript" hidden>
+              <p id="transcript-line"></p>
+              <footer>Moonlight Radio · Farewell broadcast transcript</footer>
+            </blockquote>
+            <p class="bobo-response" id="bobo-response" hidden></p>
+          </div>
+
+          <div class="journal-bottom">
+            <div class="objective" id="objective">
+              <span class="objective-label">At the bench</span>
+              <p id="objective-text" role="status"></p>
+            </div>
+            <button class="chapter-action" id="chapter-action" type="button">
+              <span id="action-label">Power on the receiver</span><span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <footer class="game-footer">
+        <p>Interface preview <span aria-hidden="true">·</span> Tuning, filter settings and story unlocks are simulated. Audio is pending.</p>
+      </footer>
+    </main>
+    <script type="module" src="/src/game-preview/main.ts"></script>
+  </body>
+</html>
