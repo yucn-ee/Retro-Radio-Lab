@@ -201,6 +201,27 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795149858738
       }
+    ],
+    "9.1 FFT and DFT modules": [
+      {
+        "executionId": "278ab49c-f909-4b6e-9510-687719aa90f8",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795156885818
+      }
+    ],
+    "12.1 Spectrum drawing helpers and canvas view": [
+      {
+        "executionId": "278ab49c-f909-4b6e-9510-687719aa90f8",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795156885934
+      }
+    ],
+    "13.2 Listening log template": [
+      {
+        "executionId": "278ab49c-f909-4b6e-9510-687719aa90f8",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795156886017
+      }
     ]
   }
 }

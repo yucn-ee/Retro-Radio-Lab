@@ -255,3 +255,19 @@ Browser BPF check NOT yet run; awaiting the developer's console result. No ACR m
 - Informational only: the BPF output peak 0.4546 agrees with the design feasibility value of about 0.455 for the tuned-A BPF output with both stations present. peakRatio is output peak / input peak over the whole buffer; it is NOT ACR. It mixes both stations, the carrier sampling pattern and filter phase shift, and it includes the start-up transient.
 - Still not verified: the browser frequency response of the IIRFilterNode chain, ACR (task 10.3 measures it with steady-state tone renders and compares with the analytic 43.5 dB), carrier and sideband positions (task 10.1), the envelope detector (task 6.2).
 - No code changed in this step; only task status and docs were updated.
+
+### Tasks 9.1, 12.1, 13.2: developed by Codex, merged via GitHub PRs
+
+- Developed by Codex and merged by the developer into `feat/am-receiver-m1` through GitHub pull requests, then pulled locally with GitHub Desktop:
+  - PR #1 (`codex/fft-dft`, commit 63eca74, merge 848b5bc): Task 9.1, `src/dsp/fft.ts` (`fftHann`), `src/dsp/dft.ts` (`dftBins`), `tests/unit/fft.test.ts`.
+  - PR #2 (`codex/spectrum-12-1`, commit 1f652c9, merge 2845a5f): Task 12.1, `src/ui/spectrumView.ts` (`frequencyToX`, `dbfsToY`, `frequencyTicks`, `passbandRect`, `drawSpectrum`), `tests/unit/spectrumView.test.ts`.
+  - PR #3 (`codex/listening-log-13-2`, commit ac6fbe4, merge 25c9ce2): Task 13.2, `docs/m1-listening-log.md` template.
+- Post-merge check by Kiro on HEAD 25c9ce2 (clean tree, 0/0 with origin, no conflicts; all four files present and tracked):
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd run test`: exit 0, 11 files, 203 tests passed (188 before the merge; 15 new in `fft.test.ts` and `spectrumView.test.ts`).
+  - `npm.cmd run build`: exit 0, 12 modules transformed. `spectrumView.ts` is not imported by the page yet (wiring is task 12.2), so the bundle does not include it.
+- Status limits:
+  - 12.1: module and unit tests only. No browser visual check of the spectrum has been done; that belongs to 12.2 (developer confirms peaks at 7/8/9 kHz and 14.6/16/17.4 kHz and the overlay moving with tuning).
+  - 9.1: FFT/DFT unit tests only; carrier and sideband verification is still task 10.1.
+  - 13.2: template only; no speech clip has been added (13.3 is blocked on licence) and no listening result is recorded (13.4).
+- Not marked done: 9.2, 9.3, 12.2, 13.1, 13.3, 13.4. Kiro did not review the Codex code in depth beyond the export names and the automated checks.

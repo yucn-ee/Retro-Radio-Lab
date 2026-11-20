@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Spec `am-receiver-prototype`: tasks 1.x to 5.x and 6.1 are done. Next core receiver task: 6.2 (not started).
+- Spec `am-receiver-prototype`: tasks 1.x to 5.x and 6.1 are done. Also done, developed by Codex and merged via GitHub PRs #1-#3: 9.1 (FFT/DFT), 12.1 (spectrum view module and unit tests; no browser visual check yet), 13.2 (listening log template). Next core receiver task: 6.2 (not started).
 - Task 6.1 browser check run by the developer in Chrome 157 on Windows, real `OfflineAudioContext`: PASS. BPF check (tuned A, 8000 Hz, 5000 Hz, 4 sections): sampleRate 48000, length 48000, 1 channel, peak 0.45458903908729553, peakRatio 0.5970632982384502 (informational, not ACR), all finite. Synthesis check re-run: PASS, peak 0.7613749504089355.
 - Task 5.3 browser check (Chrome 157, Windows): PASS, sampleRate 48000, length 48000, 1 channel, peak 0.7613749504089355, all finite.
 - Modules:
@@ -13,13 +13,17 @@
   - `src/audio/synthesis.ts`: StationConfig, validateStation, buildStationGraph, renderSynthesis (async), defaultStations.
   - `src/audio/receiver.ts`: bpfSosFor, buildBandpassChain (one IIRFilterNode per SOS row, in series), renderBandpass.
   - `src/verify/synthesisCheck.ts`, `src/verify/bpfCheck.ts`: pure checks used by the page buttons.
+  - `src/dsp/fft.ts` (`fftHann`), `src/dsp/dft.ts` (`dftBins`): Task 9.1, by Codex.
+  - `src/ui/spectrumView.ts`: Task 12.1, by Codex; not imported by the page yet (12.2).
+  - `docs/m1-listening-log.md`: Task 13.2 template, by Codex.
   - `src/main.ts`, `index.html`: temporary page with "Synthesis check" and "BPF check (tuned A)" buttons.
-- Last automated results (after 6.1 code): typecheck exit 0; test exit 0 (9 files, 188 tests); build exit 0 (12 modules).
+- Last automated results (after merging PRs #1-#3, HEAD 25c9ce2): typecheck exit 0; test exit 0 (11 files, 203 tests); build exit 0 (12 modules).
 - Installed: vite 8.3.8, typescript 5.9.3, vitest 5.1.1. `npm.cmd install` is already done.
 
 ## Git state
 
-- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit e6fd902. Task 6.1 changes are uncommitted (modified `index.html`, `src/main.ts`, docs, tasks.md, tasks.meta.json; new `src/audio/receiver.ts`, `src/verify/bpfCheck.ts`, `tests/unit/receiver.test.ts`, `tests/unit/bpfCheck.test.ts`). The developer commits and pushes; the agent does not.
+- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. HEAD 25c9ce2 (merge of PR #3), in sync with origin. Uncommitted after this step: tasks.md, tasks.meta.json, development-log.md, handoff.md (status and docs for 9.1, 12.1, 13.2). The developer commits and pushes; the agent does not.
+- Collaboration: Codex works on `codex/*` branches and opens PRs into `feat/am-receiver-m1`; the developer merges.
 
 ## How to run
 
@@ -42,6 +46,7 @@ Run from the project root. Use `npm.cmd`, not `npm`.
 
 - ACR and the real browser frequency response of the IIRFilterNode chain: task 10.3 (steady-state tone renders, compared with `getFrequencyResponse` and the analytic `sosResponse`). The 43.5 dB figure is still a TypeScript analytic value. The 6.1 peakRatio is not ACR.
 - Carrier and sideband positions: FFT check in task 10.1.
+- Spectrum view (12.1): no browser visual check yet; done in 12.2 by the developer.
 - Envelope detector, taps and normalisation (6.2, 6.3), demodulation quality (10.2), DIR (10.3).
 - float32 effects between nodes versus the double-precision analytic model.
 

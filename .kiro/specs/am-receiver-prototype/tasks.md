@@ -116,7 +116,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
   - Ensure `npm run test` and `npm run typecheck` pass. Ask the developer to confirm audio playback works before the verification tasks start.
 
 - [ ] 9. Measurement primitives
-  - [ ] 9.1 FFT and DFT modules
+  - [x] 9.1 FFT and DFT modules
     - Create `src/dsp/fft.ts` (radix-2 FFT, N = 16384, Hann window, `dBFS = 20·log10(2|X[k]| / Σw)`) and `src/dsp/dft.ts` (direct DFT for selected bins).
     - Create `tests/unit/fft.test.ts`: known sinusoid of amplitude 0.5 gives about -6.02 dBFS at the expected bin; `dftBins` on an integer-cycle tone matches the known amplitude.
     - Done when: `npm run test` passes with these tests.
@@ -166,7 +166,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
   - Ensure all required unit tests pass (`npm run test`, `npm run typecheck`) and the report shows PASS for the three core tests. Ask the developer if questions arise.
 
 - [ ] 12. FFT spectrum view and simple UI
-  - [ ] 12.1 Spectrum drawing helpers and canvas view
+  - [x] 12.1 Spectrum drawing helpers and canvas view
     - Create `src/ui/spectrumView.ts`: pure helpers mapping frequency to x (0-24000 Hz), dBFS to y (-100 to 0), tick positions at 0/4000/8000/12000/16000/20000 Hz, and passband overlay rectangle from Receiver_State edges; a Canvas 2D `drawSpectrum` using `fftHann` of the composite RF buffer. The view reads only Receiver_State and keeps no copy of tuning state.
     - Create `tests/unit/spectrumView.test.ts` for the pure helpers (tick x positions, overlay edges for tuned A and B).
     - Done when: `npm run test` passes with these tests.
@@ -185,7 +185,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: `npm run typecheck` and `npm run build` pass, and the page shows "speech clip not provided" when no clip exists.
     - _Requirements: 5.2, 9.9, 9.10, 9.12, 9.13, 9.14_
 
-  - [ ] 13.2 Listening log template
+  - [x] 13.2 Listening log template
     - Create `docs/m1-listening-log.md` with fields: date, browser and version, `audioContext.sampleRate`, output device, clip source, intelligible (yes/no), notes on muffling, whistle or tone leakage, clicks. Include a statement that muffled speech is a known consequence of the 0-2000 Hz scaled plan and that the test is qualitative only.
     - Done when: the file exists with the template.
     - _Requirements: 9.10, 9.12, 9.14_
