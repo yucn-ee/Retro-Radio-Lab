@@ -222,6 +222,18 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795156886017
       }
+    ],
+    "6.2 Envelope detector graph and taps in `src/audio/receiver.ts`": [
+      {
+        "executionId": "227dcd75-98d0-4ed3-adb1-0f66278fddfb",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795157186987
+      },
+      {
+        "executionId": "a817bd21-a4f5-4415-a491-735c21c9730d",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795157804181
+      }
     ]
   }
 }

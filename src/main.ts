@@ -2,9 +2,10 @@
 // Nothing runs on page load except wiring; audio is rendered after a click.
 import { ConfigError, StageError } from "./audio/offline";
 import { TONE_RENDER_SAMPLES, defaultStations, renderSynthesis } from "./audio/synthesis";
-import { renderBandpass } from "./audio/receiver";
+import { renderBandpass, renderReceiver } from "./audio/receiver";
 import { createReceiverState } from "./state/receiverState";
 import { summarizeBpf } from "./verify/bpfCheck";
+import { summarizeTaps } from "./verify/receiverCheck";
 import { summarizeSynthesis } from "./verify/synthesisCheck";
 
 const statusEl = document.getElementById("status");
@@ -145,5 +146,73 @@ async function runBpfCheck(): Promise<void> {
 
 bpfButtonEl?.addEventListener("click", () => {
   void runBpfCheck();
+});
+// Receiver taps check (task 6.2): tuned A, default Receiver_State. Click only, no playback.
+const receiverButtonEl = document.getElementById("receiver-check") as HTMLButtonElement | null;
+const receiverResultEl = document.getElementById("receiver-result");
+let receiverRunning = false;
+
+function setReceiverResult(text: string): void {
+  if (receiverResultEl) receiverResultEl.textContent = text;
+}
+
+async function runReceiverCheck(): Promise<void> {
+  if (receiverRunning) return;
+  receiverRunning = true;
+  if (receiverButtonEl) receiverButtonEl.disabled = true;
+  setStatus("Running receiver taps check…");
+  setReceiverResult("");
+  try {
+    const state = createReceiverState();
+    const rf = await renderSynthesis(defaultStations(), TONE_RENDER_SAMPLES);
+    const s = state.get();
+    const taps = await renderReceiver(rf, s);
+    const summary = {
+      ...summarizeTaps(taps, TONE_RENDER_SAMPLES),
+      bpfCenterHz: s.bpfCenterHz,
+      bpfBandwidthHz: s.bpfBandwidthHz,
+      bpfSections: s.bpfSections,
+      userAgent: navigator.userAgent,
+    };
+    console.info("[receiver-check]", summary);
+    if (summary.pass) {
+      console.info("[receiver-check] PASS");
+    } else {
+      console.error("[receiver-check] FAIL", summary.reasons);
+    }
+    setReceiverResult(JSON.stringify(summary, null, 2));
+    setStatus(summary.pass ? "Receiver taps check: PASS" : "Receiver taps check: FAIL");
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      console.error("[receiver-check] ERROR", { type: "ConfigError", message: err.message });
+      setReceiverResult(`ConfigError: ${err.message}`);
+    } else if (err instanceof StageError) {
+      console.error("[receiver-check] ERROR", {
+        type: "StageError",
+        stage: err.stage,
+        message: err.message,
+        cause: err.cause,
+      });
+      setReceiverResult(`StageError (${err.stage}): ${err.message}`);
+    } else if (err instanceof RangeError) {
+      console.error("[receiver-check] ERROR", { type: "RangeError", message: err.message });
+      setReceiverResult(`RangeError: ${err.message}`);
+    } else {
+      console.error("[receiver-check] ERROR", {
+        type: "other",
+        message: err instanceof Error ? err.message : String(err),
+        cause: err,
+      });
+      setReceiverResult(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    setStatus("Receiver taps check: ERROR");
+  } finally {
+    receiverRunning = false;
+    if (receiverButtonEl) receiverButtonEl.disabled = false;
+  }
+}
+
+receiverButtonEl?.addEventListener("click", () => {
+  void runReceiverCheck();
 });
 setStatus("Ready");

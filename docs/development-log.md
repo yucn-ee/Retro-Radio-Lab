@@ -271,3 +271,32 @@ Browser BPF check NOT yet run; awaiting the developer's console result. No ACR m
   - 9.1: FFT/DFT unit tests only; carrier and sideband verification is still task 10.1.
   - 13.2: template only; no speech clip has been added (13.3 is blocked on licence) and no listening result is recorded (13.4).
 - Not marked done: 9.2, 9.3, 12.2, 13.1, 13.3, 13.4. Kiro did not review the Codex code in depth beyond the export names and the automated checks.
+
+### Task 6.2 (code part)
+- Files: `src/audio/receiver.ts` (added `buildSosChain`, `renderReceiver`, `ReceiverTaps`, detector constants; `buildBandpassChain` is now a thin alias; `renderBandpass` unchanged), `src/verify/receiverCheck.ts` (`summarizeTaps`), `src/main.ts` and `index.html` (button "Receiver taps check (tuned A)" and `#receiver-result`), `tests/unit/receiverTaps.test.ts`, `tests/unit/receiverCheck.test.ts`.
+- Graph (one fresh `OfflineAudioContext` and fresh nodes per call): rf source -> 4 BPF IIR sections -> WaveShaper (curve `Float32Array [1, 0, 1]`, `oversample = 'none'`) -> LPF 2500 Hz, 4th order (2 sections) -> HPF 20 Hz, 2nd order (1 section). The WaveShaper's only input is the last BPF section; no reference or baseband signal is used. Taps (BPF output, WaveShaper, last LPF section, HPF) connect with `connect(merger, 0, k)` to `ChannelMergerNode(4)` inputs 0..3, and the merger feeds the destination of a 4-channel context.
+- Discrete channels: the destination is set to `channelCount = 4` and `channelInterpretation = "discrete"` so the browser does not up- or down-mix the merger output; channel k of the rendered buffer is exactly tap k.
+- Result: four `Float32Array` copies (`slice()`) and `sampleRate: 48000`.
+- Error handling: non-48 kHz or non-mono rf gives ConfigError before any context is created. Render failure gives StageError("receiver") with cause. After rendering, `assertFinite` runs per tap with the stage names bpf, rectifier, lpf, hpf. A BPF peak >= 1.0 gives StageError("bpf"), because the WaveShaper clamps beyond +/-1 and would no longer give |x|.
+- Tests (stub context, wiring and error handling only; no signal correctness): 7 IIR sections with the designed coefficients, curve and oversample, series order, merger inputs and destination settings, context options, fresh context per call, return value, ConfigError, NaN per tap, BPF peak 1.0 / 1.2 / 0.999, render rejection; `summarizeTaps` fake-tap cases.
+- Commands: `npm.cmd run typecheck` exit=0; `npm.cmd run test` exit=0, 13 files, 223 tests passed (203 before, 20 new); `npm.cmd run build` exit=0, 13 modules transformed.
+- Browser receiver-taps check NOT yet run; awaiting the developer's console result. No demodulation quality (SINAD/NRE/THD) or DIR measured; those are tasks 10.2/10.3.
+
+### Task 6.2 (browser part): developer result
+
+- Run by the developer in Chrome 157 on Windows with a real `OfflineAudioContext`, button "Receiver taps check (tuned A)". Result: PASS, reasons [].
+- Conditions: sampleRate 48000, length 48000, bpfCenterHz 8000, bpfBandwidthHz 5000, bpfSections 4, both stations present.
+- Per-tap values:
+  - BPF: peak 0.45458903908729553, min -0.4428504407405853, finite.
+  - Rectifier: peak 0.45458900928497314, min 0, mean 0.16038973321020603, finite.
+  - LPF: peak 0.3081882894039154, mean 0.16038346053980923, finite.
+  - HPF: peak 0.29762428998947144, mean 0.000010645269758247385, finite.
+  - Steady state (samples 4800..47999): lpfMeanSteady 0.16040316102069077, hpfMeanSteady -1.5778084397660912e-7.
+- Task 6.2 acceptance met: the four taps are finite 48 kHz buffers; BPF peak < 1.0, so the rectifier works inside its exact |x| range.
+- Informational consistency checks (not quality metrics):
+  - The BPF peak matches the 6.1 BPF check (0.45458903908729553).
+  - Rectifier min is 0 and its peak equals the BPF peak within float32 rounding, as expected for |x|.
+  - Rectifier and LPF means of about 0.1604 agree with the full-wave rectified mean of a sinusoidal carrier, (2/pi)·A_c = 0.6366 x 0.25 = 0.159. The LPF keeps the DC component.
+  - The HPF steady-state mean of about -1.6e-7 shows the 20 Hz DC block removes that DC component.
+- NOT measured yet: SINAD, NRE, THD (task 10.2), ACR, DIR and the browser frequency response (task 10.3), carrier and sideband positions (task 10.1). The demodulated audio has NOT passed any demodulation quality verification. Normalisation (6.3) and playback (7.x) are not built.
+- No code changed in this step; only task status and docs were updated.

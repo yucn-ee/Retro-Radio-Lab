@@ -86,7 +86,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: `npm run typecheck` passes and a render with tuned-A state produces a finite BPF output buffer.
     - _Requirements: 3.2, 3.3, 3.4, 4.1, 4.9_
 
-  - [ ] 6.2 Envelope detector graph and taps in `src/audio/receiver.ts`
+  - [x] 6.2 Envelope detector graph and taps in `src/audio/receiver.ts`
     - `WaveShaperNode` with curve `[1, 0, 1]`, `oversample = 'none'`; 4th-order LPF at 2500 Hz (2 sections); 2nd-order HPF at 20 Hz (1 section); `ChannelMergerNode(4)` taps (BPF, rectifier, LPF, HPF) into a 4-channel destination via `renderReceiver(rf, state)`.
     - Per-tap `assertFinite` and a check that BPF peak < 1.0, else `StageError("bpf")`. The detector reads only the BPF output.
     - Done when: `npm run typecheck` passes and the taps return four finite buffers at 48000 Hz.
