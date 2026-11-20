@@ -21,6 +21,8 @@ export function mountDeskNote(onRead: () => void, photograph?: KittenPhotograph)
 
   if (photograph) {
     const image = document.createElement("img");
+    image.loading = "lazy";
+    image.decoding = "async";
     image.src = photograph.src;
     image.alt = photograph.alt;
     back.prepend(image);

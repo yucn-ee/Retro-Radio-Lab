@@ -54,7 +54,7 @@ export function mountNarrative(onAdvance: () => void) {
       story.hidden = false;
       kicker.textContent = entry.kicker;
       title.textContent = entry.title;
-      dialogue.replaceChildren(...entry.lines.map(renderLine));
+      dialogue.replaceChildren(...entry.lines.filter(({ speaker }) => speaker !== "bobo").map(renderLine));
       actionLabel.textContent = entry.action;
       renderObjective(chapter, radio, noteRead);
     },
@@ -64,14 +64,10 @@ export function mountNarrative(onAdvance: () => void) {
     },
     renderObjective,
     renderBobo(greeted: boolean, chapter?: ChapterId) {
-      if (!greeted) {
-        boboResponse.replaceChildren();
-        return;
-      }
-      const text = chapter === "ending"
-        ? "One ear twitches. Bobo stays curled up by the receiver."
-        : "Bobo looks up at me and blinks slowly.";
-      boboResponse.replaceChildren(renderLine({ speaker: "bobo", text }));
+      const idle = chapter && chapters[chapter].lines.find(({ speaker }) => speaker === "bobo");
+      const reaction = chapter === "ending" ? "Bobo twitches an ear and stays curled up." : "Bobo looks up and blinks slowly.";
+      const text = greeted ? reaction : idle?.text;
+      boboResponse.replaceChildren(...(text ? [renderLine({ speaker: "bobo", text })] : []));
     },
     focusChapter() {
       title.focus();

@@ -1,3 +1,4 @@
+import kittenPhotograph from "./bobo-1978.webp";
 import { mountDeskNote } from "./desk-note";
 import { getElement } from "./dom";
 import { mountModeSelection, type Mode } from "./mode";
@@ -36,6 +37,9 @@ mountDeskNote(() => {
   if (!session || session.noteRead) return;
   session = { ...session, noteRead: true };
   if (session.mode === "story") narrative.renderObjective(session.chapter, session.radio, session.noteRead);
+}, {
+  src: kittenPhotograph,
+  alt: "A small kitten asleep beside a portable radio in the yard.",
 });
 
 function enterMode(mode: Mode | undefined) {
@@ -62,10 +66,10 @@ function renderScene(active: Session) {
   workshop.dataset.chapter = chapter ?? "free";
   bobo.hidden = chapter === "intro" || chapter === "tune";
   radio.render(active.radio, chapter !== "intro");
-  renderBobo(active);
 
   if (chapter) narrative.renderStory(chapter, active.radio, active.noteRead);
   else narrative.renderFree();
+  renderBobo(active);
 }
 
 function renderBobo(active: Session) {

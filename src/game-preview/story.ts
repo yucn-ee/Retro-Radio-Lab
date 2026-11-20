@@ -23,7 +23,7 @@ export const chapters: Record<ChapterId, Chapter> = {
     kicker: "Prologue",
     title: "The last repair",
     lines: [
-      { speaker: "player", text: "Granddad always left the lamp on for me. Now the key is mine, and his last receiver is still on the bench." },
+      { speaker: "player", text: "The key is mine now. Granddad left his lamp on and his last receiver on the bench." },
     ],
     action: "Power on the receiver",
     next: "tune",
@@ -32,7 +32,7 @@ export const chapters: Record<ChapterId, Chapter> = {
     kicker: "Tuning",
     title: "A station after dark",
     lines: [
-      { speaker: "player", text: "A folded note is tucked beside the receiver. Granddad must have left it there for a reason." },
+      { speaker: "player", text: "Granddad always left himself a place to start." },
     ],
     action: "Follow the signal",
     next: "bobo",
@@ -41,8 +41,8 @@ export const chapters: Record<ChapterId, Chapter> = {
     kicker: "Filtering",
     title: "A little listener",
     lines: [
-      { speaker: "player", text: "A kitten. I think I’ll call you Bobo. Granddad wrote that the host said good night to you every night, until a storm cut off her farewell." },
-      { speaker: "bobo", text: "Bobo turns both ears toward the speaker and waits." },
+      { speaker: "player", text: "I’ll call you Bobo. Granddad wrote that the host said good night to you every night, until a storm cut her farewell short." },
+      { speaker: "bobo", text: "Bobo turns both ears toward the speaker." },
     ],
     action: "Recover the farewell",
     next: "broadcast",
@@ -51,8 +51,8 @@ export const chapters: Record<ChapterId, Chapter> = {
     kicker: "The farewell",
     title: "One more good night",
     lines: [
-      { speaker: "player", text: "Granddad kept a recording the host mailed him after the storm. In the margin he wrote, “For the little one in the yard.”" },
-      { speaker: "host", text: "“There’s a little cat out there who listens every night. Your friend from the repair shop wrote to tell me. I’m glad you’re here. Curl up somewhere warm. Good night, little one.”" },
+      { speaker: "player", text: "The host mailed Granddad a recording after the storm. He marked it “For the little one in the yard.”" },
+      { speaker: "host", text: "“To the little cat who listens every night, your friend at the repair shop wrote to tell me about you. I’m glad you’re here. Curl up somewhere warm. Good night, little one.”" },
     ],
     action: "Stay with Bobo",
     next: "ending",
@@ -61,8 +61,8 @@ export const chapters: Record<ChapterId, Chapter> = {
     kicker: "Epilogue",
     title: "A place to stay",
     lines: [
-      { speaker: "player", text: "I thought Bobo might leave once they heard her. Instead they settle by the receiver. I pull up a chair and leave the lamp on." },
-      { speaker: "bobo", text: "Bobo tucks their paws beneath them and closes their eyes." },
+      { speaker: "player", text: "I thought Bobo might leave. They settle by the receiver, so I pull up a chair and leave the lamp on." },
+      { speaker: "bobo", text: "Bobo tucks in their paws and closes their eyes." },
     ],
     action: "Play again",
     next: "intro",

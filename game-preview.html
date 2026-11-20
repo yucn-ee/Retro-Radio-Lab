@@ -13,11 +13,11 @@
           <p class="game-brand">Retro Radio Lab</p>
           <h1 id="menu-title">Ghosts in the <span>Frequency</span></h1>
           <div class="mode-options">
-            <button class="mode-option" id="story-mode" type="button">
+            <button class="mode-option" id="story-mode" type="button" aria-controls="workshop">
               <span><strong>Story Mode</strong><small>Follow a late-night broadcast and meet Bobo.</small></span>
               <span class="mode-arrow" aria-hidden="true">→</span>
             </button>
-            <button class="mode-option" id="free-mode" type="button">
+            <button class="mode-option" id="free-mode" type="button" aria-controls="workshop">
               <span><strong>Free Mode</strong><small>Explore the AM dial and filters at your own pace.</small></span>
               <span class="mode-arrow" aria-hidden="true">→</span>
             </button>
@@ -26,7 +26,15 @@
       </section>
 
       <section class="workshop" id="workshop" aria-labelledby="workshop-title" hidden>
-        <div class="room" aria-hidden="true"><div class="window-light"></div></div>
+        <div class="room" aria-hidden="true">
+          <div class="room-camera">
+            <div class="room-scene">
+              <div class="window-rain"></div>
+              <div class="lamp-light"></div>
+              <div class="lamp-dip"></div>
+            </div>
+          </div>
+        </div>
         <header class="scene-header">
           <div class="scene-caption">
             <h1 id="workshop-title" tabindex="-1">Grandfather’s workshop</h1>
@@ -71,6 +79,7 @@
 
                   <div class="console">
                     <div class="tuner">
+                      <span class="broadcast-glow" aria-hidden="true"></span>
                       <div class="tuner-readout">
                         <span>AM <span class="tuner-band">· Broadcast band</span></span>
                         <div class="frequency-readout">
@@ -162,10 +171,10 @@
             <span class="note-date">1978</span>
           </div>
           <figure class="note-photo" id="note-photo" hidden>
-            <figcaption>1978</figcaption>
+            <figcaption>The yard · 1978</figcaption>
           </figure>
           <div class="note-actions">
-            <button class="scene-action" id="flip-note" type="button" hidden>View photograph</button>
+            <button class="scene-action" id="flip-note" type="button" aria-controls="note-front note-photo" hidden>View photograph</button>
             <form method="dialog"><button class="scene-action" id="dismiss-note" autofocus>Put note down</button></form>
           </div>
         </dialog>
