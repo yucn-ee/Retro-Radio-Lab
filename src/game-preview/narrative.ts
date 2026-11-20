@@ -1,6 +1,6 @@
 import { getElement } from "./dom";
 import type { RadioSettings } from "./radio-settings";
-import { canAdvance, chapters, getObjective, type ChapterId, type Line, type Speaker } from "./story";
+import { chapters, getObjective, type ChapterId, type Line, type Speaker } from "./story";
 
 const speakerNames: Record<Speaker, string> = {
   player: "Inner voice",
@@ -38,9 +38,12 @@ export function mountNarrative(onAdvance: () => void) {
   action.addEventListener("click", onAdvance);
 
   function renderObjective(chapter: ChapterId, radio: RadioSettings) {
-    const message = getObjective(chapter, radio);
+    const instruction = getObjective(chapter, radio);
+    const ready = instruction === undefined;
+    const message = instruction ?? chapters[chapter].action;
     if (objective.textContent !== message) objective.textContent = message;
-    action.disabled = !canAdvance(chapter, radio);
+    objective.classList.toggle("visually-hidden", ready);
+    action.hidden = action.disabled = !ready;
   }
 
   return {

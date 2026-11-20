@@ -1,8 +1,18 @@
 import { getElement } from "./dom";
 import { bandwidths, dial, type RadioSettings } from "./radio-settings";
 
+const minDialAngle = -150;
+const maxDialAngle = 150;
+const dialSweep = maxDialAngle - minDialAngle;
+const centerDeadZone = 6;
+const degreesPerRadian = 180 / Math.PI;
+
 function dialPosition(frequencyKhz: number): number {
   return (frequencyKhz - dial.min) / (dial.max - dial.min);
+}
+
+function tuningAngle(frequencyKhz: number): number {
+  return minDialAngle + dialPosition(frequencyKhz) * dialSweep;
 }
 
 export function mountRadio(onChange: (settings: Partial<RadioSettings>) => void) {
@@ -19,6 +29,8 @@ export function mountRadio(onChange: (settings: Partial<RadioSettings>) => void)
   const filter = getElement<HTMLFieldSetElement>("bandwidths");
   const filterValue = getElement("filter-value");
   const presets = Array.from(filter.querySelectorAll<HTMLInputElement>("input"));
+  let renderedFrequencyKhz: number | undefined;
+  let drag: { pointerId: number; lastBearing: number | undefined; angle: number } | undefined;
 
   input.min = String(dial.min);
   input.max = String(dial.max);
@@ -33,17 +45,37 @@ export function mountRadio(onChange: (settings: Partial<RadioSettings>) => void)
 
   function setFrequency(frequencyKhz: number) {
     const snapped = dial.min + Math.round((frequencyKhz - dial.min) / dial.step) * dial.step;
-    onChange({ frequencyKhz: Math.max(dial.min, Math.min(dial.max, snapped)) });
+    const frequency = Math.max(dial.min, Math.min(dial.max, snapped));
+    if (frequency !== renderedFrequencyKhz) onChange({ frequencyKhz: frequency });
   }
 
-  input.addEventListener("input", () => setFrequency(input.valueAsNumber));
-  down.addEventListener("click", () => setFrequency(input.valueAsNumber - dial.step));
-  up.addEventListener("click", () => setFrequency(input.valueAsNumber + dial.step));
+  function paintDial(angle: number) {
+    dialControl.style.setProperty("--dial-angle", `${angle}deg`);
+    scale.style.setProperty("--needle-position", `${((angle - minDialAngle) / dialSweep) * 100}%`);
+  }
+
+  function finishTurn() {
+    if (!drag) return;
+    const { pointerId } = drag;
+    drag = undefined;
+    dialControl.removeAttribute("data-turning");
+    if (dialControl.hasPointerCapture(pointerId)) dialControl.releasePointerCapture(pointerId);
+    paintDial(tuningAngle(input.valueAsNumber));
+  }
+
+  function tuneDirectly(frequencyKhz: number) {
+    finishTurn();
+    setFrequency(frequencyKhz);
+  }
+
+  input.addEventListener("input", () => tuneDirectly(input.valueAsNumber));
+  down.addEventListener("click", () => tuneDirectly(input.valueAsNumber - dial.step));
+  up.addEventListener("click", () => tuneDirectly(input.valueAsNumber + dial.step));
 
   scaleControl.addEventListener("click", (event) => {
     if (event.detail === 0) return;
     const bounds = scaleControl.getBoundingClientRect();
-    setFrequency(dial.min + ((event.clientX - bounds.left) / bounds.width) * (dial.max - dial.min));
+    tuneDirectly(dial.min + ((event.clientX - bounds.left) / bounds.width) * (dial.max - dial.min));
     input.focus({ preventScroll: true });
   });
 
@@ -53,38 +85,58 @@ export function mountRadio(onChange: (settings: Partial<RadioSettings>) => void)
     });
   }
 
-  let drag: { pointer: number; x: number; y: number; frequencyKhz: number } | undefined;
+  function pointerBearing(event: PointerEvent): number | undefined {
+    const bounds = dialControl.getBoundingClientRect();
+    const x = event.clientX - (bounds.left + bounds.width / 2);
+    const y = event.clientY - (bounds.top + bounds.height / 2);
+    return Math.hypot(x, y) < centerDeadZone ? undefined : Math.atan2(y, x);
+  }
 
-  // Preserve native range semantics and keyboard handling, with a relative dial drag for pointers.
+  // Start from the current angle so grabbing the dial never moves the tuned station.
   dialControl.addEventListener("pointerdown", (event) => {
-    if (input.disabled || !event.isPrimary || event.button !== 0) return;
+    if (drag || input.disabled || !event.isPrimary || event.button !== 0) return;
     event.preventDefault();
     input.focus({ preventScroll: true });
     dialControl.setPointerCapture(event.pointerId);
-    drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, frequencyKhz: input.valueAsNumber };
+    drag = {
+      pointerId: event.pointerId,
+      lastBearing: pointerBearing(event),
+      angle: tuningAngle(input.valueAsNumber),
+    };
+    dialControl.setAttribute("data-turning", "");
   });
 
   dialControl.addEventListener("pointermove", (event) => {
-    if (drag?.pointer !== event.pointerId) return;
-    const distance = event.clientX - drag.x + drag.y - event.clientY;
-    setFrequency(drag.frequencyKhz + (distance / 4) * dial.step);
+    if (drag?.pointerId !== event.pointerId) return;
+    const previous = drag.lastBearing;
+    const bearing = pointerBearing(event);
+    drag.lastBearing = bearing;
+    if (previous === undefined || bearing === undefined) return;
+
+    // Take the shortest signed path across atan2's -π/π seam.
+    const delta = bearing - previous;
+    const degrees = Math.atan2(Math.sin(delta), Math.cos(delta)) * degreesPerRadian;
+    drag.angle = Math.max(minDialAngle, Math.min(maxDialAngle, drag.angle + degrees));
+    paintDial(drag.angle);
+    const travel = (drag.angle - minDialAngle) / dialSweep;
+    setFrequency(dial.min + travel * (dial.max - dial.min));
   });
 
   dialControl.addEventListener("lostpointercapture", (event) => {
-    if (drag?.pointer === event.pointerId) drag = undefined;
+    if (drag?.pointerId === event.pointerId) finishTurn();
   });
 
   return {
+    finishTurn,
     render(settings: RadioSettings, powered: boolean) {
-      const position = dialPosition(settings.frequencyKhz);
+      renderedFrequencyKhz = settings.frequencyKhz;
       panel.dataset.powered = String(powered);
       power.textContent = powered ? "On" : "Standby";
       input.disabled = scaleControl.disabled = down.disabled = up.disabled = filter.disabled = !powered;
       input.value = String(settings.frequencyKhz);
       input.setAttribute("aria-valuetext", `${settings.frequencyKhz} kHz`);
       frequencyValue.value = powered ? String(settings.frequencyKhz) : "—";
-      scale.style.setProperty("--needle-position", `${position * 100}%`);
-      dialControl.style.setProperty("--dial-angle", `${-136 + position * 272}deg`);
+      if (!drag) paintDial(tuningAngle(settings.frequencyKhz));
       for (const preset of presets) preset.checked = preset.value === settings.bandwidth;
       filterValue.textContent = `${bandwidths[settings.bandwidth]} kHz`;
     },

@@ -26,6 +26,7 @@ const radio = mountRadio((settings) => {
 });
 
 function enterMode(mode: Mode | undefined) {
+  radio.finishTurn();
   const initial = { radio: defaultRadioSettings, greetedBobo: false } as const;
   switch (mode) {
     case "story":

@@ -70,22 +70,17 @@ export const chapters: Record<ChapterId, Chapter> = {
 };
 
 export function canAdvance(chapter: ChapterId, radio: RadioSettings): boolean {
-  const onStation = radio.frequencyKhz === moonlightFrequencyKhz;
-  if (chapter === "tune") return onStation;
-  if (chapter === "bobo") return onStation && radio.bandwidth === "narrow";
-  return true;
+  return getObjective(chapter, radio) === undefined;
 }
 
-export function getObjective(chapter: ChapterId, radio: RadioSettings): string {
-  if (chapter === "tune") {
-    return canAdvance(chapter, radio)
-      ? "Moonlight Radio is tuned in."
-      : `Tune to ${moonlightFrequencyKhz} kHz.`;
+export function getObjective(chapter: ChapterId, radio: RadioSettings): string | undefined {
+  if ((chapter === "tune" || chapter === "bobo") && radio.frequencyKhz !== moonlightFrequencyKhz) {
+    return chapter === "tune"
+      ? `Tune to ${moonlightFrequencyKhz} kHz.`
+      : `Return to ${moonlightFrequencyKhz} kHz.`;
   }
-  if (chapter === "bobo") {
-    return canAdvance(chapter, radio)
-      ? "The farewell transcript is ready."
-      : `Tune to ${moonlightFrequencyKhz} kHz and select Narrow (${bandwidths.narrow} kHz).`;
+  if (chapter === "bobo" && radio.bandwidth !== "narrow") {
+    return `Select Narrow (${bandwidths.narrow} kHz).`;
   }
-  return "";
+  return undefined;
 }
