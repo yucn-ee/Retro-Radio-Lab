@@ -18,7 +18,7 @@
  * The detector reads only the BPF output. No reference or baseband signal is
  * used anywhere in the receiver.
  */
-import { FS, bpfEdgesHz } from "../config/frequencyPlan";
+import { ANALYSIS_WINDOW_START, FS, bpfEdgesHz } from "../config/frequencyPlan";
 import {
   designButterworthBandpass,
   designButterworthHighpass,
@@ -226,4 +226,85 @@ export async function renderReceiver(
     hpf: data[3].slice(),
     sampleRate: FS,
   };
+}
+
+/** Normalisation target: steady-state peak at -3 dBFS (Req 5.1). */
+export const TARGET_PEAK_DBFS = -3;
+export const TARGET_PEAK = 10 ** (TARGET_PEAK_DBFS / 20);
+/** Settling region excluded from the peak measurement: first 100 ms. */
+export const SETTLE_SECONDS = 0.1;
+/**
+ * Steady-state peaks below this are treated as silence. It avoids an absurd
+ * gain (> 1e12) from numerical residue; real taps are around 0.3.
+ */
+export const SILENCE_FLOOR = 1e-12;
+
+/**
+ * Level normalisation of the detector output (task 6.3; Req 5.1, 5.4, 10.2).
+ *
+ * gain = TARGET_PEAK / peak, where peak = max |x| over n >= N_settle
+ * (N_settle = round(0.1 * fs) = 4800, equal to ANALYSIS_WINDOW_START).
+ * Samples n >= N_settle: y = gain * x (pure linear scaling, shape unchanged).
+ * Samples n < N_settle: y = gain * x * w with the raised-cosine fade-in
+ * w[n] = 0.5 * (1 - cos(pi * n / N_settle)), so w[0] = 0 and w rises to ~1.
+ * The fade removes the click from the start-up DC transient of the 20 Hz HPF.
+ *
+ * Returns a new mono Float32Array of the same length (48 kHz). Creating the
+ * AudioBuffer for playback is task 7; this function stays pure. The input is
+ * never modified.
+ *
+ * There is no hidden limiter. The fade region is not clipped: if any output
+ * sample there reaches |y| >= 1.0 (0 dBFS) the function throws instead.
+ *
+ * Errors:
+ * - `fs` not finite, not positive or not equal to FS: ConfigError.
+ * - length <= N_settle (no steady-state samples): ConfigError.
+ * - non-finite sample: StageError("normalize").
+ * - steady-state peak < SILENCE_FLOOR: StageError("normalize").
+ * - fade-region output >= 1.0: StageError("normalize").
+ */
+export function normalizeDetectorOutput(hpf: Float32Array, fs: number): Float32Array {
+  if (!Number.isFinite(fs) || fs <= 0 || fs !== FS) {
+    throw new ConfigError(`normalize: fs must be ${FS}, got ${fs}`);
+  }
+  const settle = Math.round(SETTLE_SECONDS * fs);
+  if (settle !== ANALYSIS_WINDOW_START) {
+    throw new ConfigError(
+      `normalize: settle samples ${settle} differ from ANALYSIS_WINDOW_START ${ANALYSIS_WINDOW_START}`,
+    );
+  }
+  if (hpf.length <= settle) {
+    throw new ConfigError(
+      `normalize: buffer length ${hpf.length} must exceed ${settle} settle samples`,
+    );
+  }
+  assertFinite("normalize", hpf);
+
+  let peak = 0;
+  for (let i = settle; i < hpf.length; i++) {
+    const a = Math.abs(hpf[i]);
+    if (a > peak) peak = a;
+  }
+  if (!(peak >= SILENCE_FLOOR)) {
+    throw new StageError("normalize", undefined, "steady-state is silent; cannot normalise");
+  }
+  const gain = TARGET_PEAK / peak;
+
+  const out = new Float32Array(hpf.length);
+  for (let n = 0; n < settle; n++) {
+    const w = 0.5 * (1 - Math.cos((Math.PI * n) / settle));
+    const v = gain * hpf[n] * w;
+    if (Math.abs(v) >= 1.0) {
+      throw new StageError(
+        "normalize",
+        undefined,
+        `fade-in sample ${n} reaches ${v} (>= 0 dBFS); refusing to clip`,
+      );
+    }
+    out[n] = v;
+  }
+  for (let n = settle; n < hpf.length; n++) {
+    out[n] = gain * hpf[n];
+  }
+  return out;
 }

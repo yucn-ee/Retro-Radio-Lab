@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReceiverTaps } from "../../src/audio/receiver";
-import { summarizeTaps } from "../../src/verify/receiverCheck";
+import { summarizeNormalized, summarizeTaps, toDbfs } from "../../src/verify/receiverCheck";
 
 const N = 48000;
 
@@ -53,5 +53,31 @@ describe("summarizeTaps", () => {
     const s = summarizeTaps(r, N);
     expect(s.pass).toBe(false);
     expect(s.reasons.join()).toContain("rectifier min");
+  });
+});
+
+describe("summarizeNormalized", () => {
+  it("passes at -3 dBFS steady peak with a quieter fade region", () => {
+    const y = new Float32Array(N).fill(0.1);
+    y[10000] = Math.fround(10 ** (-3 / 20));
+    y[100] = 0.5;
+    const x = y.map((v) => v / 2);
+    const s = summarizeNormalized(y, 4800, x);
+    expect(s.pass).toBe(true);
+    expect(s.steadyPeakDbfs).toBeCloseTo(-3, 5);
+    expect(s.fadePeak).toBeCloseTo(0.5);
+    expect(s.gain).toBeCloseTo(2);
+  });
+
+  it("fails when the steady peak is off target or the fade peak reaches 1", () => {
+    const y = new Float32Array(N).fill(0.1);
+    const s = summarizeNormalized(y, 4800);
+    expect(s.pass).toBe(false);
+    expect(s.reasons.join()).toContain("steady peak");
+    const z = new Float32Array(N).fill(0.1);
+    z[10000] = Math.fround(10 ** (-3 / 20));
+    z[5] = 1;
+    expect(summarizeNormalized(z, 4800).reasons.join()).toContain("fade peak");
+    expect(toDbfs(0)).toBe(-Infinity);
   });
 });

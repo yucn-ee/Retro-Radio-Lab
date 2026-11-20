@@ -234,6 +234,25 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795157804181
       }
+    ],
+    "6.3 Normalisation function, tests and page logging": [
+      {
+        "executionId": "a73aa30b-3eb1-4caf-9be6-15705ea3ab63",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795158133872
+      },
+      {
+        "executionId": "8a2cfd1f-a69a-4f46-8abb-d215a7f660fb",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795177559151
+      }
+    ],
+    "6. Bandpass filter and envelope detector graph": [
+      {
+        "executionId": "8a2cfd1f-a69a-4f46-8abb-d215a7f660fb",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795177559272
+      }
     ]
   }
 }

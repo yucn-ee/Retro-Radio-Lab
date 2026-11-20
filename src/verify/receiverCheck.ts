@@ -79,6 +79,66 @@ function steadyMean(data: Float32Array): number {
   return n > 0 ? sum / n : Number.NaN;
 }
 
+/** 20*log10(peak); -Infinity for 0. */
+export function toDbfs(peak: number): number {
+  return peak > 0 ? 20 * Math.log10(peak) : -Infinity;
+}
+
+/** Allowed deviation of the steady peak from -3 dBFS (float32 rounding), in dB. */
+export const NORMALIZED_DBFS_TOLERANCE = 1e-4;
+
+export interface NormalizedSummary {
+  steadyPeak: number;
+  steadyPeakDbfs: number;
+  fadePeak: number;
+  fadePeakDbfs: number;
+  /** steadyPeak of y divided by steady peak of x; NaN when x is not given. */
+  gain: number;
+  pass: boolean;
+  reasons: string[];
+}
+
+function peakOf(data: Float32Array, from: number, to: number): number {
+  let p = 0;
+  for (let i = from; i < to; i++) {
+    const a = Math.abs(data[i]);
+    if (a > p) p = a;
+  }
+  return p;
+}
+
+/**
+ * Peaks of the normalised output y: steady (n >= settleSamples) and fade
+ * (n < settleSamples). Passes if the steady peak is -3 dBFS within
+ * NORMALIZED_DBFS_TOLERANCE and the fade peak is below 1. If `x` (the
+ * un-normalised input) is given, `gain` is the ratio of steady peaks.
+ */
+export function summarizeNormalized(
+  y: Float32Array,
+  settleSamples: number,
+  x?: Float32Array,
+): NormalizedSummary {
+  const steadyPeak = peakOf(y, settleSamples, y.length);
+  const fadePeak = peakOf(y, 0, Math.min(settleSamples, y.length));
+  const steadyPeakDbfs = toDbfs(steadyPeak);
+  const fadePeakDbfs = toDbfs(fadePeak);
+  const gain = x ? steadyPeak / peakOf(x, settleSamples, x.length) : Number.NaN;
+  const reasons: string[] = [];
+  if (!(Math.abs(steadyPeakDbfs - -3) <= NORMALIZED_DBFS_TOLERANCE)) {
+    reasons.push(`steady peak ${steadyPeakDbfs} dBFS, expected -3`);
+  }
+  if (!(fadePeak < 1)) reasons.push(`fade peak ${fadePeak} >= 1`);
+  return {
+    steadyPeak,
+    steadyPeakDbfs,
+    fadePeak,
+    fadePeakDbfs,
+    gain,
+    pass: reasons.length === 0,
+    reasons,
+  };
+}
+
 export function summarizeTaps(taps: ReceiverTaps, length: number): ReceiverSummary {
   const bpf = stats(taps.bpf);
   const rectifier = stats(taps.rectifier);

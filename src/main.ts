@@ -2,10 +2,11 @@
 // Nothing runs on page load except wiring; audio is rendered after a click.
 import { ConfigError, StageError } from "./audio/offline";
 import { TONE_RENDER_SAMPLES, defaultStations, renderSynthesis } from "./audio/synthesis";
-import { renderBandpass, renderReceiver } from "./audio/receiver";
+import { renderBandpass, renderReceiver, normalizeDetectorOutput } from "./audio/receiver";
+import { ANALYSIS_WINDOW_START } from "./config/frequencyPlan";
 import { createReceiverState } from "./state/receiverState";
 import { summarizeBpf } from "./verify/bpfCheck";
-import { summarizeTaps } from "./verify/receiverCheck";
+import { summarizeNormalized, summarizeTaps, toDbfs } from "./verify/receiverCheck";
 import { summarizeSynthesis } from "./verify/synthesisCheck";
 
 const statusEl = document.getElementById("status");
@@ -167,8 +168,27 @@ async function runReceiverCheck(): Promise<void> {
     const rf = await renderSynthesis(defaultStations(), TONE_RENDER_SAMPLES);
     const s = state.get();
     const taps = await renderReceiver(rf, s);
+    const normalizedOut = normalizeDetectorOutput(taps.hpf, taps.sampleRate);
+    const tapSummary = summarizeTaps(taps, TONE_RENDER_SAMPLES);
+    const normalized = summarizeNormalized(normalizedOut, ANALYSIS_WINDOW_START, taps.hpf);
+    const peaks = {
+      bpf: { linear: tapSummary.bpf.peak, dbfs: toDbfs(tapSummary.bpf.peak) },
+      rectifier: { linear: tapSummary.rectifier.peak, dbfs: toDbfs(tapSummary.rectifier.peak) },
+      lpf: { linear: tapSummary.lpf.peak, dbfs: toDbfs(tapSummary.lpf.peak) },
+      hpf: { linear: tapSummary.hpf.peak, dbfs: toDbfs(tapSummary.hpf.peak) },
+    };
     const summary = {
-      ...summarizeTaps(taps, TONE_RENDER_SAMPLES),
+      ...tapSummary,
+      tapPeaks: peaks,
+      normalized: {
+        steadyPeak: normalized.steadyPeak,
+        steadyPeakDbfs: normalized.steadyPeakDbfs,
+        fadePeak: normalized.fadePeak,
+        fadePeakDbfs: normalized.fadePeakDbfs,
+        gain: normalized.gain,
+      },
+      pass: tapSummary.pass && normalized.pass,
+      reasons: [...tapSummary.reasons, ...normalized.reasons],
       bpfCenterHz: s.bpfCenterHz,
       bpfBandwidthHz: s.bpfBandwidthHz,
       bpfSections: s.bpfSections,

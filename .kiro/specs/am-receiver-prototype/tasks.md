@@ -80,7 +80,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: the developer clicks the button in a local browser and the console shows these values, or the logged values are confirmed by the developer.
     - _Requirements: 1.3, 1.4, 1.5, 10.4_
 
-- [ ] 6. Bandpass filter and envelope detector graph
+- [x] 6. Bandpass filter and envelope detector graph
   - [x] 6.1 Bandpass filter graph in `src/audio/receiver.ts`
     - Build N `IIRFilterNode` sections from the Receiver_State via `designButterworthBandpass`; a new graph is built on each render. No oscillator multiplication or mixer stage.
     - Done when: `npm run typecheck` passes and a render with tuned-A state produces a finite BPF output buffer.
@@ -92,7 +92,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: `npm run typecheck` passes and the taps return four finite buffers at 48000 Hz.
     - _Requirements: 5.1, 5.2, 5.3, 10.2, 10.4, 10.8_
 
-  - [ ] 6.3 Normalisation function, tests and page logging
+  - [x] 6.3 Normalisation function, tests and page logging
     - Add the pure function `normalizeDetectorOutput(hpf, fs)` in `src/audio/receiver.ts`: gain so the steady-state peak (100 ms to end) is -3 dBFS, with a raised-cosine fade-in over the first 100 ms.
     - Create `tests/unit/normalize.test.ts`: steady-state peak equals `10^(-3/20)` within 1e-6 and steady shape is unchanged; fade-in keeps the first 100 ms below 0 dBFS.
     - Extend the `src/main.ts` page check to render tuned-A and log per-tap peaks and the normalised output peak in dBFS.

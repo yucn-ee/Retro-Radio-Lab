@@ -300,3 +300,29 @@ Browser BPF check NOT yet run; awaiting the developer's console result. No ACR m
   - The HPF steady-state mean of about -1.6e-7 shows the 20 Hz DC block removes that DC component.
 - NOT measured yet: SINAD, NRE, THD (task 10.2), ACR, DIR and the browser frequency response (task 10.3), carrier and sideband positions (task 10.1). The demodulated audio has NOT passed any demodulation quality verification. Normalisation (6.3) and playback (7.x) are not built.
 - No code changed in this step; only task status and docs were updated.
+
+## Task 6.3 (code part)
+- `normalizeDetectorOutput(hpf: Float32Array, fs: number): Float32Array` in `src/audio/receiver.ts`. Pure; returns a new mono Float32Array (48 kHz) of the same length and never modifies the input. The design says "new mono AudioBuffer"; creating the AudioBuffer for playback is task 7.
+- Constants: `TARGET_PEAK_DBFS = -3`, `TARGET_PEAK = 10 ** (-3/20)` (0.7079457843841379), `SETTLE_SECONDS = 0.1` (settle samples = round(0.1 * fs) = 4800, checked equal to `ANALYSIS_WINDOW_START`), `SILENCE_FLOOR = 1e-12`.
+- Gain: `gain = TARGET_PEAK / peak`, peak = max |x| for n >= 4800. For n >= 4800, y = gain * x. For n < 4800, y = gain * x * w with `w[n] = 0.5 * (1 - cos(pi * n / 4800))` (w[0] = 0).
+- Validation: fs not finite, not positive or not 48000 -> ConfigError; length <= 4800 -> ConfigError; non-finite sample -> StageError("normalize") via assertFinite; steady peak < 1e-12 -> StageError("normalize") "steady-state is silent; cannot normalise" (the floor avoids an absurd gain from numerical residue).
+- No hidden limiter: if a fade-region output sample reaches |y| >= 1.0 the function throws StageError("normalize") instead of clipping. With the measured 6.2 taps (HPF peak 0.2976) this should not trigger; the browser run will show.
+- Page: the "Receiver taps check" now also calls the function and logs `tapPeaks` (linear and dBFS per tap) and `normalized` {steadyPeak, steadyPeakDbfs, fadePeak, fadePeakDbfs, gain}. PASS additionally requires |steadyPeakDbfs + 3| <= 1e-4 dB and fadePeak < 1. Pure helpers `summarizeNormalized` and `toDbfs` are in `src/verify/receiverCheck.ts`. Errors from normalisation are classified like the others.
+- Tests: new `tests/unit/normalize.test.ts` (steady peak within 1e-6 of TARGET_PEAK, linear shape, fade-in monotonic and below 0 dBFS with a 1.3x start-up transient, input untouched, scale invariance, ConfigError/StageError cases, fade-region spike throws); two tests added to `tests/unit/receiverCheck.test.ts`.
+- Commands: `npm.cmd run typecheck` exit 0; `npm.cmd run test` exit 0 (14 files, 234 tests passed); `npm.cmd run build` exit 0 (13 modules transformed).
+- Browser check NOT yet run; awaiting the developer's console result. Normalisation sets the level only; it is not a demodulation quality measurement (SINAD/NRE/THD are task 10.2).
+
+### Task 6.3 (browser part): developer result
+
+- Run by the developer in Chrome 157 on Windows with a real `OfflineAudioContext`, button "Receiver taps check (tuned A)". Result: PASS, reasons [].
+- Conditions: sampleRate 48000, length 48000, tuned A (8000 Hz, 5000 Hz, 4 sections), both stations present. All four taps finite; BPF peak the same as the 6.1 and 6.2 runs.
+- Normalised output:
+  - steadyPeak 0.7079457640647888, steadyPeakDbfs -3.0000002493010487 (target 10^(-3/20) = 0.7079457843841379; difference about 2.5e-7 dB, float32 rounding).
+  - fadePeak 0.707862138748169, fadePeakDbfs -3.001026321087355 (below 0 dBFS; the fade-region safety check did not fire).
+  - gain 5.555075822248091.
+- Gain basis: the gain is TARGET_PEAK / steady-state HPF peak (samples 4800 to end), not the whole-buffer HPF peak. It implies a steady-state HPF peak of 0.7079457843841379 / 5.555075822248091 = 0.12744. The whole-buffer HPF peak of 0.2976 from task 6.2 lies in the first 100 ms start-up transient. The estimate of "gain about 2.38" given before this run used the whole-buffer peak and was wrong.
+- Informational consistency check: 0.12744 agrees with the expected steady HPF amplitude of an envelope-detected 1 kHz tone, (2/pi)·A_c·m = 0.6366 x 0.25 x 0.8 = 0.1273.
+- The fade region holds a transient up to about 2.3 times the steady peak; the raised cosine kept its output at about -3.0 dBFS, below 0 dBFS.
+- Task 6.3 acceptance met: the console shows per-tap peaks and a normalised steady-state peak of -3 dBFS.
+- NOT done yet: listening (playback is task 7), SINAD, NRE, THD (task 10.2), ACR, DIR (task 10.3). Normalisation sets the level only; it is not a demodulation quality result.
+- No code changed in this step; only task status and docs were updated.
