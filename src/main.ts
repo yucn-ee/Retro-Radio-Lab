@@ -7,6 +7,7 @@ import { createPlayer, toPlaybackBuffer } from "./audio/player";
 import { ANALYSIS_WINDOW_START, CARRIER_A_HZ, CARRIER_B_HZ } from "./config/frequencyPlan";
 import { createReceiverState } from "./state/receiverState";
 import { summarizeBpf } from "./verify/bpfCheck";
+import { coreTest1 } from "./verify/coreTests";
 import { summarizeNormalized, summarizeTaps, toDbfs } from "./verify/receiverCheck";
 import { summarizeSynthesis } from "./verify/synthesisCheck";
 
@@ -302,4 +303,65 @@ playAEl?.addEventListener("click", () => {
 playBEl?.addEventListener("click", () => {
   void runPlayback("tuned B", CARRIER_B_HZ);
 });
+// Core Test 1 (task 10.1): FFT peaks of the composite RF buffer. Click only.
+// Temporary until task 10.4 (Run tests / m1-report).
+const ct1ButtonEl = document.getElementById("ct1-check") as HTMLButtonElement | null;
+const ct1ResultEl = document.getElementById("ct1-result");
+let ct1Running = false;
+
+function setCt1Result(text: string): void {
+  if (ct1ResultEl) ct1ResultEl.textContent = text;
+}
+
+async function runCoreTest1(): Promise<void> {
+  if (ct1Running) return;
+  ct1Running = true;
+  if (ct1ButtonEl) ct1ButtonEl.disabled = true;
+  setStatus("Running Core Test 1…");
+  setCt1Result("");
+  try {
+    const rf = await renderSynthesis(defaultStations(), TONE_RENDER_SAMPLES);
+    const result = coreTest1(rf);
+    console.info("[core-test-1]", { ...result, userAgent: navigator.userAgent });
+    if (result.status === "PASS") {
+      console.info("[core-test-1] PASS");
+    } else {
+      console.error("[core-test-1] FAIL", result.reasons);
+    }
+    setCt1Result(JSON.stringify(result, null, 2));
+    setStatus(`Core Test 1: ${result.status}`);
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      console.error("[core-test-1] ERROR", { type: "ConfigError", message: err.message });
+      setCt1Result(`ConfigError: ${err.message}`);
+    } else if (err instanceof StageError) {
+      console.error("[core-test-1] ERROR", {
+        type: "StageError",
+        stage: err.stage,
+        message: err.message,
+        cause: err.cause,
+      });
+      setCt1Result(`StageError (${err.stage}): ${err.message}`);
+    } else if (err instanceof RangeError) {
+      console.error("[core-test-1] ERROR", { type: "RangeError", message: err.message });
+      setCt1Result(`RangeError: ${err.message}`);
+    } else {
+      console.error("[core-test-1] ERROR", {
+        type: "other",
+        message: err instanceof Error ? err.message : String(err),
+        cause: err,
+      });
+      setCt1Result(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    setStatus("Core Test 1: ERROR");
+  } finally {
+    ct1Running = false;
+    if (ct1ButtonEl) ct1ButtonEl.disabled = false;
+  }
+}
+
+ct1ButtonEl?.addEventListener("click", () => {
+  void runCoreTest1();
+});
+
 setStatus("Ready");

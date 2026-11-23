@@ -403,3 +403,38 @@ Browser BPF check NOT yet run; awaiting the developer's console result. No ACR m
 - Tests: 14 new. Classification boundaries (29.99, 30, 39.99, 40, negative, 100, +/-Infinity, NaN); overall (45/29.99, 29.99/45, 35/45, 30/30, 40/40); DIR on two-tone synthetic buffers for a/b in {1000, 31.6, 1, 0.1} within 0.01 dB, swap negates, gain invariance (x7), absent tone, invalid tones, `dirFromPowers`; `acrFromAmplitudes` (40, -40, 0, antisymmetry, edge cases); `toneAmplitude` 0.37 at 8000 and 16000 Hz within 1e-5 with DC ignored; `measureAcr` wiring on a stub context (two renders, oscillator frequency, 4 IIR sections with `bpfSosFor` coefficients, osc -> chain -> destination, 40 dB and -40 dB when swapped, RangeError before rendering).
 - Commands (logs in `.tmp-logs/task93-*.log`, read after each run): `npm.cmd run typecheck` exit 0; `npm.cmd run test` exit 0, 16 files, 267 tests passed (253 + 14 new); `npm.cmd run build` exit 0, 14 modules transformed.
 - Unit and stub tests only. No real ACR or DIR measured; Task 10.3 measures them in the browser (four phase combinations, worst case, cross-check with getFrequencyResponse and analytic H). The 43.5 dB ACR figure remains a TypeScript analytic value.
+### Task 10.1 (code part): Core Test 1, carrier and sidebands
+- Files: `src/verify/coreTests.ts` (new), `tests/unit/coreTest1.test.ts` (new), `src/main.ts` and `index.html` (additive button only). No DSP, synthesis, receiver or metrics file changed.
+- Exports of `coreTests.ts`: types `MetricResult` and `CoreTestReport` (full design shape; only `coreTest1` is produced now, 10.2-10.4 fill the rest), constants `PEAK_TOLERANCE_HZ` (10), `PEAK_FLOOR_DBFS` (-60), `CT1_FFT_N` (16384), `CT1_FFT_START` (4800), `EXPECTED_CARRIER_DBFS`, `EXPECTED_SIDEBAND_DBFS`, `EXPECTED_PEAKS`, and functions `coreTest1FromSpectrum(spec)` (pure) and `coreTest1(rf)` (runs `fftHann`, then the pure check). `MetricStatus` is imported type-only from `metrics.ts`.
+- FFT block: samples [4800, 4800 + 16384) of the composite, consistent with the MC-1 window start (4800 + 16384 = 21184 <= 48000). The synthesis is unfiltered, so there is no start-up transient either way. `coreTest1` throws `RangeError` for a sample rate other than 48000 Hz or a buffer shorter than 21184 samples (a bare Float32Array is assumed to be at 48 kHz).
+- Expected frequencies come from `STATIONS` and `sidebandsHz` (not literals), in report order 7000, 8000, 9000, 14600, 16000, 17400 Hz. Expected levels (report-only): carrier 20*log10(0.25) = -12.04 dBFS, sideband 20*log10(0.25*0.8/2) = -20.0 dBFS.
+- Peak search per expected frequency f: bins with |freq[k] - f| <= 10 Hz (about 7 bins). Bin k is a local maximum when dbfs[k] >= dbfs[k-1] and dbfs[k] > dbfs[k+1] (neighbours taken from the whole spectrum). The asymmetric comparison makes a flat plateau yield exactly one maximum (its last bin). Non-finite bins are skipped. The highest local maximum in the window is used; none means "not found".
+- Parabolic interpolation on the dB values a, b, c at k-1, k, k+1: p = 0.5*(a - c)/(a - 2b + c) (p = 0 if the denominator is 0 or a neighbour is non-finite); measured frequency = freq[k] + p*df; measured level = b - 0.25*(a - c)*p.
+- PASS rule per peak: found, |measured - expected| <= 10 Hz, and level strictly above -60 dBFS. Core Test 1 passes only if ALL SIX peaks pass. Not-found peaks report NaN (null in JSON) and FAIL.
+- Report shape: `peaks: MetricResult[]` with two entries per peak (`peak 8000 Hz frequency`: value measured Hz, unit Hz, threshold 10 = tolerance; `peak 8000 Hz level`: value dBFS, unit dB, threshold -60, goal null; each PASS or FAIL), plus `details` (expectedHz, kind, station, found, measuredHz, offsetHz, levelDbfs, expectedLevelDbfs, pass, reasons), `status` and `reasons`. `details` is extra to the design type; `CoreTestReport.coreTest1` keeps `{ peaks, status }`.
+- OPEN SPEC-WORDING ITEM: Requirement 2.6 and the task text say "all five peak checks", but criteria 2.2-2.5 list six frequencies. By developer instruction all six are checked and gated. requirements.md and tasks.md were not edited; the developer should decide on the wording.
+- Page button: "Core Test 1 (carrier and sidebands)" (`#ct1-check`, result in `#ct1-result`). On click: `renderSynthesis(defaultStations(), TONE_RENDER_SAMPLES)`, then `coreTest1`, then `console.info("[core-test-1]", result + userAgent)` and `[core-test-1] PASS`, or `console.error("[core-test-1] FAIL", reasons)`. Errors are logged as `[core-test-1] ERROR` with ConfigError, StageError, RangeError or other. The button is disabled while running; nothing runs on load. Temporary until 10.4 (Run tests / m1-report).
+- Tests (`tests/unit/coreTest1.test.ts`, 14 tests, Node, synthetic Float32Array signals, no Web Audio): expected list equals [7000, 8000, 9000, 14600, 16000, 17400]; plan window start and resolution; correct composite PASS with all frequencies within 1 Hz and levels within 0.5 dB of -12.04 / -20.0 (allowance for Hann scalloping left after parabolic interpolation); AudioBuffer-like input; Station B missing (A passes, 3 B peaks fail); carrier A at 8030 Hz (A peaks fail, B passes); B sidebands at -65 dBFS fail on level and at -59 dBFS pass; invalid sample rate and short buffer; pure-spectrum tests for the parabolic vertex, the +/-10 Hz boundary (9.99 pass, 10.01 fail), the strict -60 dBFS floor, a plateau, no local maximum, and malformed arrays.
+- Commands (logs in `.tmp-logs/task101-*.log`, read after each run): `npm.cmd run typecheck` exit 0; `npm.cmd run test` exit 0, 17 files, 281 tests passed (267 + 14 new); `npm.cmd run build` exit 0, 16 modules transformed.
+- Browser Core Test 1 NOT yet run; awaiting the developer's console result. Task 10.1's done condition (result in the m1-report JSON) is completed together with 10.4.
+
+### Task 10.1 (browser part): developer result
+
+- Run by the developer in Chrome 157 on Windows with a real `OfflineAudioContext` composite (both stations, default settings), button "Core Test 1 (carrier and sidebands)". Result: status PASS, reasons [].
+- Peaks (Hann FFT, N = 16384, samples 4800..21183, parabolic interpolation):
+
+  | Expected (Hz) | Measured (Hz) | Level (dBFS) |
+  |---|---|---|
+  | 7000 | 7000.045535 | -19.847034 |
+  | 8000 | 7999.954900 | -11.888366 |
+  | 9000 | 9000.000290 | -20.000005 |
+  | 14600 | 14600.015423 | -19.713930 |
+  | 16000 | 16000.045796 | -11.888151 |
+  | 17400 | 17400.041132 | -19.943079 |
+
+- All six peaks pass frequency within +/-10 Hz and level > -60 dBFS; all 12 MetricResults are PASS. Largest absolute frequency error is about 0.0458 Hz (16000 Hz peak).
+- Report-only levels: carriers about -11.89 dBFS against the expected -12.04 dBFS, sidebands -19.71 to -20.00 dBFS against the expected -20.0 dBFS. These differences come from Hann scalloping left after parabolic interpolation and are not gated.
+- Task 10.1 code and its Chrome check have both passed. No DSP code needs to change.
+- Task 10.1 stays unchecked in tasks.md: its done condition is "the result appears in the `m1-report` JSON", which needs Task 10.4.
+- Still open: the "five vs six peak checks" spec wording (gating stays on all six). Not measured yet: SINAD, NRE, THD (10.2), passband, ACR, DIR (10.3).
+- No code changed in this step; only docs were updated.

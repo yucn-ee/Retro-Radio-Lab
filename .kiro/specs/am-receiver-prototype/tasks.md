@@ -135,7 +135,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - _Requirements: 4.4, 4.5, 4.6, 4.7, 7.3, 7.4, 7.5, 7.6, 7.7_
 
 - [ ] 10. Core verifications
-  - [ ] 10.1 Core Test 1: carrier and sidebands
+  - [-] 10.1 Core Test 1: carrier and sidebands
     - Create `src/verify/coreTests.ts` with the `CoreTestReport` types and the Core Test 1 function: FFT of the composite RF buffer (N = 16384, Hann); local maxima within ±10 Hz of 8000, 7000, 9000, 16000, 14600, 17400 Hz above -60 dBFS; report measured frequency (parabolic) and level; PASS only if all five peak checks (carriers and sidebands per Req 2.2-2.5) succeed.
     - Done when: the result appears in the `m1-report` JSON with value, threshold and status for each peak.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6_

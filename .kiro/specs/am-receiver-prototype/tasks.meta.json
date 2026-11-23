@@ -322,6 +322,13 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795415295110
       }
+    ],
+    "10.1 Core Test 1: carrier and sidebands": [
+      {
+        "executionId": "1d5e7e41-ebac-4232-a6e2-76b030c5470d",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795415447696
+      }
     ]
   }
 }
