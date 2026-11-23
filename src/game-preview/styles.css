@@ -467,6 +467,7 @@ button:disabled { cursor: default; }
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  min-height: 28px;
   color: #c1aa8b;
   font-size: .64rem;
 }
@@ -479,7 +480,7 @@ button:disabled { cursor: default; }
   box-shadow: inset 0 1px 1px #f0c99233;
   transition: background-color 480ms ease, box-shadow 480ms ease;
 }
-[data-powered="true"] .power-status i { background-color: #e1ae70; box-shadow: 0 0 7px #d48f4a9c; }
+[data-powered="true"] .power-status i { background-color: #e1ae70; box-shadow: 0 0 5px #d48f4a82; }
 .radio-face {
   display: grid;
   grid-template-columns: minmax(88px, .62fr) minmax(0, 1fr);
@@ -550,7 +551,7 @@ button:disabled { cursor: default; }
 }
 [data-powered="true"] .tuner { color: #ffda9f; }
 [data-powered="true"] .tuner::before { opacity: .76; }
-[data-locked="true"] .tuner::before { opacity: 1; }
+[data-locked="true"] .tuner::before { opacity: .87; }
 .broadcast-glow {
   position: absolute;
   z-index: -1;
@@ -582,9 +583,8 @@ button:disabled { cursor: default; }
   background: #ffcf79;
   box-shadow: 0 0 5px #e7a04d93;
   transform: translateX(-50%);
-  transition: left 125ms ease-out, background-color 450ms ease, box-shadow 450ms ease;
+  transition: background-color 450ms ease, box-shadow 450ms ease;
 }
-.radio:has(.dial[data-turning]) .scale-needle { transition: none; }
 [data-powered="false"] .scale-needle { background: #92754f; box-shadow: none; }
 .frequency-scale button { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; }
 .frequency-scale button:enabled { cursor: crosshair; }
@@ -620,7 +620,7 @@ button:disabled { cursor: default; }
   transform: scaleX(var(--signal-strength, 0));
   transform-origin: left center;
   background: linear-gradient(90deg, #9f7343, #e6b879);
-  transition: transform 170ms ease-out;
+  transition: transform 130ms ease-out;
 }
 .signal-track::after {
   content: "";
@@ -643,7 +643,7 @@ button:disabled { cursor: default; }
 [data-locked="true"] .tuned-indicator { color: #ffe1aa; }
 [data-locked="true"] .tuned-indicator i {
   background-color: #f1c278;
-  box-shadow: 0 0 7px #edac5db8, inset 0 1px #ffe3a3;
+  box-shadow: 0 0 4px #edac5d82, inset 0 1px #ffe3a3;
 }
 .receiver-switch {
   min-height: 28px;
@@ -657,8 +657,8 @@ button:disabled { cursor: default; }
   text-transform: uppercase;
 }
 .receiver-switch:hover { border-color: #cca975; }
-.receiver-switch:active { box-shadow: inset 0 1px 3px #170f09; }
-.workshop[data-view="radio"] .receiver-switch { min-height: 32px; }
+.receiver-switch:active { background-color: #38291d; box-shadow: inset 0 2px 4px #170f09; translate: 0 1px; }
+.workshop[data-view="radio"] :is(.receiver-switch, .power-status, .tuner-reception) { min-height: 44px; }
 .radio-controls {
   display: flex;
   justify-content: space-between;
@@ -684,7 +684,7 @@ button:disabled { cursor: default; }
   border-radius: 3px;
   background:
     radial-gradient(ellipse at 75% 72%, #9976451f, transparent 68%),
-    repeating-linear-gradient(0deg, #c5a16a0c 0 1px, transparent 1px 3px),
+    var(--grain) center / 48px,
     linear-gradient(146deg, #503d2c, #30241b 78%);
   box-shadow: 1px 2px 4px #1a110b, inset 0 1px #c9a36a31, inset 0 -1px #130c08;
 }
@@ -692,7 +692,7 @@ button:disabled { cursor: default; }
 .filter-switch:has(input[value="narrow"]:checked) { --lever-position: 83.333%; }
 .filter-slot {
   position: absolute;
-  inset: 12px 12% auto;
+  inset: 12px 10% auto;
   height: 8px;
   border: 1px solid #654f38;
   border-radius: 3px;
@@ -714,7 +714,7 @@ button:disabled { cursor: default; }
     var(--grain) center / 44px,
     linear-gradient(151deg, #b89c76, #876d52 60%, #554538);
   box-shadow: 2px 3px 3px #1d120c, inset 0 1px #e2bd8b57;
-  transition: left 155ms cubic-bezier(.23,.78,.38,1), transform 95ms ease;
+  transition: left 145ms var(--ease-out), transform 95ms ease;
   pointer-events: none;
 }
 .filter-switch:has(input:enabled:active) .filter-lever { transform: translate(-50%, 1px); }
@@ -732,9 +732,11 @@ button:disabled { cursor: default; }
   position: absolute;
   top: 3px;
   left: 50%;
-  width: 1px;
-  height: 4px;
-  background: #d1b08378;
+  width: 2px;
+  height: 5px;
+  translate: -50% 0;
+  background: #b79467;
+  box-shadow: 1px 1px #251b12;
 }
 .filter-switch input {
   position: absolute;
@@ -747,10 +749,13 @@ button:disabled { cursor: default; }
   cursor: pointer;
 }
 .filter-switch input:disabled { cursor: default; }
+.filter-switch label:has(input:enabled:hover) { background: #cba37019; }
+.filter-switch label:has(input:enabled:active) { background: #1c130d5e; }
+.filter-switch label:has(input:checked)::before { background: #ffdda5; }
 .filter-switch input:enabled:hover + span,
 .filter-switch input:checked + span { color: #ffe0a9; }
-.filter-switch input:checked + span { text-shadow: 0 0 6px #e7a7545c; }
-.filter-switch input:focus-visible + span { outline: 2px solid #ffd38b; outline-offset: 2px; }
+.filter-switch input:checked + span { text-decoration: underline; text-underline-offset: 3px; }
+.filter-switch label:has(input:focus-visible) { outline: 2px solid #ffd38b; outline-offset: -2px; }
 .filter:disabled { opacity: .7; }
 .filter-readout { display: block; margin-top: 4px; color: #dcc39d; font-size: .63rem; text-transform: none; }
 .fine-tuning { display: flex; align-items: center; gap: 6px; }
@@ -768,9 +773,9 @@ button:disabled { cursor: default; }
   box-shadow: 1px 3px 3px #1b120d, inset 0 1px #d1b18738, inset 0 -1px #2a1c12;
   line-height: 1;
 }
-.tune-step:enabled:hover { border-color: #aa8a60; }
-.tune-step:enabled:active { translate: 0 1px; box-shadow: inset 0 1px 3px #21160e; }
-.tune-step:disabled { opacity: .62; }
+.tune-step[aria-disabled="false"]:hover { border-color: #aa8a60; }
+.tune-step[aria-disabled="false"]:active { translate: 0 1px; box-shadow: inset 0 1px 3px #21160e; }
+.tune-step:is(:disabled, [aria-disabled="true"]) { cursor: default; opacity: .62; }
 .dial-group { display: grid; justify-items: center; gap: 4px; }
 .dial {
   display: grid;
@@ -795,7 +800,7 @@ button:disabled { cursor: default; }
     radial-gradient(ellipse at 80% 74%, #78665d1c, transparent 64%);
   pointer-events: none;
 }
-.dial:focus-within { outline: 2px solid #ffd38b; outline-offset: 3px; }
+.dial:has(input:focus-visible) { outline: 2px solid #ffd38b; outline-offset: 3px; }
 .dial-cap {
   position: relative;
   width: 48px;
@@ -807,10 +812,9 @@ button:disabled { cursor: default; }
     repeating-conic-gradient(#ad916b 0 2deg, #786650 3deg 5deg, #62503c 6deg 7deg);
   box-shadow: inset 0 0 0 1px #715a44, 1px 3px 4px #21180f;
   transform: rotate(var(--dial-angle, 0deg));
-  transition: transform 95ms ease-out;
 }
 [data-powered="true"] .dial:hover { border-color: #ba9669; }
-.dial[data-turning] { box-shadow: 1px 2px 3px #170f0a, inset 0 1px 3px #2e2116; }
+.dial[data-turning] { border-color: #bd9b73; box-shadow: 1px 2px 3px #170f0a, inset 0 1px 3px #2e2116; }
 .dial-cap::before {
   content: "";
   position: absolute;
@@ -845,7 +849,7 @@ button:disabled { cursor: default; }
 }
 [data-powered="true"] .dial { cursor: grab; touch-action: none; }
 .dial[data-turning] { cursor: grabbing; }
-.dial[data-turning] .dial-cap { transform: translateY(1px) rotate(var(--dial-angle, 0deg)); transition: none; }
+.dial[data-turning] .dial-cap { transform: translateY(1px) rotate(var(--dial-angle, 0deg)); }
 .dial-label { color: #ddc09a; font-size: .59rem; }
 .dial-hint { display: none; }
 .workshop[data-view="radio"] .dial-hint {
@@ -872,7 +876,7 @@ button:disabled { cursor: default; }
 .workshop[data-view="radio"] .tuner-readout { font-size: .83rem; }
 .workshop[data-view="radio"] .frequency-readout { font-size: .82rem; }
 .workshop[data-view="radio"] .frequency-readout output { font-size: clamp(2.1rem, 2.7vw, 3.1rem); }
-.workshop[data-view="radio"] .frequency-scale { height: 39px; margin-top: 10px; }
+.workshop[data-view="radio"] .frequency-scale { height: 44px; margin-top: 10px; }
 .workshop[data-view="radio"] .scale-labels { font-size: clamp(.69rem, .99vw, .92rem); }
 .workshop[data-view="radio"] .scale-ticks { inset-block-start: 21px; }
 .workshop[data-view="radio"] .scale-needle { inset-block-start: 18px; }
@@ -887,10 +891,15 @@ button:disabled { cursor: default; }
 .workshop[data-view="radio"] .filter-slot { top: 15px; height: 9px; }
 .workshop[data-view="radio"] .filter-lever { width: 24px; height: 25px; }
 .workshop[data-view="radio"] .fine-tuning { gap: 10px; }
-.workshop[data-view="radio"] .tune-step { width: 42px; height: 42px; }
+.workshop[data-view="radio"] .tune-step { width: 44px; height: 44px; }
 .workshop[data-view="radio"] .dial { width: clamp(83px, 7.4vw, 122px); height: clamp(83px, 7.4vw, 122px); }
 .workshop[data-view="radio"] .dial-cap { width: 86%; height: 86%; }
 .workshop[data-view="radio"] .dial-cap i { left: calc(50% - 1.5px); top: 9%; width: 3px; height: 19%; }
+
+.scene-actions button, .radio button, .filter-switch input {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: #cda47342;
+}
 
 .narration {
   grid-area: narration;
@@ -1076,6 +1085,7 @@ button:disabled { cursor: default; }
 
 @media (hover: none) {
   .inspect-radio .prop-caption { opacity: .92; }
+  .scene-actions .scene-action { min-height: 44px; padding-inline: 5px; }
 }
 
 @media (max-width: 980px) {
@@ -1133,7 +1143,6 @@ button:disabled { cursor: default; }
   .radio-controls { flex-wrap: wrap; }
   .tuner-band { display: none; }
   .workshop[data-view="radio"] .fine-tuning { gap: 6px; }
-  .workshop[data-view="radio"] .tune-step { width: 36px; height: 36px; }
 }
 
 @media (max-width: 320px) {
@@ -1152,7 +1161,6 @@ button:disabled { cursor: default; }
   .bobo-art { animation: bobo-breath 6.8s ease-in-out infinite; }
   [data-chapter="ending"] .bobo-art { animation-duration: 8.4s; }
   [data-chapter="broadcast"] .broadcast-glow { animation: farewell-glow 820ms ease-out; }
-  [data-locked="true"] .tuned-indicator i { animation: lock-lamp 440ms ease-out; }
   .note-reader[open] { animation: lift-note 180ms ease-out; }
 }
 
@@ -1161,7 +1169,6 @@ button:disabled { cursor: default; }
 @keyframes bobo-appear { from { opacity: 0; transform: translateY(5px); } }
 @keyframes bobo-breath { 50% { transform: scale(1.012, 1.028); } }
 @keyframes farewell-glow { 0% { opacity: 0; } 35% { opacity: .72; } 100% { opacity: .25; } }
-@keyframes lock-lamp { 0% { opacity: .55; } 100% { opacity: 1; } }
 @keyframes lift-note { from { opacity: 0; transform: translateY(5px); } }
 
 @media (prefers-reduced-motion: reduce) {

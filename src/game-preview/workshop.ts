@@ -2,6 +2,10 @@ import { getElement } from "./dom";
 
 type View = "workshop" | "radio";
 
+function inViewport(rect: DOMRect): boolean {
+  return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
+}
+
 export function mountWorkshop(finishTurn: () => void) {
   const workshop = getElement("workshop");
   const radio = getElement("radio");
@@ -14,7 +18,16 @@ export function mountWorkshop(finishTurn: () => void) {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let cameraMove: Animation | undefined;
 
+  function settleCamera() {
+    if (!cameraMove) return;
+    cameraMove.cancel();
+    cameraMove = undefined;
+    panel.inert = workshop.dataset.view !== "radio";
+    if (!panel.inert && document.activeElement === back) radioTitle.focus({ preventScroll: true });
+  }
+
   function show(view: View, animate = true) {
+    // Measure the current frame before canceling so quick reversals pick it up.
     const before = animate && !reducedMotion.matches ? radio.getBoundingClientRect() : undefined;
     cameraMove?.cancel();
     cameraMove = undefined;
@@ -28,37 +41,39 @@ export function mountWorkshop(finishTurn: () => void) {
     back.hidden = recallNote.hidden = !closeUp;
 
     if (!animate) return;
-    window.scrollTo(0, 0);
+    const navigation = closeUp ? back : inspect;
+    if (!inViewport(navigation.getBoundingClientRect())) navigation.scrollIntoView({ block: "nearest" });
     const after = radio.getBoundingClientRect();
-    if (!before || !before.width || !after.width) {
+    if (!before || !inViewport(before) || !inViewport(after)) {
       (closeUp ? radioTitle : inspect).focus({ preventScroll: true });
       return;
     }
 
     if (closeUp) panel.inert = true;
-    (closeUp ? back : inspect).focus({ preventScroll: true });
+    navigation.focus({ preventScroll: true });
     const move = radio.animate(
       [
         { transform: `translate(${before.left - after.left}px, ${before.top - after.top}px) scale(${before.width / after.width}, ${before.height / after.height})` },
         { transform: "none" },
       ],
-      { duration: 380, easing: "cubic-bezier(.2,.75,.28,1)" },
+      { duration: 340, easing: "cubic-bezier(.2,.75,.28,1)" },
     );
     cameraMove = move;
     move.onfinish = () => {
-      if (move !== cameraMove) return;
-      cameraMove = undefined;
-      if (!closeUp) return;
-      panel.inert = false;
-      if (document.activeElement === back) radioTitle.focus({ preventScroll: true });
+      if (move === cameraMove) settleCamera();
     };
   }
 
   inspect.addEventListener("click", () => show("radio"));
   back.addEventListener("click", () => show("workshop"));
+  window.addEventListener("resize", () => {
+    finishTurn();
+    settleCamera();
+  });
+  reducedMotion.addEventListener("change", settleCamera);
 
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || workshop.hidden || workshop.dataset.view !== "radio") return;
+    if (event.defaultPrevented || event.key !== "Escape" || workshop.hidden || workshop.dataset.view !== "radio") return;
     if (event.target instanceof Element && event.target.closest("dialog[open]")) return;
     show("workshop");
   });

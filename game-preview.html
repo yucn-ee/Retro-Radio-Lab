@@ -42,7 +42,7 @@
           </div>
           <div class="scene-actions">
             <button class="scene-action" id="recall-note" type="button" aria-haspopup="dialog" hidden>Read note</button>
-            <button class="scene-action" id="return-workshop" type="button" hidden><span aria-hidden="true">←</span> Workshop</button>
+            <button class="scene-action" id="return-workshop" type="button" aria-controls="workshop" hidden><span aria-hidden="true">←</span> Workshop</button>
             <button class="scene-action" id="back-to-modes" type="button">Modes</button>
           </div>
         </header>
@@ -132,11 +132,11 @@
 
                 <p class="visually-hidden" id="tune-help">Drag clockwise to raise the frequency. Use the arrow keys or − and + to fine-tune.</p>
               </div>
-              <button class="inspect-radio" id="inspect-radio" type="button" aria-label="Inspect the receiver">
+              <button class="inspect-radio" id="inspect-radio" type="button" aria-label="Inspect the receiver" aria-controls="radio-panel">
                 <span class="prop-caption" aria-hidden="true">Inspect receiver</span>
               </button>
             </section>
-            <p class="dial-hint" id="dial-hint" hidden>Drag around the knob to tune.</p>
+            <p class="dial-hint" id="dial-hint" hidden>Drag around the rim to tune.</p>
           </div>
         </div>
 

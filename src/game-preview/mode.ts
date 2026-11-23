@@ -37,6 +37,7 @@ export function mountModeSelection(onSelect: (mode: Mode | undefined) => void) {
 
   let previousMode: Mode | undefined;
   let fade: Animation | undefined;
+  reducedMotion.addEventListener("change", () => fade?.cancel());
 
   return {
     show(mode: Mode | undefined) {

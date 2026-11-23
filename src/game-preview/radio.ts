@@ -1,12 +1,9 @@
+import { maxDialAngle, minDialAngle, turnDial } from "./dial-gesture";
 import { getElement } from "./dom";
 import { bandwidths, dial, type RadioSettings } from "./radio-settings";
 import type { TuningFeedback } from "./tuning-feedback";
 
-const minDialAngle = -150;
-const maxDialAngle = 150;
 const dialSweep = maxDialAngle - minDialAngle;
-const centerDeadZone = 6;
-const degreesPerRadian = 180 / Math.PI;
 
 function dialPosition(frequencyKhz: number): number {
   return (frequencyKhz - dial.min) / (dial.max - dial.min);
@@ -47,7 +44,7 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
   const presets = Array.from(filter.querySelectorAll<HTMLInputElement>("input"));
   let renderedFrequencyKhz: number | undefined;
   let hasTuned = false;
-  let drag: { pointerId: number; lastBearing: number | undefined; angle: number; adjusted: boolean } | undefined;
+  let drag: { pointerId: number; point: { x: number; y: number }; angle: number; adjusted: boolean } | undefined;
 
   input.min = String(dial.min);
   input.max = String(dial.max);
@@ -78,12 +75,12 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
     const reading = input.disabled ? undefined : readTuning(frequencyKhz, input.valueAsNumber);
     const strength = reading?.strength ?? 0;
     const locked = reading?.locked ?? false;
-    signalMeter.style.setProperty("--signal-strength", String(strength));
-    signalMeter.setAttribute("aria-valuenow", String(Math.round(strength * 100)));
-    if (panel.dataset.locked === String(locked)) return;
-
-    panel.dataset.locked = String(locked);
-    tuningStatus.textContent = locked ? "Station tuned." : "";
+    signalMeter.style.setProperty("--signal-strength", strength.toFixed(3));
+    const percentage = String(Math.round(strength * 100));
+    if (signalMeter.getAttribute("aria-valuenow") !== percentage) signalMeter.setAttribute("aria-valuenow", percentage);
+    if (panel.dataset.locked !== String(locked)) panel.dataset.locked = String(locked);
+    const announcement = locked ? "Preview station tuned." : "";
+    if (!drag && tuningStatus.textContent !== announcement) tuningStatus.textContent = announcement;
   }
 
   function finishTurn() {
@@ -119,11 +116,11 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
     });
   }
 
-  function pointerBearing(event: PointerEvent): number | undefined {
-    const bounds = dialControl.getBoundingClientRect();
-    const x = event.clientX - (bounds.left + bounds.width / 2);
-    const y = event.clientY - (bounds.top + bounds.height / 2);
-    return Math.hypot(x, y) < centerDeadZone ? undefined : Math.atan2(y, x);
+  function dialPoint(event: PointerEvent, bounds: DOMRect) {
+    return {
+      x: (2 * (event.clientX - bounds.left)) / bounds.width - 1,
+      y: (2 * (event.clientY - bounds.top)) / bounds.height - 1,
+    };
   }
 
   // Start from the current angle so grabbing the dial never moves the tuned station.
@@ -134,7 +131,7 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
     dialControl.setPointerCapture(event.pointerId);
     drag = {
       pointerId: event.pointerId,
-      lastBearing: pointerBearing(event),
+      point: dialPoint(event, dialControl.getBoundingClientRect()),
       angle: tuningAngle(input.valueAsNumber),
       adjusted: false,
     };
@@ -143,15 +140,15 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
 
   dialControl.addEventListener("pointermove", (event) => {
     if (drag?.pointerId !== event.pointerId) return;
-    const previous = drag.lastBearing;
-    const bearing = pointerBearing(event);
-    drag.lastBearing = bearing;
-    if (previous === undefined || bearing === undefined) return;
-
-    // Take the shortest signed path across atan2's -π/π seam.
-    const delta = bearing - previous;
-    const degrees = Math.atan2(Math.sin(delta), Math.cos(delta)) * degreesPerRadian;
-    drag.angle = Math.max(minDialAngle, Math.min(maxDialAngle, drag.angle + degrees));
+    const bounds = dialControl.getBoundingClientRect();
+    const samples = event.getCoalescedEvents?.();
+    const startAngle = drag.angle;
+    for (const sample of samples?.length ? samples : [event]) {
+      const point = dialPoint(sample, bounds);
+      drag.angle = turnDial(drag.angle, drag.point, point);
+      drag.point = point;
+    }
+    if (drag.angle === startAngle) return;
     paintDial(drag.angle);
     const frequency = frequencyAtAngle(drag.angle);
     if (setFrequency(frequency)) drag.adjusted = true;
@@ -165,9 +162,12 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
     if (adjusted) onCommit("tuning");
   });
 
-  dialControl.addEventListener("lostpointercapture", (event) => {
+  function cancelTurn(event: PointerEvent) {
     if (drag?.pointerId === event.pointerId) finishTurn();
-  });
+  }
+
+  dialControl.addEventListener("pointercancel", cancelTurn);
+  dialControl.addEventListener("lostpointercapture", cancelTurn);
 
   return {
     finishTurn,
@@ -183,6 +183,9 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
       power.textContent = powered ? "On" : "Standby";
       dialHint.hidden = !powered || hasTuned;
       input.disabled = scaleControl.disabled = down.disabled = up.disabled = filter.disabled = !powered;
+      // Keep focus on a step button when it reaches an end stop.
+      down.setAttribute("aria-disabled", String(!powered || settings.frequencyKhz === dial.min));
+      up.setAttribute("aria-disabled", String(!powered || settings.frequencyKhz === dial.max));
       input.value = String(settings.frequencyKhz);
       input.setAttribute("aria-valuetext", `${settings.frequencyKhz} kHz`);
       frequencyValue.value = powered ? String(settings.frequencyKhz) : "—";
