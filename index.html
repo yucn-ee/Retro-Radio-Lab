@@ -8,9 +8,38 @@
   <body>
     <h1>AM Receiver Prototype (Milestone 1)</h1>
     <p id="status"></p>
+    <h2>Spectrum and tuning</h2>
+    <canvas id="spectrum" width="960" height="320"></canvas>
+    <p>
+      <button id="render-spectrum" type="button">Render spectrum</button>
+      <button id="tune-a" type="button">Tune A (8000 Hz)</button>
+      <button id="tune-b" type="button">Tune B (16000 Hz)</button>
+    </p>
+    <p>
+      <label for="bpf-center">Band-pass center (Hz)</label>
+      <input id="bpf-center" type="number" step="1" />
+      <button id="bpf-apply" type="button">Apply</button>
+      <span id="tuning-error" role="alert"></span>
+    </p>
+    <p id="tuning-readout"></p>
+    <h2>Run tests</h2>
     <button id="run-tests" type="button">Run tests</button>
     <button id="copy-report" type="button" disabled>Copy report</button>
+    <table id="results-table" border="1">
+      <thead>
+        <tr>
+          <th>Test</th>
+          <th>Metric</th>
+          <th>Value</th>
+          <th>Unit</th>
+          <th>Threshold</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
     <pre id="run-tests-result"></pre>
+    <h2>Temporary checks</h2>
     <button id="synthesis-check" type="button">Synthesis check</button>
     <pre id="synthesis-result"></pre>
     <button id="bpf-check" type="button">BPF check (tuned A)</button>

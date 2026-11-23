@@ -165,14 +165,14 @@ The DSP chain is exercised first from a minimal page with console output. The sp
 - [x] 11. Checkpoint - Core verifications
   - Ensure all required unit tests pass (`npm run test`, `npm run typecheck`) and the report shows PASS for the three core tests. Ask the developer if questions arise.
 
-- [ ] 12. FFT spectrum view and simple UI
+- [x] 12. FFT spectrum view and simple UI
   - [x] 12.1 Spectrum drawing helpers and canvas view
     - Create `src/ui/spectrumView.ts`: pure helpers mapping frequency to x (0-24000 Hz), dBFS to y (-100 to 0), tick positions at 0/4000/8000/12000/16000/20000 Hz, and passband overlay rectangle from Receiver_State edges; a Canvas 2D `drawSpectrum` using `fftHann` of the composite RF buffer. The view reads only Receiver_State and keeps no copy of tuning state.
     - Create `tests/unit/spectrumView.test.ts` for the pure helpers (tick x positions, overlay edges for tuned A and B).
     - Done when: `npm run test` passes with these tests.
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.6, 8.7_
 
-  - [ ] 12.2 Controls wiring in `src/main.ts` and `index.html`
+  - [x] 12.2 Controls wiring in `src/main.ts` and `index.html`
     - Add a canvas, tuning presets A (8000 Hz) and B (16000 Hz), numeric `bpfCenterHz` input (invalid values show the `RangeError` message), results table (value, threshold, status), playback buttons. Redraw the spectrum after the render Promise resolves and redraw the overlay on Receiver_State change. Run is disabled while running. No story, character, art or i18n content.
     - Done when: `npm run typecheck` and `npm run build` pass, and the developer confirms in a local browser that the spectrum shows peaks at 7/8/9 kHz and 14.6/16/17.4 kHz and the overlay moves with the tuning.
     - _Requirements: 3.5, 3.6, 8.1, 8.3, 8.4, 8.5, 8.6, 8.7, 10.6_

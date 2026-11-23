@@ -4,12 +4,23 @@ import { ConfigError, StageError } from "./audio/offline";
 import { TONE_RENDER_SAMPLES, defaultStations, renderSynthesis } from "./audio/synthesis";
 import { renderBandpass, renderReceiver, normalizeDetectorOutput } from "./audio/receiver";
 import { createPlayer, toPlaybackBuffer } from "./audio/player";
-import { ANALYSIS_WINDOW_START, CARRIER_A_HZ, CARRIER_B_HZ } from "./config/frequencyPlan";
+import { ANALYSIS_WINDOW_START, CARRIER_A_HZ, CARRIER_B_HZ, bpfEdgesHz } from "./config/frequencyPlan";
 import { createReceiverState } from "./state/receiverState";
 import { summarizeBpf } from "./verify/bpfCheck";
 import { coreTest1, runCoreTest2, runCoreTest3, runCoreTests } from "./verify/coreTests";
 import { summarizeNormalized, summarizeTaps, toDbfs } from "./verify/receiverCheck";
 import { summarizeSynthesis } from "./verify/synthesisCheck";
+import { drawSpectrum } from "./ui/spectrumView";
+import { renderRows, reportToRows } from "./ui/resultsTable";
+import { parseCenterInput } from "./ui/tuningInput";
+
+// The one page-level Receiver_State (Req 3.5, 8.7). It is shared by the tuning
+// controls, the spectrum overlay and "Run tests". The temporary check buttons
+// below (BPF check, Receiver taps check, Play tuned A/B, Core Test 1/2/3) build
+// their own fixed-tuning states on purpose: they are test fixtures whose tuning
+// is fixed by the spec (tuned A or tuned B) and must not follow the controls.
+const receiverState = createReceiverState();
+const resultsTableEl = document.getElementById("results-table") as HTMLTableElement | null;
 
 const statusEl = document.getElementById("status");
 const buttonEl = document.getElementById("synthesis-check") as HTMLButtonElement | null;
@@ -506,13 +517,14 @@ async function runTestsClick(): Promise<void> {
   setStatus("Running tests…");
   setRunTestsResult("Running…");
   try {
-    const report = await runCoreTests(createReceiverState());
+    const report = await runCoreTests(receiverState);
     if (report.status === "FAIL") {
       console.error(`[m1-report] ${report.status}`, report.reasons);
     } else {
       console.info(`[m1-report] ${report.status}`, report.reasons);
     }
     setRunTestsResult(JSON.stringify(report, null, 2));
+    if (resultsTableEl) renderRows(resultsTableEl, reportToRows(report));
     if (copyReportButtonEl) copyReportButtonEl.disabled = false;
     setStatus(`Run tests: ${report.status}`);
   } catch (err) {
@@ -556,5 +568,133 @@ copyReportButtonEl?.addEventListener("click", () => {
     (e: unknown) => setStatus(`Copy failed: ${e instanceof Error ? e.message : String(e)}`),
   );
 });
+
+// Spectrum and tuning (task 12.2). Nothing is rendered on page load: the canvas shows
+// a placeholder until "Render spectrum" is clicked.
+const canvasEl = document.getElementById("spectrum") as HTMLCanvasElement | null;
+const spectrumCtx = canvasEl?.getContext("2d") ?? null;
+const renderSpectrumEl = document.getElementById("render-spectrum") as HTMLButtonElement | null;
+const tuneAEl = document.getElementById("tune-a") as HTMLButtonElement | null;
+const tuneBEl = document.getElementById("tune-b") as HTMLButtonElement | null;
+const centerInputEl = document.getElementById("bpf-center") as HTMLInputElement | null;
+const applyEl = document.getElementById("bpf-apply") as HTMLButtonElement | null;
+const tuningErrorEl = document.getElementById("tuning-error");
+const readoutEl = document.getElementById("tuning-readout");
+
+// Cached composite RF samples from the last completed render. This is a signal
+// buffer, not tuning state; tuning is only ever read from receiverState.
+let cachedRf: Float32Array | null = null;
+let spectrumRendering = false;
+
+function drawPlaceholder(): void {
+  if (!spectrumCtx || !canvasEl) return;
+  spectrumCtx.fillStyle = "#101820";
+  spectrumCtx.fillRect(0, 0, canvasEl.width, canvasEl.height);
+  spectrumCtx.fillStyle = "#d9e2e8";
+  spectrumCtx.font = "14px monospace";
+  spectrumCtx.textAlign = "center";
+  spectrumCtx.textBaseline = "middle";
+  spectrumCtx.fillText(
+    'No spectrum yet. Click "Render spectrum".',
+    canvasEl.width / 2,
+    canvasEl.height / 2,
+  );
+}
+
+function updateReadout(): void {
+  const s = receiverState.get();
+  const [lo, hi] = bpfEdgesHz(s.bpfCenterHz, s.bpfBandwidthHz);
+  if (readoutEl) {
+    readoutEl.textContent =
+      `bpfCenterHz ${s.bpfCenterHz} Hz, bandwidth ${s.bpfBandwidthHz} Hz, ` +
+      `sections ${s.bpfSections}, edges ${lo} to ${hi} Hz`;
+  }
+  if (centerInputEl) centerInputEl.value = String(s.bpfCenterHz);
+}
+
+function redrawSpectrum(): void {
+  if (spectrumCtx && cachedRf) drawSpectrum(spectrumCtx, cachedRf, receiverState);
+}
+
+// Overlay follows every Receiver_State change (Req 8.6).
+// The handler catches its own errors: a throwing subscriber would propagate out of
+// set() after the state is committed (see handoff "Open items").
+receiverState.subscribe(() => {
+  try {
+    redrawSpectrum();
+  } catch (err) {
+    console.error("[spectrum] redraw ERROR", err);
+    setStatus(`Spectrum redraw error: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  updateReadout();
+});
+
+function setTuningError(text: string): void {
+  if (tuningErrorEl) tuningErrorEl.textContent = text;
+}
+
+function applyCenter(hz: number): void {
+  try {
+    receiverState.set({ bpfCenterHz: hz });
+    setTuningError("");
+  } catch (err) {
+    // Invalid value: state is unchanged (Req 3.6); show the RangeError message.
+    setTuningError(err instanceof Error ? err.message : String(err));
+    updateReadout();
+  }
+}
+
+tuneAEl?.addEventListener("click", () => applyCenter(CARRIER_A_HZ));
+tuneBEl?.addEventListener("click", () => applyCenter(CARRIER_B_HZ));
+applyEl?.addEventListener("click", () => {
+  applyCenter(parseCenterInput(centerInputEl?.value ?? ""));
+});
+centerInputEl?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") applyCenter(parseCenterInput(centerInputEl.value));
+});
+
+async function renderSpectrumClick(): Promise<void> {
+  if (spectrumRendering) return;
+  spectrumRendering = true;
+  if (renderSpectrumEl) renderSpectrumEl.disabled = true;
+  setStatus("Rendering spectrum…");
+  try {
+    const rf = await renderSynthesis(defaultStations(), TONE_RENDER_SAMPLES);
+    // Draw only after the render Promise has resolved (Req 8.5).
+    cachedRf = rf.getChannelData(0);
+    redrawSpectrum();
+    setStatus("Spectrum rendered");
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      console.error("[spectrum] ERROR", { type: "ConfigError", message: err.message });
+      setStatus(`Spectrum ConfigError: ${err.message}`);
+    } else if (err instanceof StageError) {
+      console.error("[spectrum] ERROR", {
+        type: "StageError",
+        stage: err.stage,
+        message: err.message,
+        cause: err.cause,
+      });
+      setStatus(`Spectrum StageError (${err.stage}): ${err.message}`);
+    } else {
+      console.error("[spectrum] ERROR", {
+        type: "other",
+        message: err instanceof Error ? err.message : String(err),
+        cause: err,
+      });
+      setStatus(`Spectrum error: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  } finally {
+    spectrumRendering = false;
+    if (renderSpectrumEl) renderSpectrumEl.disabled = false;
+  }
+}
+
+renderSpectrumEl?.addEventListener("click", () => {
+  void renderSpectrumClick();
+});
+
+drawPlaceholder();
+updateReadout();
 
 setStatus("Ready");

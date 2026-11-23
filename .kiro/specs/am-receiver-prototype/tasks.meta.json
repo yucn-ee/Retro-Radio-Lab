@@ -456,6 +456,25 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795425510715
       }
+    ],
+    "12.2 Controls wiring in `src/main.ts` and `index.html`": [
+      {
+        "executionId": "f9a613ee-77d4-461b-85d5-aca51ba1388f",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795426822441
+      },
+      {
+        "executionId": "30caca8f-d5b7-4532-8edb-4a77085e41ee",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795432302307
+      }
+    ],
+    "12. FFT spectrum view and simple UI": [
+      {
+        "executionId": "30caca8f-d5b7-4532-8edb-4a77085e41ee",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795432302397
+      }
     ]
   }
 }

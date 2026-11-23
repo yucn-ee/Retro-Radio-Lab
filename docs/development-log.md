@@ -615,3 +615,32 @@ The full m1-report has NOT been run in Chrome. Earlier separate Chrome results f
 - The m1-report scope limits still apply: ideal noiseless 48 kHz simulation in Chrome 157 on Windows; not a statement about real AM hardware.
 - Next in tasks.md: Task 12. 12.1 (spectrum view module, by Codex) is already done; the next open sub-task is 12.2 (controls wiring), not started.
 - No Chrome re-run was requested; no code changed in this step.
+
+## Task 12.2 (code part): controls wiring
+
+**Existing and reused, not modified:** `src/ui/spectrumView.ts` (`drawSpectrum`, Task 12.1 by Codex), `createReceiverState` with its validated `set()` and `subscribe()`, `renderSynthesis(defaultStations(), TONE_RENDER_SAMPLES)`, `runCoreTests(state)`, `bpfEdgesHz`. All existing buttons (Run tests, Copy report, Synthesis check, BPF check, Receiver taps check, Play tuned A/B, Core Test 1/2/3) and their handlers are kept unchanged, with one exception: Run tests now passes the shared page state instead of a fresh `createReceiverState()`.
+
+**Single shared Receiver_State (Req 3.5, 8.7).** `src/main.ts` creates one page-level `receiverState = createReceiverState()`. The tuning buttons, the numeric centre input, the spectrum overlay, the readout and Run tests use this one instance. No other tuning state exists in the UI. The BPF check, Receiver taps check, Play tuned A/B and Core Test 1/2/3 buttons still build their own fixed-tuning states on purpose. They are test fixtures whose tuning (A or B) is fixed by the spec, and they must not follow the controls. Inside `runCoreTests`, Core Tests 2 and 3 also keep their fixed tunings. The shared state is recorded in `config.receiverState` and is used for the reproducibility receiver render.
+
+**Spectrum render and redraw flow.** Nothing is rendered on page load. The canvas (960 x 320) shows placeholder text. "Render spectrum" is disabled while it runs. It awaits `renderSynthesis(defaultStations(), 48000)` (the real composite RF of both stations). Only after the Promise resolves does it cache channel 0 in a module variable and call `drawSpectrum(ctx, rf, receiverState)` (Req 8.5). The cache holds signal samples only, not tuning. Errors are classified as ConfigError, StageError or other, logged as `[spectrum] ERROR` and shown in the status line. A `receiverState.subscribe` handler redraws the spectrum (if a buffer is cached) and updates the readout on every state change, so the overlay follows the tuning (Req 8.6). The handler catches its own redraw errors, because a throwing subscriber would propagate out of `set()` after the commit (see the open item from Task 2.1).
+
+**Tuning input.** "Tune A (8000 Hz)" and "Tune B (16000 Hz)" call `set({ bpfCenterHz: CARRIER_A_HZ | CARRIER_B_HZ })`. The numeric input (Apply button or Enter) is converted by `parseCenterInput` (`src/ui/tuningInput.ts`): trimmed text goes through `Number`, and empty text becomes NaN. The result is passed to `set()`. Range rules live only in Receiver_State. On a RangeError the message is shown in `#tuning-error` (role="alert"), the state stays unchanged (Req 3.6) and the input is reset to the current value. On success the error text is cleared. The readout `#tuning-readout` shows bpfCenterHz, bandwidth, sections and the -3 dB edges.
+
+**Results table.** `src/ui/resultsTable.ts`: the pure `reportToRows(report)` produces rows with test, metric, value, unit, threshold and status, in this order: Core Test 1 (12 peak MetricResults), Core Test 2 Station A (sinad, nre, thd, dominantFrequency, delay as REPORT), Core Test 2 Station B (diagnostic MetricResults), Core Test 3 (acrA, acrB, dirA[4], dirB[4], dirWorstA, dirWorstB), reproducibility (maxAbsDiff, threshold 1e-7, status), and passband tuned A (width, ripple, REPORT). `formatNumber` shows null, undefined and NaN as an em dash. `renderRows` replaces the table body. After Run tests completes, the existing handler also fills `#results-table`. The JSON block and Copy report behave as before. Run tests stays disabled while it runs (Req 10.6, existing behaviour verified in the handler).
+
+**Files:** `index.html` (new "Spectrum and tuning" section, results table, headings), `src/main.ts` (shared state, spectrum and tuning wiring, table fill), `src/ui/resultsTable.ts` (new), `src/ui/tuningInput.ts` (new), `tests/unit/resultsTable.test.ts` (new, 6 tests: reportToRows count, order, statuses, units, em dash for null threshold and NaN value; formatNumber; parseCenterInput for empty, blank, non-numeric and numeric text).
+
+**Commands (output redirected to `.tmp-logs`, read after each run):** `npm.cmd run typecheck` exit 0; `npm.cmd run test` exit 0 (21 files, 340 tests passed; the first run had 1 failing assertion, a wrong row index in the new test, which was fixed in the test); `npm.cmd run build` exit 0 (21 modules transformed). After a final small edit to `src/main.ts` (the subscriber try/catch), typecheck and build were re-run, both exit 0. `src/main.ts` is not imported by any unit test.
+
+Browser check NOT yet run; awaiting the developer's confirmation of the six peaks and overlay movement.
+
+### Task 12.2 (browser part): developer result
+
+- Checked by the developer in Chrome 157 on Windows on the "Spectrum and tuning" section.
+- Spectrum: after "Render spectrum" (real composite RF, both stations), the six peaks are at the expected positions (7000, 8000, 9000, 14600, 16000, 17400 Hz).
+- Overlay: Tune A shows the passband 5500-10500 Hz; Tune B shows 13500-18500 Hz; manual input 12000 Hz shows 9500-14500 Hz. The spectrum stays the same while the overlay moves, as expected (the spectrum is the cached composite; only the overlay follows Receiver_State).
+- Run tests: the full m1-report is PASS with Tune A and with Tune B, reproducibility maxAbsDiff 0 in both cases. (Core Tests 1-3 use fixed tunings; the page Receiver_State only changes the reproducibility receiver render and the report config.)
+- Invalid input validation (RangeError message, state unchanged), the results table and Play tuned A / Play tuned B were confirmed to work.
+- Task 12.2 acceptance met; Task 12.2 and the parent Task 12 are marked done. Next in tasks.md: Task 13.1 (Render P and speech run), not started. 13.2 is already done; 13.3 is blocked on the developer confirming clip source and licence.
+- Scope: a UI and wiring check in the ideal 48 kHz simulation; it adds no claim about real AM hardware.
+- No code changed in this step; only docs and task status were updated.
