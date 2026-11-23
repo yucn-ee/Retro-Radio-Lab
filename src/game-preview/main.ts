@@ -30,6 +30,7 @@ let clueTimer: number | undefined;
 
 const modeSelection = mountModeSelection(enterMode);
 const narrative = mountNarrative(advanceChapter, revealClue);
+const artwork = mountIllustrations();
 const radio = mountRadio({
   onChange(settings) {
     if (!session) return;
@@ -52,9 +53,8 @@ const radio = mountRadio({
     else renderGuidance();
   },
   readTuning: (dialKhz, selectedKhz) => previewTuningFeedback(dialKhz, selectedKhz, moonlightFrequencyKhz),
-});
+}, artwork);
 const workshopView = mountWorkshop(radio.cancelGestures);
-mountIllustrations();
 mountDeskNote(() => {
   if (session && !session.noteRead) session = { ...session, noteRead: true };
   renderGuidance();

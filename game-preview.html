@@ -8,6 +8,12 @@
   </head>
   <body>
     <main id="game-preview">
+      <svg class="art-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <symbol id="receiver-artwork" viewBox="0 0 1670 942"></symbol>
+          <clipPath id="signal-window"><rect x="341" y="550" width="244" height="126" /></clipPath>
+        </defs>
+      </svg>
       <section class="mode-menu" id="mode-menu" aria-labelledby="menu-title">
         <p class="eyebrow">Retro Radio Lab</p>
         <h1 id="menu-title">Ghosts in the <em>Frequency</em></h1>
@@ -36,11 +42,17 @@
 
         <section class="scene" id="workshop-scene" aria-labelledby="scene-title">
           <h2 class="visually-hidden" id="scene-title">Workshop view</h2>
-          <img class="scene-art" id="workshop-art" alt="Grandfather’s illustrated repair bench under a desk lamp" hidden />
-          <p class="asset-notice" id="workshop-art-status"></p>
-          <div class="scene-actions scene-objects">
-            <button class="text-action" id="inspect-radio" type="button" aria-controls="radio">Inspect receiver →</button>
-            <button class="text-action" id="desk-note" type="button" aria-haspopup="dialog">Read Granddad’s note</button>
+          <div class="workshop-picture">
+            <svg class="scene-art" viewBox="0 0 1672 941" role="img" aria-label="Grandfather’s illustrated repair bench under a desk lamp">
+              <image id="workshop-art" width="1672" height="941" />
+              <use id="workshop-receiver" href="#receiver-artwork" x="552" y="421" width="576" height="324" />
+            </svg>
+            <button class="art-control workshop-object" id="inspect-radio" type="button" aria-controls="radio">
+              <span>Inspect receiver <span aria-hidden="true">→</span></span>
+            </button>
+            <button class="art-control workshop-object" id="desk-note" type="button" aria-haspopup="dialog">
+              <span>Read Granddad’s note</span>
+            </button>
           </div>
         </section>
 
@@ -49,46 +61,52 @@
             <h2 id="radio-title" tabindex="-1">AM receiver</h2>
             <span id="power-status">Standby</span>
           </header>
-          <svg class="radio-art" id="radio-art" viewBox="0 0 1672 941" role="img" aria-label="Illustrated AM receiver"
-               width="1672" height="941" hidden>
-            <image id="radio-static" width="1672" height="941"></image>
-          </svg>
-          <p class="asset-notice" id="radio-art-status"></p>
+          <div class="receiver-stage">
+            <svg class="radio-art" id="radio-art" viewBox="0 0 1672 941" role="img" aria-label="Illustrated AM receiver">
+              <use href="#receiver-artwork" width="1672" height="941" />
+            </svg>
+            <button class="art-control round-control" id="receiver-power" type="button" aria-label="Power" aria-pressed="false"></button>
+            <button class="art-control" id="tune-scale" type="button" tabindex="-1" aria-label="Set frequency on the scale" disabled></button>
+            <div class="art-control round-control rotary" id="dial">
+              <input id="frequency" type="range" aria-label="Tuning frequency" aria-describedby="tune-help" disabled />
+            </div>
+            <fieldset class="filter illustrated-filter" id="bandwidths" disabled>
+              <legend class="visually-hidden">Filter bandwidth</legend>
+              <label class="art-control filter-key" id="filter-key-wide">
+                <input id="filter-wide" type="radio" name="bandwidth" value="wide" aria-label="Wide, 10 kHz" checked />
+              </label>
+              <label class="art-control filter-key" id="filter-key-medium">
+                <input id="filter-medium" type="radio" name="bandwidth" value="medium" aria-label="Med, 6 kHz" />
+              </label>
+              <label class="art-control filter-key" id="filter-key-narrow">
+                <input id="filter-narrow" type="radio" name="bandwidth" value="narrow" aria-label="Narrow, 3 kHz" />
+              </label>
+            </fieldset>
+            <div class="art-control round-control rotary" id="volume-dial">
+              <input id="volume" type="range" min="0" max="100" step="1" aria-label="Preview volume" aria-describedby="volume-help" disabled />
+            </div>
+          </div>
           <div class="receiver-controls">
-            <button class="text-action" id="receiver-power" type="button" aria-pressed="false">Power</button>
             <div class="frequency-control">
-              <span id="frequency-label">Tuning</span>
               <div class="fine-tuning">
                 <button class="text-action" id="tune-down" type="button" aria-label="Decrease frequency" disabled>−</button>
-                <div class="rotary" id="dial">
-                  <span aria-hidden="true"><output id="frequency-value" for="frequency" aria-live="off">—</output> kHz</span>
-                  <input id="frequency" type="range" aria-labelledby="frequency-label" aria-describedby="tune-help" disabled />
-                </div>
+                <span><output id="frequency-value" for="frequency" aria-live="off">—</output> kHz</span>
                 <button class="text-action" id="tune-up" type="button" aria-label="Increase frequency" disabled>+</button>
               </div>
-              <button class="frequency-scale" id="tune-scale" type="button" tabindex="-1" aria-label="Set frequency on the scale" disabled>
-                <span aria-hidden="true">600</span><span aria-hidden="true">800</span><span aria-hidden="true">1000</span>
-                <span aria-hidden="true">1200</span><span aria-hidden="true">1400</span><span aria-hidden="true">1600</span>
-              </button>
-              <p class="control-caption" id="tune-help">Drag the frequency value or use the arrow keys.</p>
+              <p class="control-caption" id="tune-help">Turn the knob or use the arrow keys.</p>
             </div>
-            <fieldset class="filter" id="bandwidths" disabled>
-              <legend>Filter bandwidth</legend>
-              <label><input type="radio" name="bandwidth" value="wide" checked /> Wide <small>10 kHz</small></label>
-              <label><input type="radio" name="bandwidth" value="medium" /> Med <small>6 kHz</small></label>
-              <label><input type="radio" name="bandwidth" value="narrow" /> Narrow <small>3 kHz</small></label>
-            </fieldset>
-            <div class="volume-control">
-              <span id="volume-label">Volume</span>
-              <div class="rotary" id="volume-dial">
-                <span aria-hidden="true"><output id="volume-value" for="volume" aria-live="off">50</output>%</span>
-                <input id="volume" type="range" min="0" max="100" step="1" aria-labelledby="volume-label" aria-describedby="volume-help" disabled />
-              </div>
-              <p class="control-caption" id="volume-help">Preview setting only. Audio unavailable.</p>
+            <div class="mobile-filters" role="group" aria-label="Filter shortcuts">
+              <label for="filter-wide">Wide</label>
+              <label for="filter-medium">Med</label>
+              <label for="filter-narrow">Narrow</label>
             </div>
+            <p class="volume-readout">
+              <output id="volume-value" for="volume" aria-live="off">50</output>% volume
+              <span class="control-caption" id="volume-help">Preview setting only. Audio unavailable.</span>
+            </p>
             <div class="signal-readout">
-              <meter id="signal-meter" min="0" max="100" value="0" aria-label="Simulated signal strength"></meter>
-              <span>Simulated signal</span>
+              <meter class="visually-hidden" id="signal-meter" min="0" max="100" value="0" aria-label="Simulated signal strength"></meter>
+              <span>Simulated signal <strong id="signal-value" aria-hidden="true">0%</strong></span>
               <span id="tuned-label" hidden>Tuned</span>
               <span class="visually-hidden" id="tuning-status" role="status"></span>
               <button class="text-action" id="read-farewell" type="button" hidden>Read farewell →</button>

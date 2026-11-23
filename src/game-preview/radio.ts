@@ -1,5 +1,6 @@
 import { mountBandwidthControl } from "./bandwidth-control";
 import { getElement } from "./dom";
+import { volumeStop, type mountIllustrations } from "./illustrations";
 import { dial, type RadioSettings } from "./radio-settings";
 import { mountRotaryControl } from "./rotary-control";
 import type { TuningFeedback } from "./tuning-feedback";
@@ -12,7 +13,7 @@ interface RadioOptions {
   readTuning(dialKhz: number, selectedKhz: number): TuningFeedback;
 }
 
-export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
+export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions, artwork: ReturnType<typeof mountIllustrations>) {
   const panel = getElement("radio");
   const power = getElement("power-status");
   const powerSwitch = getElement("receiver-power");
@@ -21,8 +22,8 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
   const frequencyValue = getElement<HTMLOutputElement>("frequency-value");
   const volumeValue = getElement<HTMLOutputElement>("volume-value");
   const scaleControl = getElement<HTMLButtonElement>("tune-scale");
-  const ticks = scaleControl.querySelectorAll("span");
   const signalMeter = getElement<HTMLMeterElement>("signal-meter");
+  const signalValue = getElement("signal-value");
   const tuningStatus = getElement("tuning-status");
   const tunedLabel = getElement("tuned-label");
   const down = getElement<HTMLButtonElement>("tune-down");
@@ -47,17 +48,21 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
     return true;
   }
 
-  const tuning = mountRotaryControl(getElement("dial"), input, setFrequency, () => onCommit("tuning"), paintReception);
-  const volumeDial = mountRotaryControl(getElement("volume-dial"), volume, setVolume, undefined, undefined, 120);
+  const tuning = mountRotaryControl(getElement("dial"), input, setFrequency, () => onCommit("tuning"), paintTuning);
+  const volumeDial = mountRotaryControl(getElement("volume-dial"), volume, setVolume, undefined, artwork.volume, volumeStop);
   const filter = mountBandwidthControl((bandwidth) => {
     onChange({ bandwidth });
     onCommit("filter");
   });
 
-  function paintReception(frequencyKhz: number) {
+  function paintTuning(frequencyKhz: number) {
+    artwork.tune(frequencyKhz);
     const reading = input.disabled ? undefined : readTuning(frequencyKhz, input.valueAsNumber);
     const locked = reading?.locked ?? false;
-    signalMeter.value = Math.round((reading?.strength ?? 0) * 100);
+    const strength = reading?.strength ?? 0;
+    signalMeter.value = Math.round(strength * 100);
+    signalValue.textContent = `${signalMeter.value}%`;
+    artwork.reception(strength, locked);
     panel.dataset.locked = String(locked);
     tunedLabel.hidden = !locked;
     const announcement = locked ? "Preview station tuned." : "";
@@ -78,12 +83,9 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
   up.addEventListener("click", () => tuneDirectly(input.valueAsNumber + dial.step));
   scaleControl.addEventListener("click", (event) => {
     if (event.detail === 0) return;
-    const first = ticks[0].getBoundingClientRect();
-    const last = ticks[ticks.length - 1].getBoundingClientRect();
-    const left = first.left + first.width / 2;
-    const right = last.left + last.width / 2;
+    const { left, width } = scaleControl.getBoundingClientRect();
     input.focus({ preventScroll: true });
-    tuneDirectly(dial.min + ((event.clientX - left) / (right - left)) * (dial.max - dial.min));
+    tuneDirectly(dial.min + ((event.clientX - left) / width) * (dial.max - dial.min));
   });
 
   return {
@@ -105,8 +107,10 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
       volume.setAttribute("aria-valuetext", `${settings.volumePercent}% · preview only`);
       frequencyValue.value = powered ? String(settings.frequencyKhz) : "—";
       volumeValue.value = String(settings.volumePercent);
-      if (!tuning.turning) paintReception(settings.frequencyKhz);
+      if (!tuning.turning) paintTuning(settings.frequencyKhz);
+      if (!volumeDial.turning) artwork.volume(settings.volumePercent);
       filter.render(settings.bandwidth, powered);
+      artwork.filter(settings.bandwidth);
     },
   };
 }
