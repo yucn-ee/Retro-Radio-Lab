@@ -105,9 +105,9 @@
                     <div class="radio-controls">
                       <fieldset class="filter" id="bandwidths" disabled>
                         <legend>Filter bandwidth</legend>
-                        <div class="filter-switch">
+                        <div class="filter-switch" id="filter-switch">
                           <span class="filter-slot" aria-hidden="true"></span>
-                          <span class="filter-lever" aria-hidden="true"></span>
+                          <span class="filter-lever" id="filter-lever" aria-hidden="true"></span>
                           <label><input type="radio" name="bandwidth" value="wide" aria-label="Wide, 10 kHz" checked /><span>Wide</span></label>
                           <label><input type="radio" name="bandwidth" value="medium" aria-label="Mid, 6 kHz" /><span>Mid</span></label>
                           <label><input type="radio" name="bandwidth" value="narrow" aria-label="Narrow, 3 kHz" /><span>Narrow</span></label>
@@ -130,13 +130,13 @@
                   </div>
                 </div>
 
-                <p class="visually-hidden" id="tune-help">Drag clockwise to raise the frequency. Use the arrow keys or − and + to fine-tune.</p>
+                <p class="visually-hidden" id="tune-help">Drag the center right or up, or turn the rim clockwise, to raise the frequency. Use the arrow keys or − and + to fine-tune.</p>
               </div>
               <button class="inspect-radio" id="inspect-radio" type="button" aria-label="Inspect the receiver" aria-controls="radio-panel">
                 <span class="prop-caption" aria-hidden="true">Inspect receiver</span>
               </button>
             </section>
-            <p class="dial-hint" id="dial-hint" hidden>Drag around the rim to tune.</p>
+            <p class="dial-hint" id="dial-hint" hidden>Turn the rim or drag the center to tune.</p>
           </div>
         </div>
 
@@ -145,6 +145,7 @@
             <p class="chapter-kicker" id="chapter-kicker"></p>
             <h2 class="narrative-title" id="chapter-title" tabindex="-1"></h2>
             <div class="story-controls" id="story-controls">
+              <h3 class="objective-label">Current objective</h3>
               <p class="objective" id="objective-text" role="status"></p>
               <p class="story-clue" id="story-clue" role="status" tabindex="-1"></p>
               <button class="clue-action" id="show-clue" type="button" aria-controls="story-clue" hidden>Show a clue</button>

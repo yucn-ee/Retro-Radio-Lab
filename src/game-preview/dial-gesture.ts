@@ -1,6 +1,10 @@
 export const minDialAngle = -150;
 export const maxDialAngle = 150;
 
+export function limitDialAngle(angle: number): number {
+  return Math.max(minDialAngle, Math.min(maxDialAngle, angle));
+}
+
 interface Point {
   readonly x: number;
   readonly y: number;
@@ -21,5 +25,5 @@ export function turnDial(angle: number, previous: Point, current: Point): number
   const cross = previous.x * current.y - previous.y * current.x;
   const dot = previous.x * current.x + previous.y * current.y;
   const delta = Math.atan2(cross, dot) * 180 / Math.PI;
-  return Math.max(minDialAngle, Math.min(maxDialAngle, angle + delta));
+  return limitDialAngle(angle + delta);
 }

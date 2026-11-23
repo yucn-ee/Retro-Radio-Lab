@@ -54,7 +54,7 @@ const radio = mountRadio({
   },
   readTuning: (dialKhz, selectedKhz) => previewTuningFeedback(dialKhz, selectedKhz, moonlightFrequencyKhz),
 });
-const workshopView = mountWorkshop(radio.finishTurn);
+const workshopView = mountWorkshop(radio.cancelGestures);
 mountDeskNote(() => {
   if (session && !session.noteRead) session = { ...session, noteRead: true };
   renderGuidance();
@@ -100,6 +100,7 @@ function renderGuidance() {
   const active = session?.mode === "story" ? session : undefined;
   const guidance = active && getGuidance(active.chapter, active.radio, active.noteRead, clueLevel);
   narrative.renderGuidance(guidance);
+  workshop.dataset.objective = guidance?.target ?? "";
 
   // A player who tuned with Narrow already selected can read the farewell at the set.
   farewell.hidden = active?.chapter !== "bobo" || !canAdvance(active.chapter, active.radio);

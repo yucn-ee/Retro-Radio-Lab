@@ -7,6 +7,7 @@ export const idleClueDelayMs = 28_000;
 
 export interface Guidance {
   readonly objective: string;
+  readonly target: "power" | "note" | "tuning" | "filter" | "farewell";
   readonly clue?: string;
   readonly canReveal: boolean;
 }
@@ -17,7 +18,7 @@ export function getGuidance(
   noteRead: boolean,
   clueLevel: number,
 ): Guidance | undefined {
-  if (chapter === "intro") return { objective: "Wake Granddad’s receiver.", canReveal: false };
+  if (chapter === "intro") return { objective: "Wake Granddad’s receiver.", target: "power", canReveal: false };
 
   const adjustment = storyAdjustment(chapter, radio);
   const canReveal = clueLevel < lastClue;
@@ -27,6 +28,7 @@ export function getGuidance(
       : "Look for Granddad’s folded note beside the receiver.";
     return {
       objective: chapter === "tune" ? "Find Moonlight Radio." : "Bring Moonlight Radio back into tune.",
+      target: clueLevel === 1 && !noteRead ? "note" : "tuning",
       clue: clueLevel === lastClue ? `Set the dial to ${moonlightFrequencyKhz} kHz.` : clueLevel ? nudge : undefined,
       canReveal,
     };
@@ -34,12 +36,13 @@ export function getGuidance(
   if (adjustment === "bandwidth") {
     return {
       objective: "Isolate Moonlight Radio’s farewell.",
+      target: "filter",
       clue: clueLevel === lastClue
         ? `Set the filter to Narrow (${bandwidths.narrow} kHz).`
         : clueLevel ? "Try a smaller bandwidth to isolate the station." : undefined,
       canReveal,
     };
   }
-  if (chapter === "bobo") return { objective: "The farewell is ready at the receiver.", canReveal: false };
+  if (chapter === "bobo") return { objective: "The farewell is ready at the receiver.", target: "farewell", canReveal: false };
   return undefined;
 }

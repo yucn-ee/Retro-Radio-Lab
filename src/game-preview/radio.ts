@@ -1,6 +1,7 @@
-import { maxDialAngle, minDialAngle, turnDial } from "./dial-gesture";
+import { mountBandwidthControl } from "./bandwidth-control";
+import { limitDialAngle, maxDialAngle, minDialAngle, turnDial } from "./dial-gesture";
 import { getElement } from "./dom";
-import { bandwidths, dial, type RadioSettings } from "./radio-settings";
+import { dial, type RadioSettings } from "./radio-settings";
 import type { TuningFeedback } from "./tuning-feedback";
 
 const dialSweep = maxDialAngle - minDialAngle;
@@ -39,12 +40,20 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
   const tuningStatus = getElement("tuning-status");
   const down = getElement<HTMLButtonElement>("tune-down");
   const up = getElement<HTMLButtonElement>("tune-up");
-  const filter = getElement<HTMLFieldSetElement>("bandwidths");
-  const filterValue = getElement("filter-value");
-  const presets = Array.from(filter.querySelectorAll<HTMLInputElement>("input"));
+  const filter = mountBandwidthControl((bandwidth) => {
+    onChange({ bandwidth });
+    onCommit("filter");
+  });
   let renderedFrequencyKhz: number | undefined;
   let hasTuned = false;
-  let drag: { pointerId: number; point: { x: number; y: number }; angle: number; adjusted: boolean } | undefined;
+  let drag: {
+    pointerId: number;
+    point: { x: number; y: number };
+    angle: number;
+    adjusted: boolean;
+    grip: "rim" | "hub";
+    axis?: "x" | "y";
+  } | undefined;
 
   input.min = String(dial.min);
   input.max = String(dial.max);
@@ -109,13 +118,6 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
     tuneDirectly(dial.min + ((event.clientX - bounds.left) / bounds.width) * (dial.max - dial.min));
   });
 
-  for (const preset of presets) {
-    preset.addEventListener("change", () => {
-      onChange({ bandwidth: preset.value as RadioSettings["bandwidth"] });
-      onCommit("filter");
-    });
-  }
-
   function dialPoint(event: PointerEvent, bounds: DOMRect) {
     return {
       x: (2 * (event.clientX - bounds.left)) / bounds.width - 1,
@@ -129,11 +131,13 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
     event.preventDefault();
     input.focus({ preventScroll: true });
     dialControl.setPointerCapture(event.pointerId);
+    const point = dialPoint(event, dialControl.getBoundingClientRect());
     drag = {
       pointerId: event.pointerId,
-      point: dialPoint(event, dialControl.getBoundingClientRect()),
+      point,
       angle: tuningAngle(input.valueAsNumber),
       adjusted: false,
+      grip: Math.hypot(point.x, point.y) < .5 ? "hub" : "rim",
     };
     dialControl.setAttribute("data-turning", "");
   });
@@ -145,7 +149,18 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
     const startAngle = drag.angle;
     for (const sample of samples?.length ? samples : [event]) {
       const point = dialPoint(sample, bounds);
-      drag.angle = turnDial(drag.angle, drag.point, point);
+      if (drag.grip === "rim") {
+        drag.angle = turnDial(drag.angle, drag.point, point);
+      } else {
+        const right = point.x - drag.point.x;
+        const up = drag.point.y - point.y;
+        // Keep one axis for the entire center drag so drifting off it can't reverse tuning.
+        if (!drag.axis) {
+          if (Math.max(Math.abs(right), Math.abs(up)) < .065) continue;
+          drag.axis = Math.abs(right) >= Math.abs(up) ? "x" : "y";
+        }
+        drag.angle = limitDialAngle(drag.angle + 60 * (drag.axis === "x" ? right : up));
+      }
       drag.point = point;
     }
     if (drag.angle === startAngle) return;
@@ -170,7 +185,10 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
   dialControl.addEventListener("lostpointercapture", cancelTurn);
 
   return {
-    finishTurn,
+    cancelGestures() {
+      finishTurn();
+      filter.cancelDrag();
+    },
     focusDial() {
       input.focus({ preventScroll: true });
     },
@@ -182,7 +200,7 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
       panel.dataset.powered = String(powered);
       power.textContent = powered ? "On" : "Standby";
       dialHint.hidden = !powered || hasTuned;
-      input.disabled = scaleControl.disabled = down.disabled = up.disabled = filter.disabled = !powered;
+      input.disabled = scaleControl.disabled = down.disabled = up.disabled = !powered;
       // Keep focus on a step button when it reaches an end stop.
       down.setAttribute("aria-disabled", String(!powered || settings.frequencyKhz === dial.min));
       up.setAttribute("aria-disabled", String(!powered || settings.frequencyKhz === dial.max));
@@ -191,8 +209,7 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions) {
       frequencyValue.value = powered ? String(settings.frequencyKhz) : "—";
       if (!drag) paintDial(tuningAngle(settings.frequencyKhz));
       paintReception(drag ? frequencyAtAngle(drag.angle) : settings.frequencyKhz);
-      for (const preset of presets) preset.checked = preset.value === settings.bandwidth;
-      filterValue.textContent = `${bandwidths[settings.bandwidth]} kHz`;
+      filter.render(settings.bandwidth, powered);
     },
   };
 }

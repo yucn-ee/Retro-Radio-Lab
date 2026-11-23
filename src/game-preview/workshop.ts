@@ -6,7 +6,7 @@ function inViewport(rect: DOMRect): boolean {
   return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
 }
 
-export function mountWorkshop(finishTurn: () => void) {
+export function mountWorkshop(cancelGestures: () => void) {
   const workshop = getElement("workshop");
   const radio = getElement("radio");
   const panel = getElement("radio-panel");
@@ -31,7 +31,7 @@ export function mountWorkshop(finishTurn: () => void) {
     const before = animate && !reducedMotion.matches ? radio.getBoundingClientRect() : undefined;
     cameraMove?.cancel();
     cameraMove = undefined;
-    finishTurn();
+    cancelGestures();
 
     const closeUp = view === "radio";
     workshop.dataset.view = view;
@@ -67,7 +67,7 @@ export function mountWorkshop(finishTurn: () => void) {
   inspect.addEventListener("click", () => show("radio"));
   back.addEventListener("click", () => show("workshop"));
   window.addEventListener("resize", () => {
-    finishTurn();
+    cancelGestures();
     settleCamera();
   });
   reducedMotion.addEventListener("change", settleCamera);

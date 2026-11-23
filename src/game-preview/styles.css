@@ -272,7 +272,6 @@ button:disabled { cursor: default; }
   border-radius: inherit;
   background: transparent;
 }
-.workshop[data-chapter="intro"] .inspect-radio { box-shadow: inset 0 0 0 1px #e8bf8545; }
 .inspect-radio:hover { box-shadow: inset 0 0 0 1px #e8bf858b; }
 .inspect-radio:active { background: #180e082e; }
 .prop-caption {
@@ -293,7 +292,9 @@ button:disabled { cursor: default; }
   pointer-events: none;
 }
 .inspect-radio:is(:hover, :focus-visible, :active) .prop-caption,
-.desk-note:is(:hover, :focus-visible, :active) .prop-caption { opacity: 1; }
+.desk-note:is(:hover, :focus-visible, :active) .prop-caption,
+.workshop:is([data-objective="power"], [data-objective="tuning"], [data-objective="filter"], [data-objective="farewell"]) .inspect-radio .prop-caption,
+.workshop[data-objective="note"] .desk-note .prop-caption { opacity: 1; }
 .desk-note {
   position: absolute;
   z-index: 1;
@@ -657,6 +658,14 @@ button:disabled { cursor: default; }
   text-transform: uppercase;
 }
 .receiver-switch:hover { border-color: #cca975; }
+.workshop[data-objective="power"] #receiver-power,
+.workshop[data-objective="farewell"] #read-farewell {
+  background-color: #6b5137;
+  background-blend-mode: soft-light;
+  text-decoration: underline #c3a374;
+  text-underline-offset: 3px;
+}
+.workshop[data-objective="note"] #recall-note { text-decoration: underline #c3a374; text-underline-offset: 4px; }
 .receiver-switch:active { background-color: #38291d; box-shadow: inset 0 2px 4px #170f09; translate: 0 1px; }
 .workshop[data-view="radio"] :is(.receiver-switch, .power-status, .tuner-reception) { min-height: 44px; }
 .radio-controls {
@@ -674,6 +683,7 @@ button:disabled { cursor: default; }
   color: #e0c8a5;
 }
 .filter legend { padding: 0; margin-bottom: 5px; font-size: .64rem; font-weight: 700; }
+.workshop[data-objective="filter"] .filter legend { color: #ffe3b7; text-decoration: underline #b49061; text-underline-offset: 2px; }
 .filter-switch {
   --lever-position: 16.667%;
   position: relative;
@@ -701,11 +711,11 @@ button:disabled { cursor: default; }
 }
 .filter-lever {
   position: absolute;
-  left: var(--lever-position);
+  left: var(--drag-lever-position, var(--lever-position));
   top: 5px;
   width: 19px;
   height: 21px;
-  z-index: 1;
+  z-index: 3;
   transform: translateX(-50%);
   border: 1px solid #9a7d5a;
   border-radius: 3px 3px 2px 2px;
@@ -717,6 +727,9 @@ button:disabled { cursor: default; }
   transition: left 145ms var(--ease-out), transform 95ms ease;
   pointer-events: none;
 }
+.filter:not(:disabled) .filter-lever { pointer-events: auto; cursor: grab; touch-action: none; }
+.filter-lever::before { content: ""; position: absolute; inset: -5px -8px -4px; }
+.filter-switch[data-sliding] .filter-lever { transition: none; cursor: grabbing; transform: translate(-50%, 1px); }
 .filter-switch:has(input:enabled:active) .filter-lever { transform: translate(-50%, 1px); }
 .filter-switch label {
   position: relative;
@@ -803,6 +816,7 @@ button:disabled { cursor: default; }
 .dial:has(input:focus-visible) { outline: 2px solid #ffd38b; outline-offset: 3px; }
 .dial-cap {
   position: relative;
+  pointer-events: none;
   width: 48px;
   height: 48px;
   border: 1px solid #896f53;
@@ -814,6 +828,7 @@ button:disabled { cursor: default; }
   transform: rotate(var(--dial-angle, 0deg));
 }
 [data-powered="true"] .dial:hover { border-color: #ba9669; }
+.workshop[data-objective="tuning"] .dial-label { color: #ffe3b7; text-decoration: underline #b49061; text-underline-offset: 3px; }
 .dial[data-turning] { border-color: #bd9b73; box-shadow: 1px 2px 3px #170f0a, inset 0 1px 3px #2e2116; }
 .dial-cap::before {
   content: "";
@@ -847,7 +862,7 @@ button:disabled { cursor: default; }
   opacity: 0;
   pointer-events: none;
 }
-[data-powered="true"] .dial { cursor: grab; touch-action: none; }
+[data-powered="true"] .dial { cursor: grab; touch-action: none; user-select: none; }
 .dial[data-turning] { cursor: grabbing; }
 .dial[data-turning] .dial-cap { transform: translateY(1px) rotate(var(--dial-angle, 0deg)); }
 .dial-label { color: #ddc09a; font-size: .59rem; }
@@ -938,21 +953,29 @@ button:disabled { cursor: default; }
 .line[data-speaker="host"] p { color: #f8dcad; font-size: 1.01rem; font-style: italic; line-height: 1.6; }
 .bobo-response:not(:empty) { margin-block-start: 15px; }
 .story-controls {
-  position: relative;
-  margin-block-start: 17px;
-  padding-block-start: 11px;
-  border-top: 1px solid #cfaa754d;
+  margin-block-start: 20px;
+  padding: 9px 0 9px 13px;
+  border-inline-start: 2px solid #ae8556;
+  background: linear-gradient(90deg, #a67d532c, transparent 90%);
+}
+.objective-label {
+  margin: 0 0 5px;
+  color: #e8bd86;
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
 }
 .objective {
-  min-height: 28px;
   margin: 0;
-  color: #f6dfbc;
-  font-size: .9rem;
-  font-weight: 550;
-  line-height: 1.55;
+  color: #ffeed3;
+  font-size: clamp(1.17rem, 1.48vw, 1.46rem);
+  font-weight: 650;
+  line-height: 1.29;
+  text-wrap: pretty;
 }
 .story-clue {
-  margin: 3px 0 0;
+  margin: 7px 0 0;
   max-inline-size: 35ch;
   color: #e4ccb0;
   font-size: .83rem;
@@ -1006,6 +1029,7 @@ button:disabled { cursor: default; }
   background: transparent;
   color: var(--cream);
 }
+.note-reader:focus-visible { outline: none; }
 .note-reader::backdrop { background: #100b08c5; }
 .note-paper {
   --paper-edge: polygon(0 .8%, 16% .42%, 37% .9%, 64% .2%, 83% .65%, 99.6% 0,
