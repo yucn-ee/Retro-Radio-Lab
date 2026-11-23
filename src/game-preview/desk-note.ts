@@ -11,7 +11,7 @@ export function mountDeskNote(onRead: () => void, photograph?: KittenPhotograph)
   const front = getElement("note-front");
   const back = getElement("note-photo");
   const flip = getElement<HTMLButtonElement>("flip-note");
-  getElement("note-clue").textContent = `Moonlight Radio — ${moonlightFrequencyKhz} AM`;
+  getElement("note-frequency").textContent = `— ${moonlightFrequencyKhz} AM`;
 
   function showPhotograph(show: boolean) {
     front.hidden = show;
