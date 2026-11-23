@@ -370,3 +370,15 @@ Browser BPF check NOT yet run; awaiting the developer's console result. No ACR m
 - Task 7.2 acceptance met: the developer confirms both tones are audible and the console shows both sample rates and the duration. With 7.1 and 7.2 done, Task 7 is complete.
 - Limits: this is a subjective listening check. It shows that each tuning gives one steady tone and that B is higher than A, consistent with the expected 1000 Hz and 1400 Hz. It is NOT a frequency measurement. The actual audio frequency, distortion and interference levels are not yet measured: SINAD, NRE, THD (Task 10.2), ACR, DIR (Task 10.3), carrier and sideband positions (Task 10.1).
 - No code changed in this step; only task status and docs were updated.
+
+### Task 8: Checkpoint - Playback works
+
+- Git before the check: branch `feat/am-receiver-m1`, HEAD c309a55, clean, 0/0 with origin, no conflicts; `src/audio/player.ts` and `tests/unit/player.test.ts` tracked.
+- Commands (logs in `.tmp-logs/task8-*.log`, read after each run):
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd run test`: exit 0, 15 files, 246 tests passed.
+  - `npm.cmd run build`: exit 0, 14 modules transformed.
+- Playback confirmation: taken from the developer's existing Chrome 157 records (Task 7.1 console values and Task 7.2 listening statement). No new listening was requested.
+- Checkpoint passed; Task 8 marked done.
+- Still not verified (Task 10): actual audio frequency, distortion and adjacent-channel rejection (SINAD, NRE, THD in 10.2; ACR, DIR in 10.3; carrier and sideband positions in 10.1).
+- No code changed in this step.

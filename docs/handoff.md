@@ -4,7 +4,7 @@
 
 - Task 7.1 is done. Browser run by the developer in Chrome 157 on Windows: both Play buttons produced sound with no playback errors. A: audioBufferSampleRate 48000, audioContextSampleRate 48000, expectedMs 1000, measuredMs 1014, outputGain 1. B: audioBufferSampleRate 48000, audioContextSampleRate 48000, expectedMs 1000, measuredMs 991.1000000238419, outputGain 1.
 - Task 7.2 is done (Task 7 complete). Developer listening in Chrome 157: tuned A gives a steady single pure tone; tuned B a steady single pure tone, clearly higher than A; no other-station tone, hum or noise heard; both about 1 s. This is subjective only, not a frequency measurement: the actual audio frequency and distortion are not yet measured (Task 10).
-- Spec `am-receiver-prototype`: tasks 1.x to 7.x (7.1, 7.2) are done. Also done, developed by Codex and merged via GitHub PRs #1-#3: 9.1 (FFT/DFT), 12.1 (spectrum view module and unit tests; no browser visual check yet), 13.2 (listening log template).
+- Spec `am-receiver-prototype`: tasks 1.x to 7.x (7.1, 7.2) and the Task 8 checkpoint are done. Also done, developed by Codex and merged via GitHub PRs #1-#3: 9.1 (FFT/DFT), 12.1 (spectrum view module and unit tests; no browser visual check yet), 13.2 (listening log template).
 - Task 6.2 browser check run by the developer in Chrome 157 on Windows, real `OfflineAudioContext`: PASS. Taps (tuned A): BPF peak 0.45458903908729553, min -0.4428504407405853; rectifier peak 0.45458900928497314, min 0, mean 0.16038973321020603; LPF peak 0.3081882894039154, mean 0.16038346053980923; HPF peak 0.29762428998947144, mean 0.000010645269758247385; lpfMeanSteady 0.16040316102069077; hpfMeanSteady -1.5778084397660912e-7; all finite.
 - Task 6.3 browser check run by the developer in Chrome 157 on Windows, real `OfflineAudioContext`: PASS. Normalised output: steadyPeak 0.7079457640647888 (steadyPeakDbfs -3.0000002493010487), fadePeak 0.707862138748169 (-3.001026321087355 dBFS), gain 5.555075822248091; all taps finite. The gain uses the steady-state HPF peak (samples 4800 to end, about 0.12744), not the whole-buffer HPF peak 0.2976, which lies in the start-up transient.
 - Demodulation quality has NOT been measured: no SINAD, NRE, THD (10.2), ACR or DIR (10.3) yet. Task 7.2 listening is subjective only. Do not claim the audio passed demodulation quality verification.
@@ -23,12 +23,12 @@
   - `docs/m1-listening-log.md`: Task 13.2 template, by Codex.
   - `src/audio/player.ts`: Task 7.1. `createPlayer` (lazy live AudioContext without sampleRate option, resume when suspended, source -> GainNode(outputGain) -> destination, rejects with `PlaybackBusyError` while busy, logs `[playback] start` / `[playback] ended`), `toPlaybackBuffer` (48 kHz mono, no resampler).
   - `src/main.ts`, `index.html`: temporary page with "Synthesis check", "BPF check (tuned A)", "Receiver taps check (tuned A)", "Play tuned A" and "Play tuned B" buttons.
-- Last automated results (after 7.1 code): typecheck exit 0; test exit 0 (15 files, 246 tests); build exit 0 (14 modules).
+- Last automated results (Task 8 checkpoint, HEAD c309a55): typecheck exit 0; test exit 0 (15 files, 246 tests); build exit 0 (14 modules).
 - Installed: vite 8.3.8, typescript 5.9.3, vitest 5.1.1. `npm.cmd install` is already done.
 
 ## Git state
 
-- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit is dc4479f. The 7.1 changes (code and browser result docs) and the 7.2 docs are uncommitted. The developer commits and pushes; the agent does not.
+- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit is c309a55. The Task 8 docs and task status are uncommitted. The developer commits and pushes; the agent does not.
 - The remote branch `codex/game-prototype` exists and is not merged; do not fetch, merge or check it out without the developer's approval.
 - Collaboration: Codex works on `codex/*` branches and opens PRs into `feat/am-receiver-m1`; the developer merges.
 
@@ -61,7 +61,7 @@ Run from the project root. Use `npm.cmd`, not `npm`.
 
 ## Next task
 
-- 8 Checkpoint - Playback works (not started). Wait for the developer's go-ahead.
+- 9.2 SINAD, THD and NRE in `src/verify/metrics.ts` (not started; 9.1 FFT/DFT is already done by Codex). Wait for the developer's go-ahead.
 
 ## Open items / risks
 

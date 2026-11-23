@@ -279,6 +279,18 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795184570294
       }
+    ],
+    "8. Checkpoint - Playback works": [
+      {
+        "executionId": "c0987c52-0b1e-4925-b16c-ed00f83d245b",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795414142415
+      },
+      {
+        "executionId": "c0987c52-0b1e-4925-b16c-ed00f83d245b",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795414180714
+      }
     ]
   }
 }

@@ -112,7 +112,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: the developer confirms both tones are audible and the console shows both sample rates and the duration.
     - _Requirements: 9.2, 9.4, 9.7_
 
-- [ ] 8. Checkpoint - Playback works
+- [x] 8. Checkpoint - Playback works
   - Ensure `npm run test` and `npm run typecheck` pass. Ask the developer to confirm audio playback works before the verification tasks start.
 
 - [ ] 9. Measurement primitives
