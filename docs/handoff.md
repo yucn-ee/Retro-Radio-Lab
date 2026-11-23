@@ -1,7 +1,49 @@
 # Handoff
 
+## Milestone 1 final handoff (AM receiver technical prototype)
+
+Milestone 1 is complete (Tasks 1-14, 2026-11-23). Task 15 is optional later hardening and not started.
+
+### Verified DSP features and evidence
+
+- Two genuine DSB-LC AM stations built from Web Audio nodes in an `OfflineAudioContext` at 48 kHz: A = 8000 Hz carrier with a 1000 Hz tone, B = 16000 Hz carrier with a 1400 Hz tone, A_c 0.25, m 0.8.
+- Station selection by a tunable 4-section (8th-order) Butterworth band-pass applied directly to the composite signal (no mixer, BFO or LO).
+- Envelope detector: WaveShaper full-wave rectifier, 2500 Hz 4th-order low-pass, 20 Hz 2nd-order DC block, then -3 dBFS normalisation with a 100 ms raised-cosine fade-in.
+- Playback through a live `AudioContext` (no custom resampler); speech pre-filter (Render P) and speech AM run.
+- Evidence:
+  - Formal report `docs/m1-report-2026-11-23.json` (Chrome 157, Windows): overall PASS. Core Test 1: six spectral peaks within 0.046 Hz. Core Test 2: SINAD 85.9 dB, NRE 0.012 %, THD 0.00002 %. Core Test 3: ACR 43.5 dB for both tunings, worst DIR 59.3 dB (A) and 121.5 dB (B). Passband 5500-10500 / 13500-18500 Hz, ripple 0.815 dB. Reproducibility bit-identical over 240000 samples.
+  - Listening log `docs/m1-listening-log.md`: tuned-A speech intelligible, subjective PASS.
+  - Automated: typecheck, 356 unit tests (22 files) and build pass.
+
+### Main modules and integration interfaces
+
+- `src/config/frequencyPlan.ts`: plan constants (`FS`, carriers, tones, `MOD_INDEX`, `CARRIER_AMPLITUDE`, analysis window) and Nyquist helpers.
+- `src/state/receiverState.ts`: `createReceiverState(init?)` returns `{ get, set, subscribe }`, the single source of truth for `bpfCenterHz`, `bpfBandwidthHz`, `bpfSections` and `outputGain`; `set` validates and throws `RangeError`. The Vintage and SDR views should both read this object.
+- `src/audio/synthesis.ts`: `defaultStations(overrides?)`, `renderSynthesis(stations, lengthSamples)` (async; carrier phase and buffer modulators supported).
+- `src/audio/receiver.ts`: `renderReceiver(rf, state)` returns taps `{ bpf, rectifier, lpf, hpf }`; `normalizeDetectorOutput(hpf, fs)`; `bpfSosFor(state)`; `renderBandpass`.
+- `src/audio/player.ts`: `createPlayer()` with `play(buffer, outputGain, label)` (rejects with `PlaybackBusyError` while busy); `toPlaybackBuffer(samples)`.
+- `src/audio/speech.ts`: `loadSpeechClip`, `renderSpeechPrefilter`, `runSpeechRun(modulator, "A" | "B")`.
+- `src/ui/spectrumView.ts`: `drawSpectrum(ctx, compositeRf, state)` and pure helpers for the SDR view.
+- `src/verify/metrics.ts`, `src/verify/coreTests.ts`: metrics and `runCoreTests(state)` producing the m1-report (use it as a regression check after future DSP changes).
+- `src/audio/offline.ts`: `renderOffline`, `StageError`, `ConfigError`, `assertFinite`.
+
+### Limits of the 48 kHz scaled frequency model
+
+- Carriers at 8 and 16 kHz are audio-band proxies for real AM; the 530-1700 kHz band is background reference only.
+- The baseband is limited to 0-2000 Hz and speech is pre-filtered at 1700 Hz, so voice sounds muffled by design.
+- The exact rectifier behaviour relies on carriers at fs/6 and fs/3. Arbitrary tuning frequencies (a continuous dial) will alias rectifier harmonics; this is not yet measured.
+- Rendering is offline and short (about 1-5 s per render). Continuous knob tuning (latency, audio continuity, CPU cost) is not verified; AudioWorklet is a candidate, not a decision.
+- All results are noiseless simulations in Chrome 157 on Windows. The very high DIR values are near the simulation's numerical floor. Nothing here predicts real AM hardware, channels, noise or interference.
+- Automated browser tests are not set up; the browser checks were manual.
+
+### Next phase
+
+- Task 15 (property-based tests, reference model, Playwright, performance, Python reference) is optional and needs separate approval for any new package or download.
+- Next phase: integrate this receiver with the game interface on `codex/game-prototype` (Vintage Radio View and Modern SDR View sharing one Receiver_State). Before that, measure continuous tuning and rectifier aliasing for the dial (see limits above). Merging or checking out `codex/game-prototype` needs the developer's approval.
+
 ## Current state
 
+- Task 14 (Final checkpoint - Milestone 1 complete) is done: required Tasks 1-13 all checked; m1-report overall PASS (unchanged); listening log subjective PASS; speech clip and SOURCE.md present (WAV SHA-256 unchanged). typecheck exit 0; test exit 0 (22 files, 356 tests); build exit 0 (22 modules). Milestone 1 is complete.
 - Task 13 is complete (13.1-13.4). 13.3: synthetic clip `public/test-audio/speech-test.wav` (Piper 1.2.0, voice en_US-ljspeech-medium, LJ Speech public domain; PCM 16-bit mono 22050 Hz, 4.8466 s) with `public/test-audio/SOURCE.md`; all three speech buttons work in Chrome 157 on Windows. 13.4: developer listening recorded in `docs/m1-listening-log.md`: tuned A sentence intelligible YES, slightly muffled (expected from the 1700 Hz low-pass), no whistling, no tone leakage, no clicks; overall PASS (subjective; does not replace the m1-report). Piper engine and model stay in `%TEMP%\rrl-piper\`, outside Git (can be deleted).
 - Task 13.1 is done (Render P and speech run in `src/audio/speech.ts`, speech section in the page). Chrome check by the developer (Chrome 157, Windows) with no clip: all three speech buttons show "speech clip not provided" and become usable again; Play tuned A/B, Run tests, spectrum and tuning are unaffected; no audio file was added. The real decode, Render P, reference playback and demodulated speech listening are not verified yet (need a clip: 13.3 blocked on licence, then 13.4). Automated: typecheck exit 0; test exit 0 (22 files, 356 tests); build exit 0 (22 modules).
 - Tasks 12.1 and 12.2 are done (Task 12 complete). 12.2 Chrome check by the developer (Chrome 157, Windows): six peaks at the expected positions; overlay Tune A 5500-10500 Hz, Tune B 13500-18500 Hz, manual 12000 Hz 9500-14500 Hz; the spectrum stays the same while the overlay moves; full m1-report PASS with Tune A and with Tune B (reproducibility maxAbsDiff 0); invalid-input validation, results table and Play A/B work. One page-level Receiver_State is shared by the tuning controls, the overlay and Run tests; the other check buttons keep fixed test tunings. Automated: typecheck exit 0; test exit 0 (21 files, 340 tests); build exit 0 (21 modules).
@@ -43,7 +85,7 @@
 
 ## Git state
 
-- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit is bfcfc83. Uncommitted: new `public/test-audio/speech-test.wav` and `public/test-audio/SOURCE.md`, `docs/m1-listening-log.md`, docs, tasks.md and tasks.meta.json. Do not commit anything from `%TEMP%\rrl-piper\`. The developer commits and pushes; the agent does not.
+- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit is bdd72a5. Uncommitted: the Task 14 docs, tasks.md and tasks.meta.json. Do not commit anything from `%TEMP%\rrl-piper\`. The developer commits and pushes; the agent does not.
 - `stash@{0}` ("Save Kiro work before Codex preview") still exists: it was restored with `git stash apply`, not `pop`. The developer decides whether to drop it. The developer commits and pushes; the agent does not.
 - The remote branch `codex/game-prototype` exists and is not merged; do not fetch, merge or check it out without the developer's approval.
 - Collaboration: Codex works on `codex/*` branches and opens PRs into `feat/am-receiver-m1`; the developer merges.
@@ -74,9 +116,9 @@ Run from the project root. Use `npm.cmd`, not `npm`.
 
 ## Still to verify
 
-- Speech section (13.1): Chrome check pending (missing-clip behaviour: "speech clip not provided", tone tests and Play A/B still work). Real speech playback and decode path cannot be checked until a clip exists (13.3).
+- Speech section: done (13.1 missing-clip check, 13.3 clip playback, 13.4 listening PASS). Live `audioContext.sampleRate` and output device for the listening session were not reported.
 - Core Test 3 has passed in Chrome. DIR values of 120-140 dB are likely near the numerical floor of the noiseless float32 simulation; they do not predict real hardware, channel noise or real broadcast interference. ACR (43.5 dB) remains the binding selectivity figure.
-- Carrier and sideband positions: verified in Chrome (10.1 PASS). Remaining for 10.1: inclusion in the m1-report JSON (10.4).
+- Carrier and sideband positions: verified in Chrome and in the formal m1-report (10.1 done).
 - Spectrum view (12.1/12.2): no browser visual check yet; the developer does it as the 12.2 Chrome check.
 - Actual audio frequency and distortion of the demodulated tones (Task 10); 7.2 confirmed by ear only that A and B are steady tones and B is higher. Native sample-rate conversion for a device rate other than 48000 Hz has not been exercised (this device ran at 48000 Hz).
 - Recovery quality under multi-station interference: DIR (10.3 Chrome run pending). The 10.2 SINAD/NRE/THD results are single-station, noiseless only. The 6.2 browser check only confirmed finite taps, BPF peak < 1, non-negative rectifier output and DC removal by the HPF.
@@ -84,7 +126,7 @@ Run from the project root. Use `npm.cmd`, not `npm`.
 
 ## Next task
 
-- Task 14 final checkpoint (not started). Wait for the developer's go-ahead.
+- Milestone 1 is complete. Optional: Task 15 (later hardening). Next phase: integration with the `codex/game-prototype` game interface (see "Milestone 1 final handoff"). Wait for the developer's go-ahead.
 
 ## Open items / risks
 - Spec wording (open, for the developer): Requirement 2.6 and task 10.1 say "all five peak checks", but criteria 2.2-2.5 list six frequencies (8000, 7000, 9000, 16000, 14600, 17400 Hz). Core Test 1 checks and gates on all six. requirements.md and tasks.md are not edited.

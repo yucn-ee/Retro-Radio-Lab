@@ -696,3 +696,14 @@ No speech clip exists in the repository (Task 13.3 blocked on licence). Browser 
 - Tasks 13.3 and 13.4 are marked done, and with them the parent Task 13. Next in tasks.md: Task 14 (final checkpoint), not started.
 - This listening test is qualitative and does not replace the quantitative m1-report results.
 - No DSP code, no WAV and no m1-report were changed in this step.
+
+### Task 14: Final checkpoint - Milestone 1 complete
+
+- Git before the check: branch `feat/am-receiver-m1`, HEAD bdd72a5, in sync with origin (0/0), no conflicts; working tree clean apart from the task status files.
+- Tasks: every required task 1-13 is checked in tasks.md and matches tasks.meta.json. The only unchecked item besides Task 14 was Task 15 (later hardening), which is optional (6 optional sub-tasks).
+- Formal m1-report `docs/m1-report-2026-11-23.json` re-read (unchanged; the only commit touching it is c00b16b): type m1-report, overall PASS, Core Tests 1-3 PASS, reproducibility PASS with maxAbsDiff 0, reasons / goalNotMet / investigate empty, generatedAt 2026-11-23T09:00:47.334Z.
+- Listening log `docs/m1-listening-log.md` (session 2026-11-23): tuned A sentence intelligible yes; slightly muffled, as expected from the 1700 Hz low-pass; no whistling, no tone leakage, no clicks; overall subjective PASS.
+- Speech clip: `public/test-audio/speech-test.wav` and `public/test-audio/SOURCE.md` tracked; WAV 213780 bytes, SHA-256 DD8D281052EFCB9ECFDF8C9DB0669C8DDEE4FF94C73E5EF97EF5180C98F7B635 (unchanged); source and licence record complete.
+- Commands (logs in `.tmp-logs/task14-*.log`): `npm.cmd run typecheck` exit 0; `npm.cmd run test` exit 0, 22 files, 356 tests passed; `npm.cmd run build` exit 0, 22 modules transformed.
+- Task 14 marked done. Milestone 1 (AM receiver technical prototype) is complete. Task 15 is optional later hardening and not started.
+- No Chrome re-run was needed. No code, WAV, SOURCE.md or m1-report changed in this step.

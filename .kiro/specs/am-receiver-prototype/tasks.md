@@ -201,7 +201,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: the log entry is recorded, or this step is marked pending licence.
     - _Requirements: 9.12, 9.13, 9.14_
 
-- [ ] 14. Final checkpoint - Milestone 1 complete
+- [x] 14. Final checkpoint - Milestone 1 complete
   - Ensure `npm run typecheck`, `npm run test` and `npm run build` pass, the report shows PASS, and the listening log is recorded or marked pending licence. Ask the developer if questions arise.
 
 - [ ] 15. Later hardening (optional, none is a prerequisite for required tasks)
