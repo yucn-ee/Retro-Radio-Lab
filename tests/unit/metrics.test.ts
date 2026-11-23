@@ -1,7 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { StageError } from "../../src/audio/offline";
 import { FS } from "../../src/config/frequencyPlan";
-import { measureNre, measureSinad, measureThd } from "../../src/verify/metrics";
+import { bpfSosFor } from "../../src/audio/receiver";
+import { createReceiverState } from "../../src/state/receiverState";
+import {
+  acrFromAmplitudes,
+  classifyOverall,
+  classifySelectivity,
+  dirFromPowers,
+  measureAcr,
+  measureDir,
+  measureNre,
+  measureSinad,
+  measureThd,
+  toneAmplitude,
+} from "../../src/verify/metrics";
 
 const LEN = 48000;
 const TWO_PI = 2 * Math.PI;
@@ -110,4 +123,187 @@ describe("Task 9.2: SINAD, THD and NRE", () => {
     expect(measureThd(b, 1000)).toBe(measureThd(a, 1000));
     expect(measureNre(b, 1000)).toEqual(measureNre(a, 1000));
   }, SLOW);
+});
+
+describe("Task 9.3: classification", () => {
+  it("classifySelectivity boundaries", () => {
+    expect(classifySelectivity(29.99)).toBe("FAIL");
+    expect(classifySelectivity(30)).toBe("PASS (design goal not met)");
+    expect(classifySelectivity(39.99)).toBe("PASS (design goal not met)");
+    expect(classifySelectivity(40)).toBe("PASS");
+    expect(classifySelectivity(-5)).toBe("FAIL");
+    expect(classifySelectivity(100)).toBe("PASS");
+    expect(classifySelectivity(Infinity)).toBe("PASS");
+    expect(classifySelectivity(-Infinity)).toBe("FAIL");
+    expect(() => classifySelectivity(NaN)).toThrow(RangeError);
+  });
+
+  it("classifyOverall is FAIL if either case fails", () => {
+    expect(classifyOverall(45, 29.99)).toBe("FAIL");
+    expect(classifyOverall(29.99, 45)).toBe("FAIL");
+    expect(classifyOverall(-3, -4)).toBe("FAIL");
+    expect(classifyOverall(35, 45)).toBe("PASS (design goal not met)");
+    expect(classifyOverall(45, 35)).toBe("PASS (design goal not met)");
+    expect(classifyOverall(30, 30)).toBe("PASS (design goal not met)");
+    expect(classifyOverall(40, 40)).toBe("PASS");
+  });
+});
+
+describe("Task 9.3: DIR", () => {
+  const two = (a: number, b: number, dc = 0) =>
+    make((n) => sine(a, 1000, n) + sine(b, 1400, n, 0.3) + dc);
+
+  it("matches 20*log10(a/b) on a synthetic two-tone buffer, signed, DC ignored", () => {
+    for (const ratio of [1000, 31.6, 1, 0.1]) {
+      const y = two(0.3, 0.3 / ratio, 0.1);
+      const expected = 20 * Math.log10(ratio);
+      expect(Math.abs(measureDir(y, 1000, 1400) - expected)).toBeLessThan(0.01);
+    }
+  }, SLOW);
+
+  it("swapping desired and interferer negates the value", () => {
+    const y = two(0.3, 0.02);
+    const d = measureDir(y, 1000, 1400);
+    const s = measureDir(y, 1400, 1000);
+    expect(d).toBeGreaterThan(0);
+    expect(Math.abs(d + s)).toBeLessThan(1e-9 * Math.abs(d));
+  }, SLOW);
+
+  it("is gain invariant", () => {
+    const y = two(0.3, 0.02);
+    const y7 = Float32Array.from(y, (v) => 7 * v);
+    expect(Math.abs(measureDir(y7, 1000, 1400) - measureDir(y, 1000, 1400))).toBeLessThan(1e-4);
+  }, SLOW);
+
+  it("handles an absent interferer or desired tone (finite float32 floor, no abs)", () => {
+    expect(measureDir(two(0.3, 0), 1000, 1400)).toBeGreaterThan(80);
+    expect(measureDir(two(0, 0.3), 1000, 1400)).toBeLessThan(-80);
+  }, SLOW);
+
+  it("rejects non-coherent, identical, overlapping, Nyquist and silent cases", () => {
+    const y = two(0.3, 0.02);
+    expect(() => measureDir(y, 1000, 1401)).toThrow(RangeError);
+    expect(() => measureDir(y, 1001, 1400)).toThrow(RangeError);
+    expect(() => measureDir(y, 1000, 1000)).toThrow(RangeError);
+    expect(() => measureDir(y, 1000, 1004)).toThrow(RangeError);
+    expect(() => measureDir(y, 1000, 24000)).toThrow(RangeError);
+    expect(() => measureDir(new Float32Array(LEN), 1000, 1400)).toThrow(RangeError);
+  }, SLOW);
+
+  it("dirFromPowers: ratio, infinities and errors", () => {
+    expect(dirFromPowers(100, 1)).toBeCloseTo(20, 12);
+    expect(dirFromPowers(1, 100)).toBeCloseTo(-20, 12);
+    expect(dirFromPowers(1, 0)).toBe(Infinity);
+    expect(dirFromPowers(0, 1)).toBe(-Infinity);
+    expect(() => dirFromPowers(0, 0)).toThrow(RangeError);
+    expect(() => dirFromPowers(-1, 1)).toThrow(RangeError);
+    expect(() => dirFromPowers(NaN, 1)).toThrow(RangeError);
+  });
+});
+
+describe("Task 9.3: ACR pure parts", () => {
+  it("acrFromAmplitudes is signed and antisymmetric", () => {
+    expect(acrFromAmplitudes(1, 0.01)).toBeCloseTo(40, 12);
+    expect(acrFromAmplitudes(0.01, 1)).toBeCloseTo(-40, 12);
+    expect(acrFromAmplitudes(1, 1)).toBe(0);
+    expect(acrFromAmplitudes(0.3, 0.007)).toBeCloseTo(-acrFromAmplitudes(0.007, 0.3), 12);
+  });
+
+  it("acrFromAmplitudes edge cases", () => {
+    expect(acrFromAmplitudes(1, 0)).toBe(Infinity);
+    expect(acrFromAmplitudes(0, 1)).toBe(-Infinity);
+    expect(() => acrFromAmplitudes(0, 0)).toThrow(RangeError);
+    expect(() => acrFromAmplitudes(-1, 1)).toThrow(RangeError);
+    expect(() => acrFromAmplitudes(1, NaN)).toThrow(RangeError);
+    expect(() => acrFromAmplitudes(Infinity, 1)).toThrow(RangeError);
+  });
+
+  it("toneAmplitude recovers the amplitude of coherent tones and ignores DC", () => {
+    for (const f of [8000, 16000]) {
+      expect(Math.abs(toneAmplitude(make((n) => sine(0.37, f, n, 0.3) + 0.2), f) - 0.37)).toBeLessThan(
+        1e-5,
+      );
+    }
+    expect(() => toneAmplitude(make((n) => sine(0.37, 8000, n)), 8001)).toThrow(RangeError);
+    expect(() => toneAmplitude(make((n) => sine(0.37, 8000, n)), 24000)).toThrow(RangeError);
+  }, SLOW);
+});
+
+describe("Task 9.3: measureAcr wiring (stub context, not a filter measurement)", () => {
+  interface Node {
+    kind: string;
+    connections: unknown[];
+    connect(n: unknown): void;
+    frequency?: { value: number };
+    type?: string;
+    start?: ReturnType<typeof vi.fn>;
+  }
+  function node(kind: string): Node {
+    const n: Node = { kind, connections: [], connect: (x) => void n.connections.push(x) };
+    return n;
+  }
+  function stubFactory(amplitudes: number[]) {
+    const ctxs: Array<{ osc: Node; iir: Array<Node & { ff: number[]; fb: number[] }>; dest: Node }> = [];
+    const factory = vi.fn(() => {
+      const idx = ctxs.length;
+      const rec = { osc: node("osc"), iir: [] as Array<Node & { ff: number[]; fb: number[] }>, dest: node("dest") };
+      ctxs.push(rec);
+      return {
+        destination: rec.dest,
+        createOscillator() {
+          rec.osc.frequency = { value: 0 };
+          rec.osc.start = vi.fn();
+          return rec.osc;
+        },
+        createIIRFilter(ff: number[], fb: number[]) {
+          const n = Object.assign(node("iir"), { ff, fb });
+          rec.iir.push(n);
+          return n;
+        },
+        startRendering: async () => {
+          const hz = rec.osc.frequency?.value ?? 0;
+          const data = make((n) => sine(amplitudes[idx], hz, n));
+          return { sampleRate: 48000, length: 48000, numberOfChannels: 1, getChannelData: () => data };
+        },
+      } as unknown as OfflineAudioContext;
+    });
+    return { factory, ctxs };
+  }
+
+  it("renders one tone per frequency through the BPF chain and returns the dB ratio", async () => {
+    const state = createReceiverState().get();
+    const { factory, ctxs } = stubFactory([0.5, 0.005]);
+    const acr = await measureAcr(8000, 16000, state, { createContext: factory });
+    expect(Math.abs(acr - 40)).toBeLessThan(1e-4);
+    expect(factory).toHaveBeenCalledTimes(2);
+    const sos = bpfSosFor(state);
+    expect(ctxs.map((c) => c.osc.frequency?.value)).toEqual([8000, 16000]);
+    for (const c of ctxs) {
+      expect(c.osc.type).toBe("sine");
+      expect(c.osc.start).toHaveBeenCalledWith(0);
+      expect(c.iir).toHaveLength(4);
+      c.iir.forEach((f, i) => {
+        expect(f.ff).toEqual([sos[i][0], sos[i][1], sos[i][2]]);
+        expect(f.fb).toEqual([1, sos[i][3], sos[i][4]]);
+      });
+      expect(c.osc.connections).toEqual([c.iir[0]]);
+      for (let i = 0; i < 3; i++) expect(c.iir[i].connections).toEqual([c.iir[i + 1]]);
+      expect(c.iir[3].connections).toEqual([c.dest]);
+    }
+  });
+
+  it("swapping desired and interferer negates the value", async () => {
+    const state = createReceiverState().get();
+    const { factory } = stubFactory([0.005, 0.5]);
+    const acr = await measureAcr(16000, 8000, state, { createContext: factory });
+    expect(Math.abs(acr + 40)).toBeLessThan(1e-4);
+  });
+
+  it("rejects non-coherent or Nyquist frequencies before rendering", async () => {
+    const state = createReceiverState().get();
+    const { factory } = stubFactory([0.5, 0.5]);
+    await expect(measureAcr(8001, 16000, state, { createContext: factory })).rejects.toBeInstanceOf(RangeError);
+    await expect(measureAcr(8000, 24000, state, { createContext: factory })).rejects.toBeInstanceOf(RangeError);
+    expect(factory).not.toHaveBeenCalled();
+  });
 });

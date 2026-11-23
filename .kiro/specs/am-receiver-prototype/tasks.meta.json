@@ -303,6 +303,25 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795414848292
       }
+    ],
+    "9.3 ACR, DIR and classification in `src/verify/metrics.ts`": [
+      {
+        "executionId": "e3dd8e52-2fb3-42c5-b8f9-26a4966de7d2",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795415077852
+      },
+      {
+        "executionId": "e3dd8e52-2fb3-42c5-b8f9-26a4966de7d2",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795415294997
+      }
+    ],
+    "9. Measurement primitives": [
+      {
+        "executionId": "e3dd8e52-2fb3-42c5-b8f9-26a4966de7d2",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795415295110
+      }
     ]
   }
 }

@@ -1,4 +1,4 @@
-﻿# Handoff
+# Handoff
 
 ## Current state
 
@@ -19,18 +19,18 @@
   - `src/audio/receiver.ts`: normalizeDetectorOutput (6.3: -3 dBFS steady peak, raised-cosine 100 ms fade-in, no limiter), bpfSosFor, buildSosChain / buildBandpassChain (one IIRFilterNode per SOS row, in series), renderBandpass, renderReceiver (BPF -> WaveShaper rectifier -> LPF -> HPF, four taps through a ChannelMergerNode(4)).
   - `src/verify/synthesisCheck.ts`, `src/verify/bpfCheck.ts`, `src/verify/receiverCheck.ts`: pure checks used by the page buttons.
   - `src/dsp/fft.ts` (`fftHann`), `src/dsp/dft.ts` (`dftBins`): Task 9.1, by Codex.
-  - `src/verify/metrics.ts`: Task 9.2 (`measureSinad`, `measureThd`, `measureNre`; coherent rectangular analysis over samples 4800..28799). Unit-tested on synthetic signals only; not yet applied to receiver output (Task 10.2).
+  - `src/verify/metrics.ts`: Tasks 9.2 and 9.3. Exports `measureSinad`, `measureThd`, `measureNre`, `measureDir`, `dirFromPowers`, `measureAcr` (async, 1 s tone renders through the BPF), `toneAmplitude`, `acrFromAmplitudes`, `classifySelectivity`, `classifyOverall`, `MetricStatus`. Coherent rectangular analysis over samples 4800..28799. Unit and stub tested only; not yet applied to receiver output (Tasks 10.2, 10.3).
   - `src/ui/spectrumView.ts`: Task 12.1, by Codex; not imported by the page yet (12.2).
   - `docs/m1-listening-log.md`: Task 13.2 template, by Codex.
   - `src/audio/player.ts`: Task 7.1. `createPlayer` (lazy live AudioContext without sampleRate option, resume when suspended, source -> GainNode(outputGain) -> destination, rejects with `PlaybackBusyError` while busy, logs `[playback] start` / `[playback] ended`), `toPlaybackBuffer` (48 kHz mono, no resampler).
   - `src/main.ts`, `index.html`: temporary page with "Synthesis check", "BPF check (tuned A)", "Receiver taps check (tuned A)", "Play tuned A" and "Play tuned B" buttons.
-- Task 9.2 is done (SINAD, THD, NRE in `src/verify/metrics.ts`).
-- Last automated results (Task 9.2): typecheck exit 0; test exit 0 (16 files, 253 tests); build exit 0 (14 modules).
+- Tasks 9.2 and 9.3 are done (Task 9 complete): SINAD, THD, NRE, DIR, ACR and classification in `src/verify/metrics.ts`.
+- Last automated results (Task 9.3): typecheck exit 0; test exit 0 (16 files, 267 tests); build exit 0 (14 modules).
 - Installed: vite 8.3.8, typescript 5.9.3, vitest 5.1.1. `npm.cmd install` is already done.
 
 ## Git state
 
-- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit is c490f4a. The Task 9.2 changes (`src/verify/metrics.ts`, `tests/unit/metrics.test.ts`, docs) are uncommitted. The developer commits and pushes; the agent does not.
+- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit is 3b55623. The Task 9.3 changes (`src/verify/metrics.ts`, `tests/unit/metrics.test.ts`, docs) are uncommitted. The developer commits and pushes; the agent does not.
 - The remote branch `codex/game-prototype` exists and is not merged; do not fetch, merge or check it out without the developer's approval.
 - Collaboration: Codex works on `codex/*` branches and opens PRs into `feat/am-receiver-m1`; the developer merges.
 
@@ -63,7 +63,7 @@ Run from the project root. Use `npm.cmd`, not `npm`.
 
 ## Next task
 
-- 9.3 ACR, DIR and classification (not started). Wait for the developer's go-ahead.
+- 10.1 Core Test 1 (not started). Wait for the developer's go-ahead.
 
 ## Open items / risks
 

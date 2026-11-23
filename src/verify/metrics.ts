@@ -14,7 +14,10 @@
  *
  * Samples outside the window are never read or validated.
  */
-import { assertFinite } from "../audio/offline";
+import { assertFinite, renderOffline, type RenderOptions } from "../audio/offline";
+import { bpfSosFor, buildSosChain } from "../audio/receiver";
+import { TONE_RENDER_SAMPLES } from "../audio/synthesis";
+import type { ReceiverStateData } from "../state/receiverState";
 import {
   ANALYSIS_WINDOW_END,
   ANALYSIS_WINDOW_LENGTH,
@@ -214,4 +217,194 @@ export function measureNre(
   const period = FS / toneHz;
   const dMod = ((d % period) + period) % period;
   return { nrePct: 100 * Math.sqrt(err / sig), delayMs: (dMod / FS) * 1000 };
+}
+
+// ---------------------------------------------------------------------------
+// Task 9.3: selectivity metrics (ACR, DIR) and classification.
+// ---------------------------------------------------------------------------
+
+export type MetricStatus = "PASS" | "PASS (design goal not met)" | "FAIL";
+
+/** Selectivity thresholds in dB (Requirements 4.4 - 4.7). */
+const SELECTIVITY_FAIL_BELOW_DB = 30;
+const SELECTIVITY_GOAL_DB = 40;
+
+/**
+ * Three-level classification of a selectivity value (ACR or DIR) in dB:
+ * value >= 40 -> "PASS"; 30 <= value < 40 -> "PASS (design goal not met)";
+ * value < 30 -> "FAIL". +Infinity gives "PASS", -Infinity gives "FAIL".
+ * NaN throws RangeError: an undefined measurement must not be reported as a
+ * status. The value is signed (never abs): negative means the interferer is
+ * stronger and is a FAIL.
+ */
+export function classifySelectivity(valueDb: number): MetricStatus {
+  if (Number.isNaN(valueDb)) {
+    throw new RangeError("classifySelectivity: value is NaN");
+  }
+  if (valueDb >= SELECTIVITY_GOAL_DB) return "PASS";
+  if (valueDb >= SELECTIVITY_FAIL_BELOW_DB) return "PASS (design goal not met)";
+  return "FAIL";
+}
+
+/**
+ * Overall status of the two tuning cases (A tuned, B tuned).
+ * - "FAIL" if either case is below 30 dB;
+ * - otherwise "PASS (design goal not met)" if at least one case is below 40 dB;
+ * - otherwise "PASS" (both at least 40 dB).
+ * Per-case statuses stay available through `classifySelectivity`.
+ */
+export function classifyOverall(caseADb: number, caseBDb: number): MetricStatus {
+  const a = classifySelectivity(caseADb);
+  const b = classifySelectivity(caseBDb);
+  if (a === "FAIL" || b === "FAIL") return "FAIL";
+  if (a === "PASS (design goal not met)" || b === "PASS (design goal not met)") {
+    return "PASS (design goal not met)";
+  }
+  return "PASS";
+}
+
+/**
+ * Validates a tone frequency for a single-bin or 3-bin analysis and returns
+ * its bin k = hz * N / FS. RangeError if hz is not finite, not > 0, not below
+ * Nyquist, or not coherent (non-integer k).
+ */
+function toneBin(hz: number): number {
+  if (!Number.isFinite(hz) || hz <= 0) {
+    throw new RangeError(`metrics: toneHz must be finite and > 0, got ${hz}`);
+  }
+  if (!(hz < NYQUIST_HZ)) {
+    throw new RangeError(`metrics: toneHz ${hz} is not below Nyquist (${NYQUIST_HZ} Hz)`);
+  }
+  const k = (hz * N) / FS;
+  if (!Number.isInteger(k)) {
+    throw new RangeError(
+      `metrics: toneHz ${hz} is not coherent with the ${N}-sample window (k = ${k})`,
+    );
+  }
+  return k;
+}
+
+/**
+ * DIR in dB from two bin powers: 10*log10(pDesired / pInterferer), signed.
+ * pInterferer = 0 -> +Infinity; pDesired = 0 -> -Infinity; both 0 or any
+ * negative or non-finite power -> RangeError.
+ */
+export function dirFromPowers(pDesired: number, pInterferer: number): number {
+  for (const p of [pDesired, pInterferer]) {
+    if (!Number.isFinite(p) || p < 0) {
+      throw new RangeError(`dirFromPowers: powers must be finite and >= 0, got ${p}`);
+    }
+  }
+  if (pDesired === 0 && pInterferer === 0) {
+    throw new RangeError("dirFromPowers: both powers are 0");
+  }
+  if (pInterferer === 0) return Infinity;
+  if (pDesired === 0) return -Infinity;
+  return 10 * Math.log10(pDesired / pInterferer);
+}
+
+/**
+ * Desired-to-interferer ratio in dB, 10*log10(P_desired / P_interferer), from
+ * the same detector output buffer (signed; positive = interferer suppressed).
+ * Same analysis as 9.2: window 4800..28799, mean removed, coherent rectangular.
+ * Each tone power is the sum of |X[k]|^2 over the 3 bins k-1..k+1 (the same
+ * region as P_fund in measureSinad). Both tones must be coherent, below
+ * Nyquist, and their 3-bin regions must not overlap (|k_d - k_i| >= 3),
+ * otherwise RangeError. A silent window is a RangeError (as in 9.2).
+ * The four-phase worst-case logic is part of Task 10.3, not of this function.
+ */
+export function measureDir(
+  y: Float32Array,
+  desiredToneHz: number,
+  interfererToneHz: number,
+): number {
+  const kI = toneBin(interfererToneHz);
+  const { w, k0: kD } = prepare(y, desiredToneHz);
+  toneBin(desiredToneHz);
+  if (Math.abs(kD - kI) < 3) {
+    throw new RangeError(
+      `metrics: tone bins ${kD} and ${kI} have overlapping 3-bin regions`,
+    );
+  }
+  return dirFromPowers(threeBinPower(w, kD), threeBinPower(w, kI));
+}
+
+/** Steady-state amplitude A = 2*|X[k]|/N of a coherent tone (single bin, mean removed). */
+export function toneAmplitude(y: Float32Array, hz: number): number {
+  toneBin(hz);
+  const { w, k0 } = prepare(y, hz);
+  const { re, im } = dftBins(w, 0, N, [k0]);
+  return (2 * Math.hypot(re[0], im[0])) / N;
+}
+
+/**
+ * ACR in dB from two steady-state tone amplitudes:
+ * 20*log10(|H(desired)| / |H(interferer)|) = 20*log10(aDesired / aInterferer)
+ * (the common input amplitude cancels). Signed. aInterferer = 0 -> +Infinity;
+ * aDesired = 0 -> -Infinity (same convention as dirFromPowers); both 0, or any
+ * negative or non-finite amplitude -> RangeError.
+ */
+export function acrFromAmplitudes(aDesired: number, aInterferer: number): number {
+  for (const a of [aDesired, aInterferer]) {
+    if (!Number.isFinite(a) || a < 0) {
+      throw new RangeError(`acrFromAmplitudes: amplitudes must be finite and >= 0, got ${a}`);
+    }
+  }
+  if (aDesired === 0 && aInterferer === 0) {
+    throw new RangeError("acrFromAmplitudes: both amplitudes are 0");
+  }
+  if (aInterferer === 0) return Infinity;
+  if (aDesired === 0) return -Infinity;
+  return 20 * Math.log10(aDesired / aInterferer);
+}
+
+/**
+ * Renders a unit sine of `hz` through the BPF chain of `state` for 1 s
+ * (TONE_RENDER_SAMPLES, covers the window 4800..28799) and returns channel 0.
+ */
+async function renderToneThroughBpf(
+  hz: number,
+  state: Readonly<ReceiverStateData>,
+  options: RenderOptions,
+): Promise<Float32Array> {
+  const sos = bpfSosFor(state);
+  const buf = await renderOffline(
+    "acr",
+    { lengthSamples: TONE_RENDER_SAMPLES, numberOfChannels: 1 },
+    (ctx) => {
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.value = hz;
+      const chain = buildSosChain(ctx, sos);
+      osc.connect(chain.input);
+      chain.output.connect(ctx.destination);
+      osc.start(0);
+    },
+    options,
+  );
+  return buf.getChannelData(0);
+}
+
+/**
+ * Adjacent-channel rejection in dB: 20*log10(|H(desired)| / |H(interferer)|),
+ * H = steady-state response of the Bandpass_Filter configured by `state`
+ * (bpfCenterHz, bandwidth, sections). One 1 s render per tone: a unit-amplitude
+ * sine oscillator through the BPF IIR chain (no gain node; the input amplitude
+ * cancels in the ratio). The amplitude of each output is the single-bin value
+ * 2*|X[k]|/N over the window 4800..28799 with the mean removed. Signed result.
+ * Both frequencies must be coherent and below Nyquist, else the promise
+ * rejects with RangeError before any render. Cross-checks against
+ * getFrequencyResponse and the analytic response belong to Task 10.3.
+ */
+export async function measureAcr(
+  desiredHz: number,
+  interfererHz: number,
+  state: ReceiverStateData,
+  options: RenderOptions = {},
+): Promise<number> {
+  toneBin(desiredHz);
+  toneBin(interfererHz);
+  const yD = await renderToneThroughBpf(desiredHz, state, options);
+  const yI = await renderToneThroughBpf(interfererHz, state, options);
+  return acrFromAmplitudes(toneAmplitude(yD, desiredHz), toneAmplitude(yI, interfererHz));
 }

@@ -115,7 +115,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
 - [x] 8. Checkpoint - Playback works
   - Ensure `npm run test` and `npm run typecheck` pass. Ask the developer to confirm audio playback works before the verification tasks start.
 
-- [ ] 9. Measurement primitives
+- [x] 9. Measurement primitives
   - [x] 9.1 FFT and DFT modules
     - Create `src/dsp/fft.ts` (radix-2 FFT, N = 16384, Hann window, `dBFS = 20·log10(2|X[k]| / Σw)`) and `src/dsp/dft.ts` (direct DFT for selected bins).
     - Create `tests/unit/fft.test.ts`: known sinusoid of amplitude 0.5 gives about -6.02 dBFS at the expected bin; `dftBins` on an integer-cycle tone matches the known amplitude.
@@ -128,7 +128,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: `npm run test` passes with these tests.
     - _Requirements: 6.1, 6.2, 6.4, 6 MC-1, 6 MC-2, 6 MC-3, 6 MC-4_
 
-  - [ ] 9.3 ACR, DIR and classification in `src/verify/metrics.ts`
+  - [x] 9.3 ACR, DIR and classification in `src/verify/metrics.ts`
     - `classifySelectivity(valueDb)` returns `FAIL` below 30, `PASS (design goal not met)` for 30 to below 40, `PASS` at 40 or more; an overall helper returns FAIL if either tuning case fails. `measureDir` uses `10·log10(P_desired / P_interferer)` from the same buffer. `measureAcr` uses `20·log10(|H(desired)| / |H(interferer)|)` from steady-state tone renders.
     - Extend `tests/unit/metrics.test.ts`: boundaries at 29.99, 30, 39.99, 40; overall FAIL when either case fails; swapping desired and interferer negates the dB value; DIR on a synthetic buffer with known tone powers.
     - Done when: `npm run test` passes with these tests.
