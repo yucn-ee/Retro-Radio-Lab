@@ -7,7 +7,7 @@ import { createPlayer, toPlaybackBuffer } from "./audio/player";
 import { ANALYSIS_WINDOW_START, CARRIER_A_HZ, CARRIER_B_HZ } from "./config/frequencyPlan";
 import { createReceiverState } from "./state/receiverState";
 import { summarizeBpf } from "./verify/bpfCheck";
-import { coreTest1, runCoreTest2 } from "./verify/coreTests";
+import { coreTest1, runCoreTest2, runCoreTest3 } from "./verify/coreTests";
 import { summarizeNormalized, summarizeTaps, toDbfs } from "./verify/receiverCheck";
 import { summarizeSynthesis } from "./verify/synthesisCheck";
 
@@ -422,6 +422,69 @@ async function runCoreTest2Click(): Promise<void> {
 
 ct2ButtonEl?.addEventListener("click", () => {
   void runCoreTest2Click();
+});
+
+// Core Test 3 (task 10.3): passband, ACR and DIR. Click only, no audio playback.
+// About 18 offline renders; may take a few seconds. Temporary until task 10.4.
+const ct3ButtonEl = document.getElementById("ct3-check") as HTMLButtonElement | null;
+const ct3ResultEl = document.getElementById("ct3-result");
+let ct3Running = false;
+
+function setCt3Result(text: string): void {
+  if (ct3ResultEl) ct3ResultEl.textContent = text;
+}
+
+async function runCoreTest3Click(): Promise<void> {
+  if (ct3Running) return;
+  ct3Running = true;
+  if (ct3ButtonEl) ct3ButtonEl.disabled = true;
+  setStatus("Running Core Test 3…");
+  setCt3Result("Running…");
+  try {
+    const result = await runCoreTest3();
+    console.info("[core-test-3]", { ...result, userAgent: navigator.userAgent });
+    const status = result.coreTest3.status;
+    if (status === "PASS") {
+      console.info("[core-test-3] PASS");
+    } else if (status === "PASS (design goal not met)") {
+      console.info("[core-test-3] PASS (design goal not met)");
+    } else {
+      console.error("[core-test-3] FAIL", result.coreTest3.reasons);
+    }
+    setCt3Result(JSON.stringify(result, null, 2));
+    setStatus(`Core Test 3: ${status}`);
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      console.error("[core-test-3] ERROR", { type: "ConfigError", message: err.message });
+      setCt3Result(`ConfigError: ${err.message}`);
+    } else if (err instanceof StageError) {
+      console.error("[core-test-3] ERROR", {
+        type: "StageError",
+        stage: err.stage,
+        message: err.message,
+        cause: err.cause,
+      });
+      setCt3Result(`StageError (${err.stage}): ${err.message}`);
+    } else if (err instanceof RangeError) {
+      console.error("[core-test-3] ERROR", { type: "RangeError", message: err.message });
+      setCt3Result(`RangeError: ${err.message}`);
+    } else {
+      console.error("[core-test-3] ERROR", {
+        type: "other",
+        message: err instanceof Error ? err.message : String(err),
+        cause: err,
+      });
+      setCt3Result(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    setStatus("Core Test 3: ERROR");
+  } finally {
+    ct3Running = false;
+    if (ct3ButtonEl) ct3ButtonEl.disabled = false;
+  }
+}
+
+ct3ButtonEl?.addEventListener("click", () => {
+  void runCoreTest3Click();
 });
 
 setStatus("Ready");

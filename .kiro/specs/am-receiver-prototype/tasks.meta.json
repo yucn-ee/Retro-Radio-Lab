@@ -333,6 +333,11 @@
         "executionId": "1bf2a3b2-d55e-4e85-8171-2af4f24234ca",
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795416775161
+      },
+      {
+        "executionId": "588f1052-2e9c-4b05-8c08-47e86999fed0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795422481035
       }
     ],
     "10.2 Core Test 2: recovery quality": [
@@ -340,6 +345,33 @@
         "executionId": "1bf2a3b2-d55e-4e85-8171-2af4f24234ca",
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795416775252
+      },
+      {
+        "executionId": "e1e396dd-d8bf-4d58-9044-3e5ba22e2ce9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795419585689
+      },
+      {
+        "executionId": "588f1052-2e9c-4b05-8c08-47e86999fed0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795422481133
+      }
+    ],
+    "10.3 Core Test 3: passband, ACR and DIR": [
+      {
+        "executionId": "e1e396dd-d8bf-4d58-9044-3e5ba22e2ce9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795419585796
+      },
+      {
+        "executionId": "588f1052-2e9c-4b05-8c08-47e86999fed0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795422480892
+      },
+      {
+        "executionId": "588f1052-2e9c-4b05-8c08-47e86999fed0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795422860191
       }
     ]
   }

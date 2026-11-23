@@ -494,3 +494,61 @@ Browser BPF check NOT yet run; awaiting the developer's console result. No ACR m
 - Task 10.2 code, unit tests and Chrome check have all passed. No DSP code needs to change.
 - Task 10.2 stays in progress in tasks.md until its results appear in the m1-report JSON (Task 10.4).
 - No code changed in this step; only docs were updated.
+
+### Task 10.3 (code part)
+
+- Code in `src/verify/coreTests.ts` (Core Test 3 section). Core Test 1 and 2 behaviour is unchanged. Accepted modules (synthesis, receiver, sos, metrics, offline, receiverState, frequencyPlan) are not modified.
+- Passband (Req 4.2, 4.3; REPORT only, not gated):
+  - Browser response: for tuned A and tuned B, one IIRFilterNode per BPF section (`buildSosChain(bpfSosFor(state))`) on a short `OfflineAudioContext` (1 channel, 128 samples, 48 kHz; no render). `getFrequencyResponse` on each section over a Float32Array 5 Hz grid 0..24000 Hz (4801 points). Section magnitudes multiply, so their dB values add (`combineSectionResponses`; magnitudes floored at 1e-300).
+  - Analytic cross-check: `sosResponse` on the same grid. `maxAbsDiffDb` = max |browser - analytic| over grid points where the analytic gain is above -60 dB; above 1 dB adds an investigate entry.
+  - -3 dB edges (`passbandFromResponse`): level = gain at bpfCenterHz minus 3.0103 dB (10*log10(2)). The design normalises 0 dB at the warped geometric centre, which is practically at bpfCenterHz. The search walks outward from the centre; each edge is linearly interpolated between the two grid points around the crossing. A side without a crossing throws RangeError, so the run rejects and the page shows it as an error.
+  - Ripple = max - min gain (dB) over grid points in [centre - 2000, centre + 2000] Hz.
+  - Expected (report only): A 5500-10500 Hz, B 13500-18500 Hz; analytic ripple about 0.815 dB.
+- ACR (Req 4.4, 4.5): `measureAcr` (two 1 s unit-sine renders through the BPF, single-bin amplitude over the MC-1 window). Tuned A: desired 8000, interferer 16000, centre 8000. Tuned B: desired 16000, interferer 8000, centre 16000. Cross-checked against the analytic ACR (`sosResponse` values at the two frequencies) and against the browser `getFrequencyResponse` values; a difference above 1 dB from either adds an investigate entry. The analytic value is stored as `expectedDb` (not a gate).
+- DIR (Req 7.1-7.8): both stations enabled; for each tuning and each carrier-phase pair (A, B) in (0, 0), (0, pi/2), (0.7, 2.1), (1.3, 0.4): `renderSynthesis` -> `renderReceiver` -> `normalizeDetectorOutput` -> `measureDir` (tuned A: desired 1000 Hz, interferer 1400 Hz; tuned B: desired 1400, interferer 1000). All four values are kept with their own classification; the gating value per tuning is the minimum. DIR < 40 dB at any phase adds an investigate entry.
+- Statuses: `classifySelectivity` (< 30 FAIL; 30 <= v < 40 "PASS (design goal not met)"; >= 40 PASS), signed values. `acrOverall = classifyOverall(acrA, acrB)`, `dirOverall = classifyOverall(dirWorstA, dirWorstB)`. Core Test 3 `status`: FAIL if either overall is FAIL; else "PASS (design goal not met)" if either is in the middle band; else PASS. ACR and DIR are never combined into one number.
+- Result shape: `runCoreTest3(options?)` returns `{ passband, coreTest3 }`.
+  - `passband` (`PassbandReport`): design fields `widthHz`, `lowHz`, `highHz`, `rippleDb` (tuned A browser values) plus added `status` ("REPORT"), `tunings` (A and B: centerHz, centerGainDb, edges, width, ripple, `analytic` equivalents, `maxAbsDiffDb`, expected edges, investigate) and `notes`.
+  - `coreTest3` (`CoreTest3Result`): design fields `acrA`, `acrB`, `dirA` (4 MetricResults), `dirB` plus added `dirWorstA`, `dirWorstB`, `selectivity` (per tuning: acrDb, acrStatus, dirWorstDb, dirWorstStatus, dirAllDb side by side), `acrOverall`, `dirOverall`, `status`, `reasons` (FAILs), `goalNotMet`, `investigate` (includes passband flags), `phases`, `notes`.
+  - `CoreTestReport.coreTest3` and `.passband` now use these types (design fields kept).
+- Testability: `runCoreTest3` accepts `render` (RenderOptions for every offline render), `createResponseContext` (context for getFrequencyResponse) and `deps` (renderSynthesis, renderReceiver, normalize, measureAcr, measureDir; defaults are the real functions). Renders are awaited in order: 2 measureAcr calls (4 tone renders), then 8 synthesis + 8 receiver renders.
+- Page: button "Core Test 3 (passband, ACR, DIR)" (`#ct3-check`) and `#ct3-result`. Click only, disabled while running, shows "Running…". Logs `[core-test-3]` with `{ passband, coreTest3, userAgent }`, then `[core-test-3] PASS`, `[core-test-3] PASS (design goal not met)` or `console.error("[core-test-3] FAIL", reasons)`; errors as `[core-test-3] ERROR` (ConfigError / StageError / RangeError / other). No playback. Other buttons unchanged.
+- Unit tests `tests/unit/coreTest3.test.ts` (24 tests, Node): analytic passband A/B edges within 1 Hz and ripple 0.815 +/- 0.05 dB; synthetic crossing interpolation; no crossing, mismatched or NaN arrays -> RangeError; dB summation; ACR sign, FAIL, 1.2 dB / 0.9 dB analytic difference, getFrequencyResponse mismatch; DIR worst-case examples (59 PASS, 35 goal not met, 29.99 FAIL, B-only FAIL); 29.99/30/39.99/40 boundaries for ACR and DIR; side-by-side structure; wrong DIR count and NaN -> RangeError; wiring with injected steps (measureAcr arguments, the four phase pairs per tuning, receiver centres 8000 x4 then 16000 x4, 8 measureDir calls, one getFrequencyResponse call per section per tuning via a stub context backed by `sosResponse`).
+- Commands (logs `.tmp-logs/task103-*.log`): `npm.cmd run typecheck` exit 0; `npm.cmd run test` exit 0, 19 files, 320 tests passed (296 + 24 new); `npm.cmd run build` exit 0, 18 modules transformed. (A first test run failed one wiring assertion that assumed 5 BPF sections; the default state has 4. The test now derives the count from `bpfSosFor`.)
+- Browser Core Test 3 NOT yet run; no measured ACR, DIR or browser passband values yet. The 43.5 dB ACR and the DIR feasibility values remain TypeScript double-precision estimates. Formal m1-report inclusion is Task 10.4.
+
+### Task 10.3 (browser part): developer result
+
+- Run by the developer in Chrome 157 on Windows with a real `OfflineAudioContext`, button "Core Test 3 (passband, ACR, DIR)". Result: status PASS, acrOverall PASS, dirOverall PASS, reasons [], goalNotMet [], investigate [].
+- ACR (BPF selectivity, steady-state tone renders; signed; three-level status):
+
+  | Tuning | ACR (dB) | Analytic (dB) | Status |
+  |---|---|---|---|
+  | A (desired 8000, interferer 16000) | 43.49544063582379 | 43.4954375073206 | PASS |
+  | B (desired 16000, interferer 8000) | 43.49543604276836 | 43.4954375073206 | PASS |
+
+  Browser and analytic ACR agree to about 3e-6 dB.
+
+- DIR (demodulated audio, both stations present; phase combinations (phiA, phiB) in order (0,0), (0,pi/2), (0.7,2.1), (1.3,0.4)):
+
+  | Tuning | (0,0) | (0,pi/2) | (0.7,2.1) | (1.3,0.4) | Worst (gate) | Status |
+  |---|---|---|---|---|---|---|
+  | A | 126.10594732809216 | 126.0168274797767 | 140.04676037918517 | 59.335360053736764 | 59.335360053736764 | PASS |
+  | B | 121.47938191432877 | 125.15565506296798 | 121.67714147243504 | 129.54317746991558 | 121.47938191432877 | PASS |
+
+- Passband (REPORT only, `getFrequencyResponse` on a 5 Hz grid, cross-checked with the analytic `sosResponse`):
+
+  | Tuning | low (Hz) | high (Hz) | width (Hz) | ripple fc +/- 2000 Hz (dB) | maxAbsDiffDb (browser vs analytic) |
+  |---|---|---|---|---|---|
+  | A | 5499.999858510914 | 10500.000074201525 | 5000.000215690611 | 0.8151342998335226 | 0.000006755214947418153 |
+  | B | 13500.000191262796 | 18500.000383959537 | 5000.000192696742 | 0.8151378238868467 | 0.000015270034687375755 |
+
+  passband.status REPORT; investigate [] for both tunings. Edges, width and ripple match the design (5500-10500 / 13500-18500 Hz, ripple 0.815 dB).
+
+- All ACR and DIR values are above the 40 dB design goal (and the 30 dB minimum) in both tunings; no investigate flags.
+- Comparison with the design feasibility values (informational): ACR matches 43.495 dB. DIR shows the same phase sensitivity as the feasibility model: tuned A (1.3, 0.4) is 59.3 dB against an estimate of 59.0 dB, while the other values are far higher (the estimates were 131-134 dB; measured 121-140 dB).
+- Interpretation limits:
+  - The very high DIR values (about 120-140 dB) are likely close to the numerical floor of this simulation (float32 processing, a noiseless two-tone signal, coherent analysis). They show the simulated chain is not the limiting factor, but they say nothing about real AM hardware, real channels, noise or real broadcast interference.
+  - ACR, not DIR, remains the binding selectivity figure (about 43.5 dB).
+- Core Test 1, 2 and 3 have each passed as separate Chrome runs. Tasks 10.1, 10.2 and 10.3 stay in progress until their results are combined in the m1-report JSON (Task 10.4).
+- No DSP code needs to change. No code changed in this step; only docs and task status were updated.

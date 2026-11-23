@@ -135,7 +135,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - _Requirements: 4.4, 4.5, 4.6, 4.7, 7.3, 7.4, 7.5, 7.6, 7.7_
 
 - [ ] 10. Core verifications
-  - [ ] 10.1 Core Test 1: carrier and sidebands
+  - [-] 10.1 Core Test 1: carrier and sidebands
     - Create `src/verify/coreTests.ts` with the `CoreTestReport` types and the Core Test 1 function: FFT of the composite RF buffer (N = 16384, Hann); local maxima within ±10 Hz of 8000, 7000, 9000, 16000, 14600, 17400 Hz above -60 dBFS; report measured frequency (parabolic) and level; PASS only if all five peak checks (carriers and sidebands per Req 2.2-2.5) succeed.
     - Done when: the result appears in the `m1-report` JSON with value, threshold and status for each peak.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6_
@@ -145,7 +145,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: SINAD, NRE, THD and delay for Station A and the Station B diagnostic appear in the `m1-report` JSON with value, threshold and status.
     - _Requirements: 5.4, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8_
 
-  - [ ] 10.3 Core Test 3: passband, ACR and DIR
+  - [-] 10.3 Core Test 3: passband, ACR and DIR
     - In `src/verify/coreTests.ts`: passband -3 dB width and ripple via `getFrequencyResponse` on a 5 Hz grid, cross-checked with the analytic response. ACR by tone renders for both tuning cases, cross-checked against the analytic `H` (flag a difference above 1 dB). DIR for both tuning cases over the four carrier-phase combinations (0,0), (0,π/2), (0.7,2.1), (1.3,0.4); gate on the worst (minimum) DIR per case. Report ACR and DIR side by side with signed values and the three-level status.
     - Done when: passband width and ripple, ACR (A and B), and all DIR values with worst-case status appear in the `m1-report` JSON.
     - _Requirements: 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8_

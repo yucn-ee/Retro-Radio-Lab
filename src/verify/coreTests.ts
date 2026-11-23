@@ -12,7 +12,12 @@
  * tasks.md are intentionally not edited here.
  */
 import { assertFinite, type RenderOptions } from "../audio/offline";
-import { normalizeDetectorOutput, renderReceiver } from "../audio/receiver";
+import {
+  bpfSosFor,
+  buildSosChain,
+  normalizeDetectorOutput,
+  renderReceiver,
+} from "../audio/receiver";
 import { TONE_RENDER_SAMPLES, defaultStations, renderSynthesis } from "../audio/synthesis";
 import {
   ANALYSIS_WINDOW_END,
@@ -30,8 +35,13 @@ import {
 } from "../config/frequencyPlan";
 import { dftBins } from "../dsp/dft";
 import { fftHann } from "../dsp/fft";
-import { createReceiverState } from "../state/receiverState";
+import { sosResponse, type Sos } from "../dsp/sos";
+import { createReceiverState, type ReceiverStateData } from "../state/receiverState";
 import {
+  classifyOverall,
+  classifySelectivity,
+  measureAcr,
+  measureDir,
   measureNre,
   measureSinad,
   measureThd,
@@ -88,13 +98,10 @@ export interface CoreTestReport {
   userAgent: string;
   coreTest1: { peaks: MetricResult[]; status: "PASS" | "FAIL" };
   coreTest2: CoreTest2Result;
-  coreTest3: {
-    acrA: MetricResult;
-    acrB: MetricResult;
-    dirA: MetricResult[];
-    dirB: MetricResult[];
-  };
-  passband: { widthHz: number; lowHz: number; highHz: number; rippleDb: number };
+  /** Design fields acrA, acrB, dirA, dirB kept; 10.3 adds the rest (see CoreTest3Result). */
+  coreTest3: CoreTest3Result;
+  /** Design fields kept (A's values); 10.3 adds per-tuning details (see PassbandReport). */
+  passband: PassbandReport;
   reproducibility: { identical: boolean; maxAbsDiff: number };
 }
 
@@ -590,4 +597,530 @@ export function assembleCoreTest2(
     stationBAsymmetry: asym,
     notes: [STATION_B_THD_NOTE],
   };
+}
+
+// ---------------------------------------------------------------------------
+// Core Test 3: passband, ACR and DIR (task 10.3)
+//
+// Passband (Req 4.2, 4.3): REPORT only, never gated.
+//  - Browser response: IIRFilterNode.getFrequencyResponse of every BPF section
+//    on a 5 Hz grid 0..24000 Hz (4801 points); section magnitudes multiply,
+//    i.e. their dB values add. Cross-checked with the TypeScript analytic
+//    response (sosResponse). Values below 1e-300 are floored to keep dB finite.
+//  - -3 dB level: relative to the gain AT bpfCenterHz (the design normalises
+//    0 dB at the warped geometric centre, which is within a fraction of a Hz
+//    of bpfCenterHz). Level = centreGain - 3.0103 dB (10*log10(2)).
+//    Edges are found by walking away from the centre and interpolating
+//    linearly between the two grid points around the crossing.
+//  - Ripple = max - min of the gain (dB) over grid points in
+//    [centre - 2000, centre + 2000] Hz (inclusive).
+//  - A side with no -3 dB crossing gives a RangeError (the runner rejects, the
+//    page records it as an error).
+//
+// ACR (Req 4.4, 4.5): measureAcr (steady-state tone renders), cross-checked
+// against the analytic H and against the getFrequencyResponse values. A
+// difference above 1 dB adds an "investigate" entry (never gates).
+//
+// DIR (Req 7.1-7.8): four carrier-phase combinations per tuning; all four are
+// kept, the gating value per tuning is the minimum. ACR and DIR are different
+// quantities and are never merged into one number.
+// ---------------------------------------------------------------------------
+
+/** 10*log10(2): the -3 dB point as a power ratio of one half. */
+export const HALF_POWER_DB = 10 * Math.log10(2); // 3.0103
+export const PASSBAND_GRID_STEP_HZ = 5;
+export const PASSBAND_GRID_MAX_HZ = 24000;
+/** Ripple is measured over centre +/- this many Hz. */
+export const PASSBAND_RIPPLE_HALF_SPAN_HZ = 2000;
+/** Differences above this many dB between measured and analytic values are flagged. */
+export const CT3_CROSSCHECK_TOLERANCE_DB = 1;
+/** DIR below this at any phase is flagged "investigate" (the design goal). */
+export const CT3_DIR_INVESTIGATE_DB = 40;
+/** Floor for linear magnitudes before conversion to dB. */
+const MAG_FLOOR = 1e-300;
+/** Grid points whose analytic gain is below this are excluded from the browser-vs-analytic diff. */
+const CROSSCHECK_MIN_GAIN_DB = -60;
+
+/** The four (Station A phase, Station B phase) combinations of Req 7.3, in rad. */
+export const DIR_PHASE_COMBINATIONS: ReadonlyArray<readonly [number, number]> = [
+  [0, 0],
+  [0, Math.PI / 2],
+  [0.7, 2.1],
+  [1.3, 0.4],
+];
+
+export interface PassbandMeasurement {
+  centerHz: number;
+  centerGainDb: number;
+  lowHz: number;
+  highHz: number;
+  widthHz: number;
+  rippleDb: number;
+}
+
+export interface PassbandTuning extends PassbandMeasurement {
+  tuning: "A" | "B";
+  /** Same quantities from the TypeScript analytic response (double precision). */
+  analytic: PassbandMeasurement;
+  /** Max |browser - analytic| in dB over grid points with analytic gain > -60 dB. */
+  maxAbsDiffDb: number;
+  /** Expected -3 dB edges from the design (centre -/+ 2500 Hz); report only. */
+  expectedLowHz: number;
+  expectedHighHz: number;
+  investigate: string[];
+}
+
+/**
+ * Design fields widthHz, lowHz, highHz, rippleDb hold the tuned-A browser
+ * values (design shape). `tunings` holds A and B with analytic cross-checks.
+ */
+export interface PassbandReport {
+  widthHz: number;
+  lowHz: number;
+  highHz: number;
+  rippleDb: number;
+  status: "REPORT";
+  tunings: PassbandTuning[];
+  notes: string[];
+}
+
+function assertGrid(freqHz: ArrayLike<number>, magDb: ArrayLike<number>): void {
+  if (freqHz.length !== magDb.length || freqHz.length < 3) {
+    throw new RangeError("passband: frequency and gain arrays must have equal length >= 3");
+  }
+  for (let i = 0; i < freqHz.length; i++) {
+    if (!Number.isFinite(freqHz[i]) || !Number.isFinite(magDb[i])) {
+      throw new RangeError(`passband: non-finite value at index ${i}`);
+    }
+    if (i > 0 && !(freqHz[i] > freqHz[i - 1])) {
+      throw new RangeError(`passband: frequencies must be strictly increasing (index ${i})`);
+    }
+  }
+}
+
+/** Linear interpolation of the gain at `hz`; RangeError outside the grid. */
+function gainAt(freqHz: ArrayLike<number>, magDb: ArrayLike<number>, hz: number): number {
+  const last = freqHz.length - 1;
+  if (!(hz >= freqHz[0] && hz <= freqHz[last])) {
+    throw new RangeError(`passband: ${hz} Hz is outside the grid`);
+  }
+  let i = 0;
+  while (i < last - 1 && freqHz[i + 1] < hz) i++;
+  const t = (hz - freqHz[i]) / (freqHz[i + 1] - freqHz[i]);
+  return magDb[i] + t * (magDb[i + 1] - magDb[i]);
+}
+
+/**
+ * Pure passband measurement from a gain response in dB (see section header
+ * for the definitions). Edge frequencies are linearly interpolated between
+ * the two grid points around the crossing. RangeError for invalid arrays, a
+ * centre outside the grid, a ripple span outside the grid, or a side without
+ * a -3 dB crossing.
+ */
+export function passbandFromResponse(
+  freqHz: ArrayLike<number>,
+  magDb: ArrayLike<number>,
+  centerHz: number,
+): PassbandMeasurement {
+  assertGrid(freqHz, magDb);
+  const centerGainDb = gainAt(freqHz, magDb, centerHz);
+  const level = centerGainDb - HALF_POWER_DB;
+  const n = freqHz.length;
+  // Last grid point at or below the centre.
+  let ic = 0;
+  while (ic + 1 < n && freqHz[ic + 1] <= centerHz) ic++;
+
+  const cross = (i0: number, i1: number): number => {
+    // Gain goes from >= level at i0 to < level at i1 (or vice versa).
+    const t = (level - magDb[i0]) / (magDb[i1] - magDb[i0]);
+    return freqHz[i0] + t * (freqHz[i1] - freqHz[i0]);
+  };
+
+  let lowHz = NaN;
+  for (let i = ic; i >= 0; i--) {
+    if (magDb[i] < level) {
+      lowHz = cross(i, i + 1);
+      break;
+    }
+  }
+  let highHz = NaN;
+  for (let i = Math.min(ic + 1, n - 1); i < n; i++) {
+    if (magDb[i] < level) {
+      highHz = cross(i - 1, i);
+      break;
+    }
+  }
+  if (Number.isNaN(lowHz)) throw new RangeError("passband: no -3 dB crossing below the centre");
+  if (Number.isNaN(highHz)) throw new RangeError("passband: no -3 dB crossing above the centre");
+
+  const lo = centerHz - PASSBAND_RIPPLE_HALF_SPAN_HZ;
+  const hi = centerHz + PASSBAND_RIPPLE_HALF_SPAN_HZ;
+  if (lo < freqHz[0] || hi > freqHz[n - 1]) {
+    throw new RangeError("passband: ripple span is outside the grid");
+  }
+  let mx = -Infinity;
+  let mn = Infinity;
+  for (let i = 0; i < n; i++) {
+    if (freqHz[i] < lo || freqHz[i] > hi) continue;
+    if (magDb[i] > mx) mx = magDb[i];
+    if (magDb[i] < mn) mn = magDb[i];
+  }
+  if (!Number.isFinite(mx) || !Number.isFinite(mn)) {
+    throw new RangeError("passband: no grid points inside the ripple span");
+  }
+  return { centerHz, centerGainDb, lowHz, highHz, widthHz: highHz - lowHz, rippleDb: mx - mn };
+}
+
+/** Sum of per-section gains in dB (= product of linear magnitudes), floored for finite dB. */
+export function combineSectionResponses(sectionMags: ReadonlyArray<ArrayLike<number>>): Float64Array {
+  if (sectionMags.length === 0) throw new RangeError("combineSectionResponses: no sections");
+  const n = sectionMags[0].length;
+  const out = new Float64Array(n);
+  for (const mags of sectionMags) {
+    if (mags.length !== n) throw new RangeError("combineSectionResponses: length mismatch");
+    for (let i = 0; i < n; i++) {
+      const m = mags[i];
+      if (Number.isNaN(m)) throw new RangeError(`combineSectionResponses: NaN magnitude at ${i}`);
+      out[i] += 20 * Math.log10(Math.max(m, MAG_FLOOR));
+    }
+  }
+  return out;
+}
+
+/** The 5 Hz frequency grid 0..24000 Hz as Float32Array (exact in float32). */
+export function passbandGrid(): Float32Array<ArrayBuffer> {
+  const n = Math.round(PASSBAND_GRID_MAX_HZ / PASSBAND_GRID_STEP_HZ) + 1;
+  const g = new Float32Array(n);
+  for (let i = 0; i < n; i++) g[i] = i * PASSBAND_GRID_STEP_HZ;
+  return g;
+}
+
+/**
+ * Browser gain response in dB of the BPF `sos` on `freqHz`: one IIRFilterNode
+ * per section (buildSosChain) on `ctx`, getFrequencyResponse on each section,
+ * dB values summed. No render is needed.
+ */
+export function browserBpfResponseDb(
+  ctx: BaseAudioContext,
+  sos: Sos,
+  freqHz: Float32Array<ArrayBuffer>,
+): Float64Array {
+  const chain = buildSosChain(ctx, sos);
+  const mags: Float32Array[] = [];
+  for (const section of chain.sections) {
+    const mag = new Float32Array(freqHz.length);
+    const phase = new Float32Array(freqHz.length);
+    section.getFrequencyResponse(freqHz, mag, phase);
+    mags.push(mag);
+  }
+  return combineSectionResponses(mags);
+}
+
+/** Pure assembly of one passband entry from browser and analytic responses. */
+export function assemblePassbandTuning(
+  tuning: "A" | "B",
+  centerHz: number,
+  freqHz: ArrayLike<number>,
+  browserDb: ArrayLike<number>,
+  analyticDb: ArrayLike<number>,
+): PassbandTuning {
+  const browser = passbandFromResponse(freqHz, browserDb, centerHz);
+  const analytic = passbandFromResponse(freqHz, analyticDb, centerHz);
+  let maxAbsDiffDb = 0;
+  for (let i = 0; i < freqHz.length; i++) {
+    if (analyticDb[i] <= CROSSCHECK_MIN_GAIN_DB) continue;
+    const d = Math.abs(browserDb[i] - analyticDb[i]);
+    if (d > maxAbsDiffDb) maxAbsDiffDb = d;
+  }
+  const investigate: string[] = [];
+  if (maxAbsDiffDb > CT3_CROSSCHECK_TOLERANCE_DB) {
+    investigate.push(
+      `tuned ${tuning}: browser vs analytic response differ by up to ${fmt(maxAbsDiffDb)} dB (> ${CT3_CROSSCHECK_TOLERANCE_DB} dB)`,
+    );
+  }
+  return {
+    tuning,
+    ...browser,
+    analytic,
+    maxAbsDiffDb,
+    expectedLowHz: centerHz - 2500,
+    expectedHighHz: centerHz + 2500,
+    investigate,
+  };
+}
+
+// ----- ACR / DIR evaluation -------------------------------------------------
+
+export interface SelectivityRow {
+  tuning: "A" | "B";
+  acrDb: number;
+  acrStatus: MetricStatus;
+  dirWorstDb: number;
+  dirWorstStatus: MetricStatus;
+  /** The four DIR values in DIR_PHASE_COMBINATIONS order. */
+  dirAllDb: number[];
+}
+
+/**
+ * Core Test 3 result. Design fields acrA, acrB, dirA, dirB are kept.
+ * Added: dirWorstA/B, selectivity (ACR and DIR side by side), acrOverall,
+ * dirOverall, status, reasons, goalNotMet, investigate, phases, notes.
+ * `status`: FAIL if ACR or DIR overall is FAIL; "PASS (design goal not met)"
+ * if either is in the 30..40 dB band; else PASS. ACR and DIR stay separate.
+ */
+export interface CoreTest3Result {
+  acrA: MetricResult;
+  acrB: MetricResult;
+  dirA: MetricResult[];
+  dirB: MetricResult[];
+  dirWorstA: MetricResult;
+  dirWorstB: MetricResult;
+  selectivity: SelectivityRow[];
+  acrOverall: MetricStatus;
+  dirOverall: MetricStatus;
+  status: MetricStatus;
+  reasons: string[];
+  goalNotMet: string[];
+  investigate: string[];
+  phases: Array<{ carrierPhaseARad: number; carrierPhaseBRad: number }>;
+  notes: string[];
+}
+
+function assertFiniteOrInf(label: string, v: number): void {
+  if (Number.isNaN(v)) throw new RangeError(`${label} is NaN`);
+}
+
+function selectivityMetric(name: string, value: number, note?: string): MetricResult {
+  const m: MetricResult = {
+    name,
+    value,
+    unit: "dB",
+    threshold: 30,
+    goal: 40,
+    status: classifySelectivity(value),
+  };
+  if (note !== undefined) m.note = note;
+  return m;
+}
+
+/**
+ * Pure evaluation of ACR and DIR for both tuning cases (signed dB values).
+ * `dirA` / `dirB` need exactly four values in DIR_PHASE_COMBINATIONS order;
+ * the gating DIR per case is the minimum. `analyticAcr` is the TypeScript
+ * analytic ACR (not a gate); a difference above 1 dB from the measured ACR
+ * adds an investigate entry. `responseAcr` (optional) is the ACR from the
+ * browser getFrequencyResponse, cross-checked the same way. DIR < 40 dB at
+ * any phase adds an investigate entry. NaN or a wrong DIR count: RangeError.
+ */
+export function evaluateSelectivity(
+  acrA: number,
+  acrB: number,
+  dirA: readonly number[],
+  dirB: readonly number[],
+  analyticAcr: { A: number; B: number },
+  responseAcr?: { A: number; B: number },
+): CoreTest3Result {
+  const n = DIR_PHASE_COMBINATIONS.length;
+  if (dirA.length !== n || dirB.length !== n) {
+    throw new RangeError(`evaluateSelectivity: expected ${n} DIR values per tuning`);
+  }
+  assertFiniteOrInf("acrA", acrA);
+  assertFiniteOrInf("acrB", acrB);
+  assertFiniteOrInf("analytic ACR A", analyticAcr.A);
+  assertFiniteOrInf("analytic ACR B", analyticAcr.B);
+  dirA.forEach((v, i) => assertFiniteOrInf(`dirA[${i}]`, v));
+  dirB.forEach((v, i) => assertFiniteOrInf(`dirB[${i}]`, v));
+
+  const phaseLabel = (i: number): string => {
+    const [pa, pb] = DIR_PHASE_COMBINATIONS[i];
+    return `phases (A ${fmt(pa)}, B ${fmt(pb)}) rad`;
+  };
+  const dirMetrics = (t: "A" | "B", vals: readonly number[]): MetricResult[] =>
+    vals.map((v, i) => selectivityMetric(`DIR tuned ${t} ${phaseLabel(i)}`, v));
+  const dirMetricsA = dirMetrics("A", dirA);
+  const dirMetricsB = dirMetrics("B", dirB);
+  const worstA = Math.min(...dirA);
+  const worstB = Math.min(...dirB);
+  const dirWorstA = selectivityMetric("DIR worst tuned A", worstA, "minimum over the four phase combinations");
+  const dirWorstB = selectivityMetric("DIR worst tuned B", worstB, "minimum over the four phase combinations");
+  const acrMetricA = selectivityMetric("ACR tuned A", acrA);
+  const acrMetricB = selectivityMetric("ACR tuned B", acrB);
+  acrMetricA.expectedDb = analyticAcr.A;
+  acrMetricB.expectedDb = analyticAcr.B;
+
+  const acrOverall = classifyOverall(acrA, acrB);
+  const dirOverall = classifyOverall(worstA, worstB);
+  const status: MetricStatus =
+    acrOverall === "FAIL" || dirOverall === "FAIL"
+      ? "FAIL"
+      : acrOverall === "PASS (design goal not met)" || dirOverall === "PASS (design goal not met)"
+        ? "PASS (design goal not met)"
+        : "PASS";
+
+  const reasons: string[] = [];
+  const goalNotMet: string[] = [];
+  for (const m of [acrMetricA, acrMetricB, dirWorstA, dirWorstB]) {
+    if (m.status === "FAIL") reasons.push(`${m.name} ${fmt(m.value)} dB is below 30 dB`);
+    else if (m.status === "PASS (design goal not met)") {
+      goalNotMet.push(`${m.name} ${fmt(m.value)} dB is below the 40 dB design goal`);
+    }
+  }
+
+  const investigate: string[] = [];
+  const crossCheck = (label: string, measured: number, ref: number, refName: string): void => {
+    if (Math.abs(measured - ref) > CT3_CROSSCHECK_TOLERANCE_DB) {
+      investigate.push(
+        `${label}: measured ${fmt(measured)} dB differs from ${refName} ${fmt(ref)} dB by more than ${CT3_CROSSCHECK_TOLERANCE_DB} dB`,
+      );
+    }
+  };
+  crossCheck("ACR tuned A", acrA, analyticAcr.A, "analytic");
+  crossCheck("ACR tuned B", acrB, analyticAcr.B, "analytic");
+  if (responseAcr) {
+    crossCheck("ACR tuned A", acrA, responseAcr.A, "getFrequencyResponse");
+    crossCheck("ACR tuned B", acrB, responseAcr.B, "getFrequencyResponse");
+  }
+  (["A", "B"] as const).forEach((t) => {
+    (t === "A" ? dirA : dirB).forEach((v, i) => {
+      if (v < CT3_DIR_INVESTIGATE_DB) {
+        investigate.push(`DIR tuned ${t} ${phaseLabel(i)}: ${fmt(v)} dB < ${CT3_DIR_INVESTIGATE_DB} dB`);
+      }
+    });
+  });
+
+  return {
+    acrA: acrMetricA,
+    acrB: acrMetricB,
+    dirA: dirMetricsA,
+    dirB: dirMetricsB,
+    dirWorstA,
+    dirWorstB,
+    selectivity: [
+      {
+        tuning: "A",
+        acrDb: acrA,
+        acrStatus: acrMetricA.status as MetricStatus,
+        dirWorstDb: worstA,
+        dirWorstStatus: dirWorstA.status as MetricStatus,
+        dirAllDb: [...dirA],
+      },
+      {
+        tuning: "B",
+        acrDb: acrB,
+        acrStatus: acrMetricB.status as MetricStatus,
+        dirWorstDb: worstB,
+        dirWorstStatus: dirWorstB.status as MetricStatus,
+        dirAllDb: [...dirB],
+      },
+    ],
+    acrOverall,
+    dirOverall,
+    status,
+    reasons,
+    goalNotMet,
+    investigate,
+    phases: DIR_PHASE_COMBINATIONS.map(([a, b]) => ({ carrierPhaseARad: a, carrierPhaseBRad: b })),
+    notes: [
+      "ACR (tone renders through the BPF) and DIR (both stations through the full receiver) are different quantities and are reported side by side, never merged.",
+      "DIR gate per tuning = minimum over the four carrier-phase combinations.",
+    ],
+  };
+}
+
+// ----- runner ---------------------------------------------------------------
+
+/** Pipeline steps used by runCoreTest3; defaults are the real functions. */
+export interface CoreTest3Deps {
+  renderSynthesis: typeof renderSynthesis;
+  renderReceiver: typeof renderReceiver;
+  normalize: typeof normalizeDetectorOutput;
+  measureAcr: typeof measureAcr;
+  measureDir: typeof measureDir;
+}
+
+export interface CoreTest3Options {
+  /** Passed to every offline render (context factory). */
+  render?: RenderOptions;
+  /** Context for getFrequencyResponse; defaults to a 128-sample OfflineAudioContext at FS. */
+  createResponseContext?: () => BaseAudioContext;
+  /** Replaceable pipeline steps (tests). */
+  deps?: Partial<CoreTest3Deps>;
+}
+
+const CT3_CASES = [
+  { tuning: "A" as const, centerHz: CARRIER_A_HZ, desiredHz: CARRIER_A_HZ, interfererHz: CARRIER_B_HZ, desiredTone: TONE_A_HZ, interfererTone: TONE_B_HZ },
+  { tuning: "B" as const, centerHz: CARRIER_B_HZ, desiredHz: CARRIER_B_HZ, interfererHz: CARRIER_A_HZ, desiredTone: TONE_B_HZ, interfererTone: TONE_A_HZ },
+];
+
+/**
+ * Core Test 3 on real renders, awaited in order: passband responses (A, B),
+ * then per tuning 2 ACR tone renders and 4 DIR synthesis + receiver renders.
+ * Errors (ConfigError, StageError, RangeError) propagate to the caller.
+ */
+export async function runCoreTest3(
+  options: CoreTest3Options = {},
+): Promise<{ passband: PassbandReport; coreTest3: CoreTest3Result }> {
+  const d: CoreTest3Deps = {
+    renderSynthesis,
+    renderReceiver,
+    normalize: normalizeDetectorOutput,
+    measureAcr,
+    measureDir,
+    ...options.deps,
+  };
+  const createResponseContext =
+    options.createResponseContext ??
+    ((): BaseAudioContext => new OfflineAudioContext({ numberOfChannels: 1, length: 128, sampleRate: FS }));
+
+  const grid = passbandGrid();
+  const grid64 = Float64Array.from(grid);
+  const tunings: PassbandTuning[] = [];
+  const responseAcr = { A: NaN, B: NaN };
+  const analyticAcr = { A: NaN, B: NaN };
+  for (const c of CT3_CASES) {
+    const state = createReceiverState({ bpfCenterHz: c.centerHz }).get();
+    const sos = bpfSosFor(state);
+    const browserDb = browserBpfResponseDb(createResponseContext(), sos, grid);
+    const analyticDb = sosResponse(sos, FS, grid64).magDb;
+    tunings.push(assemblePassbandTuning(c.tuning, c.centerHz, grid64, browserDb, analyticDb));
+    const at = (db: ArrayLike<number>, hz: number): number => db[Math.round(hz / PASSBAND_GRID_STEP_HZ)];
+    responseAcr[c.tuning] = at(browserDb, c.desiredHz) - at(browserDb, c.interfererHz);
+    analyticAcr[c.tuning] = at(analyticDb, c.desiredHz) - at(analyticDb, c.interfererHz);
+  }
+  const first = tunings[0];
+  const passband: PassbandReport = {
+    widthHz: first.widthHz,
+    lowHz: first.lowHz,
+    highHz: first.highHz,
+    rippleDb: first.rippleDb,
+    status: "REPORT",
+    tunings,
+    notes: [
+      "-3 dB level is relative to the gain at bpfCenterHz; edges are linearly interpolated on the 5 Hz grid; ripple = max - min gain over centre +/- 2000 Hz.",
+      "Report only (Req 4.3), not gated. Design fields hold tuned A; tuned B is in tunings.",
+    ],
+  };
+
+  const acr = { A: NaN, B: NaN };
+  const dir: { A: number[]; B: number[] } = { A: [], B: [] };
+  for (const c of CT3_CASES) {
+    const state = createReceiverState({ bpfCenterHz: c.centerHz }).get() as ReceiverStateData;
+    acr[c.tuning] = await d.measureAcr(c.desiredHz, c.interfererHz, state, options.render);
+  }
+  for (const c of CT3_CASES) {
+    const state = createReceiverState({ bpfCenterHz: c.centerHz }).get();
+    for (const [phaseA, phaseB] of DIR_PHASE_COMBINATIONS) {
+      const rf = await d.renderSynthesis(
+        defaultStations({ A: { carrierPhaseRad: phaseA }, B: { carrierPhaseRad: phaseB } }),
+        TONE_RENDER_SAMPLES,
+        options.render,
+      );
+      const taps = await d.renderReceiver(rf, state, options.render);
+      const y = d.normalize(taps.hpf, taps.sampleRate);
+      dir[c.tuning].push(d.measureDir(y, c.desiredTone, c.interfererTone));
+    }
+  }
+  const coreTest3 = evaluateSelectivity(acr.A, acr.B, dir.A, dir.B, analyticAcr, responseAcr);
+  coreTest3.investigate.push(...tunings.flatMap((t) => t.investigate));
+  return { passband, coreTest3 };
 }
