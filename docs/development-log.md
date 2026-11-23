@@ -552,3 +552,43 @@ Browser BPF check NOT yet run; awaiting the developer's console result. No ACR m
   - ACR, not DIR, remains the binding selectivity figure (about 43.5 dB).
 - Core Test 1, 2 and 3 have each passed as separate Chrome runs. Tasks 10.1, 10.2 and 10.3 stay in progress until their results are combined in the m1-report JSON (Task 10.4).
 - No DSP code needs to change. No code changed in this step; only docs and task status were updated.
+
+## Task 10.4 (code part): reproducibility check and structured report
+
+Files: `src/verify/coreTests.ts` (extended), `src/main.ts` and `index.html` (Run tests button), `tests/unit/coreReport.test.ts` (new). No accepted module changed.
+
+**runCoreTests(state, options?) order (all awaited one after another, no Promise.all):** (1) synthesis render for Core Test 1, then `coreTest1`; (2) `runCoreTest2`; (3) `runCoreTest3`; (4) reproducibility: synthesis render twice, then `renderReceiver` twice on the first synthesis buffer with `state.get()`. Then the report is assembled, logged once with `console.info("[m1-report]", report)` (injectable `log`) and returned. A rejected render propagates unchanged (StageError names the stage); nothing is logged in that case. Core Tests 2 and 3 use their own fixed tunings A and B; `state` is recorded in `config.receiverState` and used for the reproducibility receiver render.
+
+**Reproducibility rule, quoted from the spec.** Req 10.9: "WHEN the same graph is rendered repeatedly with the same parameters, THE Quality_Verifier SHALL compare the rendered buffers to verify the expectation that renders are reproducible, and SHALL report the result." Requirement 10.9 gives no tolerance. Design Property 14: "rendering the same graph twice with the same parameters shall give buffers whose maximum absolute difference is at most 1e-7." Status derived from these two sentences only: maxAbsDiff 0 -> PASS (bit-identical); 0 < maxAbsDiff <= 1e-7 -> "PASS (within 1e-7 tolerance)"; above 1e-7 -> FAIL (FAIL makes the overall report FAIL). Compared buffers: synthesis channel 0 (48000 samples) and the bpf, rectifier, lpf, hpf taps. Report: `identical` (overall maxAbsDiff === 0), `maxAbsDiff` (overall), `status`, `toleranceUsed`, `samplesCompared`, per-buffer `buffers`, `rule`. `compareBuffers` throws RangeError on a length mismatch or on NaN/Infinity (a NaN would hide a difference).
+
+**Report shape.** Design fields kept (type, sampleRateOffline 48000, sampleRatePlayback, userAgent, coreTest1, coreTest2, coreTest3, passband, reproducibility). `coreTest1` is now typed as the full `CoreTest1Result` (peaks and status plus details and reasons). Added: `generatedAt`, `status`, `reasons`, `goalNotMet`, `investigate`, `config` (Receiver_State snapshot and frequency-plan constants), `notes`. `sampleRatePlayback` is null because the core tests play no audio; the Play buttons record the playback rate.
+
+**Status aggregation.** FAIL if Core Test 1, 2, 3 or reproducibility fails; else "PASS (design goal not met)" if Core Test 3 is in the 30..40 dB band; else PASS. `reasons` collects the per-test reasons with a test-name prefix.
+
+**Investigate aggregation (non-gating).** Collected from the existing lists: Core Test 2 Station A and Station B (SINAD < 60 dB, NRE > 1 %, THD > 1 %) and Core Test 3 (ACR differing from analytic by > 1 dB, DIR < 40 dB, passband cross-check). All five design conditions were already covered; no logic was added or changed.
+
+**JSON note.** `JSON.stringify` turns NaN and +/-Infinity into null. The logged object keeps numbers; the page text and copied JSON show null for those values.
+
+**Page.** "Run tests" button (top of the page, disabled while running) and a "Copy report" button (clipboard, enabled after a finished run). The button uses a fresh `createReceiverState()` with defaults, shows the JSON in `#run-tests-result`, logs `[m1-report] PASS|PASS (design goal not met)|FAIL` with reasons, and logs errors as `[m1-report] ERROR` with type, stage, message and cause. Nothing runs on load. Existing buttons are unchanged.
+
+**Unit tests** (`tests/unit/coreReport.test.ts`, Node, stubbed steps): compareBuffers (identical, 1e-7 difference, length mismatch, NaN/Infinity), reproducibility status at 0, within tolerance and above, assembleReport (PASS, design goal not met, FAIL with reasons, reproducibility FAIL, investigate aggregation without status change, fixed header fields), runCoreTests call order and no overlap, one logged m1-report with all five sections, and a rejected stage that propagates with nothing logged.
+
+**Commands (output redirected to `.tmp-logs`):** `npm.cmd run typecheck` exit 0; `npm.cmd run test` exit 0 (20 files, 334 tests passed); `npm.cmd run build` exit 0 (18 modules transformed).
+
+The full m1-report has NOT been run in Chrome. Earlier separate Chrome results for Core Tests 1-3 are not results of this report. Tasks 10.1-10.4 stay in progress until the developer provides the Chrome m1-report (Task 10.5).
+
+### Tasks 10.4 and 10.5: formal m1-report run in Chrome
+
+- Run by the developer in Chrome 157 on Windows (userAgent `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36`) with the "Run tests" button. generatedAt 2026-11-23T09:00:47.334Z.
+- The full JSON is kept unchanged in `docs/m1-report-2026-11-23.json`. That file is the source of record; the values below are copied from it, not re-measured.
+- Checked by Kiro against the file: it contains `type: "m1-report"`, `sampleRateOffline` 48000, `sampleRatePlayback` null, `userAgent`, `coreTest1`, `coreTest2`, `coreTest3`, `passband`, `reproducibility`, `config` and `notes`, each result with its threshold, goal and status.
+- Overall: status PASS, reasons [], goalNotMet [], investigate [].
+- Core Test 1: PASS. All six peaks pass (12 MetricResults PASS): 7000.045535170244 Hz / -19.84703404417974 dBFS; 7999.954900318303 Hz / -11.888365509263913 dBFS; 9000.00029025901 Hz / -20.000005246211035 dBFS; 14600.01542328281 Hz / -19.71393019803991 dBFS; 16000.045796235987 Hz / -11.88815099866 dBFS; 17400.041132117218 Hz / -19.943079475603557 dBFS.
+- Core Test 2: PASS. Station A: SINAD 85.91331211559043 dB (>= 30), NRE 0.012069046045825399 % (<= 5), THD 0.000022358074380134093 % (<= 5), dominant frequency 1000 Hz, delay 0.32751293097196654 ms. Station B diagnostic (REPORT): SINAD 80.81666959758459 dB, NRE 0.017529631716496796 %, THD 0.000013353709697054456 % (2800 Hz harmonic, informational), delay 0.3406323411708597 ms, dominant 1400 Hz, LSB gain -0.07926381830715154 dB, USB gain -0.01039943416639424 dB, asymmetry +0.0688643841407573 dB (expected +0.069). investigate [] and stationBInvestigate [].
+- Core Test 3: PASS (acrOverall PASS, dirOverall PASS). ACR A 43.49544063582379 dB, ACR B 43.49543604276836 dB (analytic 43.495437507320624 / 43.495437507320645 dB). DIR A 126.10594732809216, 126.0168274797767, 140.04676037918517, 59.335360053736764 dB (worst 59.335360053736764); DIR B 121.47938191432877, 125.15565506296798, 121.67714147243504, 129.54317746991558 dB (worst 121.47938191432877). All above the 40 dB design goal.
+- Passband (REPORT): A 5499.999858510914-10500.000074201525 Hz, width 5000.000215690611 Hz, ripple 0.8151342998335226 dB, maxAbsDiffDb 0.000006755214947418153; B 13500.000191262796-18500.000383959537 Hz, width 5000.000192696742 Hz, ripple 0.8151378238868467 dB, maxAbsDiffDb 0.000015270034687375755. No investigate flags.
+- Reproducibility: PASS. identical true, maxAbsDiff 0, samplesCompared 240000 (synthesis, bpf, rectifier, lpf, hpf, 48000 samples each, all bit-identical), toleranceUsed 1e-7 (design Property 14).
+- The Core Test values in this report are the same as the earlier separate Chrome runs; this report is the formal record.
+- Tasks 10.1, 10.2, 10.3, 10.4 and 10.5 are marked done, and with them the parent Task 10. Next in tasks.md is Task 11 (Checkpoint - Core verifications), not started.
+- Scope of validity: these results apply only to the specified ideal simulation (scaled 48 kHz plan, noiseless synthetic AM tones, fixed carrier phases, float32 Web Audio offline rendering) in Chrome 157 on Windows. They do not describe real AM hardware, real RF channels, noise, fading or real broadcast interference. The very high DIR values are likely near the simulation's numerical floor.
+- No code changed in this step; only docs and task status were updated.

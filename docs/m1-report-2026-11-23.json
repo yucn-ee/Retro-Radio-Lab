@@ -1,0 +1,585 @@
+{
+  "type": "m1-report",
+  "sampleRateOffline": 48000,
+  "sampleRatePlayback": null,
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+  "coreTest1": {
+    "peaks": [
+      {
+        "name": "peak 7000 Hz frequency",
+        "value": 7000.045535170244,
+        "unit": "Hz",
+        "threshold": 10,
+        "goal": null,
+        "status": "PASS"
+      },
+      {
+        "name": "peak 7000 Hz level",
+        "value": -19.84703404417974,
+        "unit": "dB",
+        "threshold": -60,
+        "goal": null,
+        "status": "PASS"
+      },
+      {
+        "name": "peak 8000 Hz frequency",
+        "value": 7999.954900318303,
+        "unit": "Hz",
+        "threshold": 10,
+        "goal": null,
+        "status": "PASS"
+      },
+      {
+        "name": "peak 8000 Hz level",
+        "value": -11.888365509263913,
+        "unit": "dB",
+        "threshold": -60,
+        "goal": null,
+        "status": "PASS"
+      },
+      {
+        "name": "peak 9000 Hz frequency",
+        "value": 9000.00029025901,
+        "unit": "Hz",
+        "threshold": 10,
+        "goal": null,
+        "status": "PASS"
+      },
+      {
+        "name": "peak 9000 Hz level",
+        "value": -20.000005246211035,
+        "unit": "dB",
+        "threshold": -60,
+        "goal": null,
+        "status": "PASS"
+      },
+      {
+        "name": "peak 14600 Hz frequency",
+        "value": 14600.01542328281,
+        "unit": "Hz",
+        "threshold": 10,
+        "goal": null,
+        "status": "PASS"
+      },
+      {
+        "name": "peak 14600 Hz level",
+        "value": -19.71393019803991,
+        "unit": "dB",
+        "threshold": -60,
+        "goal": null,
+        "status": "PASS"
+      },
+      {
+        "name": "peak 16000 Hz frequency",
+        "value": 16000.045796235987,
+        "unit": "Hz",
+        "threshold": 10,
+        "goal": null,
+        "status": "PASS"
+      },
+      {
+        "name": "peak 16000 Hz level",
+        "value": -11.88815099866,
+        "unit": "dB",
+        "threshold": -60,
+        "goal": null,
+        "status": "PASS"
+      },
+      {
+        "name": "peak 17400 Hz frequency",
+        "value": 17400.041132117218,
+        "unit": "Hz",
+        "threshold": 10,
+        "goal": null,
+        "status": "PASS"
+      },
+      {
+        "name": "peak 17400 Hz level",
+        "value": -19.943079475603557,
+        "unit": "dB",
+        "threshold": -60,
+        "goal": null,
+        "status": "PASS"
+      }
+    ],
+    "details": [
+      {
+        "expectedHz": 7000,
+        "kind": "sideband",
+        "station": "A",
+        "found": true,
+        "measuredHz": 7000.045535170244,
+        "offsetHz": 0.045535170243965695,
+        "levelDbfs": -19.84703404417974,
+        "expectedLevelDbfs": -20,
+        "pass": true,
+        "reasons": []
+      },
+      {
+        "expectedHz": 8000,
+        "kind": "carrier",
+        "station": "A",
+        "found": true,
+        "measuredHz": 7999.954900318303,
+        "offsetHz": -0.045099681697138294,
+        "levelDbfs": -11.888365509263913,
+        "expectedLevelDbfs": -12.041199826559248,
+        "pass": true,
+        "reasons": []
+      },
+      {
+        "expectedHz": 9000,
+        "kind": "sideband",
+        "station": "A",
+        "found": true,
+        "measuredHz": 9000.00029025901,
+        "offsetHz": 0.0002902590094890911,
+        "levelDbfs": -20.000005246211035,
+        "expectedLevelDbfs": -20,
+        "pass": true,
+        "reasons": []
+      },
+      {
+        "expectedHz": 14600,
+        "kind": "sideband",
+        "station": "B",
+        "found": true,
+        "measuredHz": 14600.01542328281,
+        "offsetHz": 0.01542328280993388,
+        "levelDbfs": -19.71393019803991,
+        "expectedLevelDbfs": -20,
+        "pass": true,
+        "reasons": []
+      },
+      {
+        "expectedHz": 16000,
+        "kind": "carrier",
+        "station": "B",
+        "found": true,
+        "measuredHz": 16000.045796235987,
+        "offsetHz": 0.04579623598692706,
+        "levelDbfs": -11.88815099866,
+        "expectedLevelDbfs": -12.041199826559248,
+        "pass": true,
+        "reasons": []
+      },
+      {
+        "expectedHz": 17400,
+        "kind": "sideband",
+        "station": "B",
+        "found": true,
+        "measuredHz": 17400.041132117218,
+        "offsetHz": 0.04113211721778498,
+        "levelDbfs": -19.943079475603557,
+        "expectedLevelDbfs": -20,
+        "pass": true,
+        "reasons": []
+      }
+    ],
+    "status": "PASS",
+    "reasons": []
+  },
+  "coreTest2": {
+    "sinad": {
+      "name": "SINAD",
+      "value": 85.91331211559043,
+      "unit": "dB",
+      "threshold": 30,
+      "goal": null,
+      "status": "PASS"
+    },
+    "nre": {
+      "name": "NRE",
+      "value": 0.012069046045825399,
+      "unit": "%",
+      "threshold": 5,
+      "goal": null,
+      "status": "PASS"
+    },
+    "thd": {
+      "name": "THD",
+      "value": 0.000022358074380134093,
+      "unit": "%",
+      "threshold": 5,
+      "goal": null,
+      "status": "PASS"
+    },
+    "delayMs": 0.32751293097196654,
+    "stationB": [
+      {
+        "name": "Station B SINAD",
+        "value": 80.81666959758459,
+        "unit": "dB",
+        "threshold": 30,
+        "goal": null,
+        "status": "REPORT"
+      },
+      {
+        "name": "Station B NRE",
+        "value": 0.017529631716496796,
+        "unit": "%",
+        "threshold": 5,
+        "goal": null,
+        "status": "REPORT"
+      },
+      {
+        "name": "Station B THD",
+        "value": 0.000013353709697054456,
+        "unit": "%",
+        "threshold": 5,
+        "goal": null,
+        "status": "REPORT",
+        "note": "2nd harmonic 2800 Hz is outside the 20-2500 Hz SINAD band; SINAD does not include it; THD is informational."
+      },
+      {
+        "name": "Station B delay",
+        "value": 0.3406323411708597,
+        "unit": "ms",
+        "threshold": null,
+        "goal": null,
+        "status": "REPORT"
+      },
+      {
+        "name": "Station B dominant frequency",
+        "value": 1400,
+        "unit": "Hz",
+        "threshold": 1400,
+        "goal": null,
+        "status": "REPORT"
+      },
+      {
+        "name": "LSB gain 14600 Hz",
+        "value": -0.07926381830715154,
+        "unit": "dB",
+        "threshold": null,
+        "goal": null,
+        "status": "REPORT",
+        "expectedDb": -0.079
+      },
+      {
+        "name": "USB gain 17400 Hz",
+        "value": -0.01039943416639424,
+        "unit": "dB",
+        "threshold": null,
+        "goal": null,
+        "status": "REPORT",
+        "expectedDb": -0.01
+      },
+      {
+        "name": "USB-LSB asymmetry",
+        "value": 0.0688643841407573,
+        "unit": "dB",
+        "threshold": null,
+        "goal": null,
+        "status": "REPORT",
+        "expectedDb": 0.069
+      }
+    ],
+    "dominantFrequency": {
+      "name": "dominant frequency",
+      "value": 1000,
+      "unit": "Hz",
+      "threshold": 1000,
+      "goal": null,
+      "status": "PASS"
+    },
+    "status": "PASS",
+    "reasons": [],
+    "investigate": [],
+    "stationBInvestigate": [],
+    "stationBAsymmetry": {
+      "gainLsbDb": -0.07926381830715154,
+      "gainUsbDb": -0.01039943416639424,
+      "asymmetryDb": 0.0688643841407573
+    },
+    "notes": [
+      "2nd harmonic 2800 Hz is outside the 20-2500 Hz SINAD band; SINAD does not include it; THD is informational."
+    ]
+  },
+  "coreTest3": {
+    "acrA": {
+      "name": "ACR tuned A",
+      "value": 43.49544063582379,
+      "unit": "dB",
+      "threshold": 30,
+      "goal": 40,
+      "status": "PASS",
+      "expectedDb": 43.495437507320624
+    },
+    "acrB": {
+      "name": "ACR tuned B",
+      "value": 43.49543604276836,
+      "unit": "dB",
+      "threshold": 30,
+      "goal": 40,
+      "status": "PASS",
+      "expectedDb": 43.495437507320645
+    },
+    "dirA": [
+      {
+        "name": "DIR tuned A phases (A 0.000, B 0.000) rad",
+        "value": 126.10594732809216,
+        "unit": "dB",
+        "threshold": 30,
+        "goal": 40,
+        "status": "PASS"
+      },
+      {
+        "name": "DIR tuned A phases (A 0.000, B 1.571) rad",
+        "value": 126.0168274797767,
+        "unit": "dB",
+        "threshold": 30,
+        "goal": 40,
+        "status": "PASS"
+      },
+      {
+        "name": "DIR tuned A phases (A 0.700, B 2.100) rad",
+        "value": 140.04676037918517,
+        "unit": "dB",
+        "threshold": 30,
+        "goal": 40,
+        "status": "PASS"
+      },
+      {
+        "name": "DIR tuned A phases (A 1.300, B 0.400) rad",
+        "value": 59.335360053736764,
+        "unit": "dB",
+        "threshold": 30,
+        "goal": 40,
+        "status": "PASS"
+      }
+    ],
+    "dirB": [
+      {
+        "name": "DIR tuned B phases (A 0.000, B 0.000) rad",
+        "value": 121.47938191432877,
+        "unit": "dB",
+        "threshold": 30,
+        "goal": 40,
+        "status": "PASS"
+      },
+      {
+        "name": "DIR tuned B phases (A 0.000, B 1.571) rad",
+        "value": 125.15565506296798,
+        "unit": "dB",
+        "threshold": 30,
+        "goal": 40,
+        "status": "PASS"
+      },
+      {
+        "name": "DIR tuned B phases (A 0.700, B 2.100) rad",
+        "value": 121.67714147243504,
+        "unit": "dB",
+        "threshold": 30,
+        "goal": 40,
+        "status": "PASS"
+      },
+      {
+        "name": "DIR tuned B phases (A 1.300, B 0.400) rad",
+        "value": 129.54317746991558,
+        "unit": "dB",
+        "threshold": 30,
+        "goal": 40,
+        "status": "PASS"
+      }
+    ],
+    "dirWorstA": {
+      "name": "DIR worst tuned A",
+      "value": 59.335360053736764,
+      "unit": "dB",
+      "threshold": 30,
+      "goal": 40,
+      "status": "PASS",
+      "note": "minimum over the four phase combinations"
+    },
+    "dirWorstB": {
+      "name": "DIR worst tuned B",
+      "value": 121.47938191432877,
+      "unit": "dB",
+      "threshold": 30,
+      "goal": 40,
+      "status": "PASS",
+      "note": "minimum over the four phase combinations"
+    },
+    "selectivity": [
+      {
+        "tuning": "A",
+        "acrDb": 43.49544063582379,
+        "acrStatus": "PASS",
+        "dirWorstDb": 59.335360053736764,
+        "dirWorstStatus": "PASS",
+        "dirAllDb": [
+          126.10594732809216,
+          126.0168274797767,
+          140.04676037918517,
+          59.335360053736764
+        ]
+      },
+      {
+        "tuning": "B",
+        "acrDb": 43.49543604276836,
+        "acrStatus": "PASS",
+        "dirWorstDb": 121.47938191432877,
+        "dirWorstStatus": "PASS",
+        "dirAllDb": [
+          121.47938191432877,
+          125.15565506296798,
+          121.67714147243504,
+          129.54317746991558
+        ]
+      }
+    ],
+    "acrOverall": "PASS",
+    "dirOverall": "PASS",
+    "status": "PASS",
+    "reasons": [],
+    "goalNotMet": [],
+    "investigate": [],
+    "phases": [
+      {
+        "carrierPhaseARad": 0,
+        "carrierPhaseBRad": 0
+      },
+      {
+        "carrierPhaseARad": 0,
+        "carrierPhaseBRad": 1.5707963267948966
+      },
+      {
+        "carrierPhaseARad": 0.7,
+        "carrierPhaseBRad": 2.1
+      },
+      {
+        "carrierPhaseARad": 1.3,
+        "carrierPhaseBRad": 0.4
+      }
+    ],
+    "notes": [
+      "ACR (tone renders through the BPF) and DIR (both stations through the full receiver) are different quantities and are reported side by side, never merged.",
+      "DIR gate per tuning = minimum over the four carrier-phase combinations."
+    ]
+  },
+  "passband": {
+    "widthHz": 5000.000215690611,
+    "lowHz": 5499.999858510914,
+    "highHz": 10500.000074201525,
+    "rippleDb": 0.8151342998335226,
+    "status": "REPORT",
+    "tunings": [
+      {
+        "tuning": "A",
+        "centerHz": 8000,
+        "centerGainDb": -7.176532678676573e-7,
+        "lowHz": 5499.999858510914,
+        "highHz": 10500.000074201525,
+        "widthHz": 5000.000215690611,
+        "rippleDb": 0.8151342998335226,
+        "analytic": {
+          "centerHz": 8000,
+          "centerGainDb": -2.9599876379566436e-8,
+          "lowHz": 5499.999996828887,
+          "highHz": 10500.000004725594,
+          "widthHz": 5000.000007896708,
+          "rippleDb": 0.8151346571235777
+        },
+        "maxAbsDiffDb": 0.000006755214947418153,
+        "expectedLowHz": 5500,
+        "expectedHighHz": 10500,
+        "investigate": []
+      },
+      {
+        "tuning": "B",
+        "centerHz": 16000,
+        "centerGainDb": 9.38535630767845e-7,
+        "lowHz": 13500.000191262796,
+        "highHz": 18500.000383959537,
+        "widthHz": 5000.000192696742,
+        "rippleDb": 0.8151378238868467,
+        "analytic": {
+          "centerHz": 16000,
+          "centerGainDb": -2.9599876379566436e-8,
+          "lowHz": 13499.9999952744,
+          "highHz": 18500.000003171113,
+          "widthHz": 5000.000007896713,
+          "rippleDb": 0.8151346571235389
+        },
+        "maxAbsDiffDb": 0.000015270034687375755,
+        "expectedLowHz": 13500,
+        "expectedHighHz": 18500,
+        "investigate": []
+      }
+    ],
+    "notes": [
+      "-3 dB level is relative to the gain at bpfCenterHz; edges are linearly interpolated on the 5 Hz grid; ripple = max - min gain over centre +/- 2000 Hz.",
+      "Report only (Req 4.3), not gated. Design fields hold tuned A; tuned B is in tunings."
+    ]
+  },
+  "reproducibility": {
+    "identical": true,
+    "maxAbsDiff": 0,
+    "status": "PASS",
+    "toleranceUsed": 1e-7,
+    "samplesCompared": 240000,
+    "buffers": [
+      {
+        "name": "synthesis",
+        "identical": true,
+        "maxAbsDiff": 0,
+        "length": 48000
+      },
+      {
+        "name": "bpf",
+        "identical": true,
+        "maxAbsDiff": 0,
+        "length": 48000
+      },
+      {
+        "name": "rectifier",
+        "identical": true,
+        "maxAbsDiff": 0,
+        "length": 48000
+      },
+      {
+        "name": "lpf",
+        "identical": true,
+        "maxAbsDiff": 0,
+        "length": 48000
+      },
+      {
+        "name": "hpf",
+        "identical": true,
+        "maxAbsDiff": 0,
+        "length": 48000
+      }
+    ],
+    "rule": "Req 10.9 (compare and report) and design Property 14 (max abs difference at most 1e-7): PASS if bit-identical, PASS (within 1e-7 tolerance) if 0 < diff <= 1e-7, FAIL otherwise."
+  },
+  "generatedAt": "2026-11-23T09:00:47.334Z",
+  "status": "PASS",
+  "reasons": [],
+  "goalNotMet": [],
+  "investigate": [],
+  "config": {
+    "receiverState": {
+      "bpfCenterHz": 8000,
+      "bpfBandwidthHz": 5000,
+      "bpfSections": 4,
+      "outputGain": 1
+    },
+    "fsHz": 48000,
+    "carrierAHz": 8000,
+    "carrierBHz": 16000,
+    "toneAHz": 1000,
+    "toneBHz": 1400,
+    "modIndex": 0.8,
+    "carrierAmplitude": 0.25,
+    "toneRenderSamples": 48000,
+    "analysisWindowStart": 4800,
+    "analysisWindowEnd": 28799
+  },
+  "notes": [
+    "Core tests render offline only and play no audio, so sampleRatePlayback is null here; the playback sample rate is recorded by the Play buttons.",
+    "Core Tests 2 and 3 use their own fixed tunings (A and B). The Receiver_State in config is used for the reproducibility receiver render.",
+    "Investigate flags are non-gating. Overall status comes from Core Tests 1-3 and the reproducibility check only.",
+    "JSON.stringify turns NaN and +/-Infinity into null; the logged object keeps the numbers."
+  ]
+}

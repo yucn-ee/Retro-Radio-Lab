@@ -338,6 +338,21 @@
         "executionId": "588f1052-2e9c-4b05-8c08-47e86999fed0",
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795422481035
+      },
+      {
+        "executionId": "39dabd27-dd0b-4179-af1c-3da4cff74386",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795423653626
+      },
+      {
+        "executionId": "39dabd27-dd0b-4179-af1c-3da4cff74386",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424223963
+      },
+      {
+        "executionId": "348f070f-ac3f-417b-845a-8a103efcd7e0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424854687
       }
     ],
     "10.2 Core Test 2: recovery quality": [
@@ -355,6 +370,21 @@
         "executionId": "588f1052-2e9c-4b05-8c08-47e86999fed0",
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795422481133
+      },
+      {
+        "executionId": "39dabd27-dd0b-4179-af1c-3da4cff74386",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795423653726
+      },
+      {
+        "executionId": "39dabd27-dd0b-4179-af1c-3da4cff74386",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424224158
+      },
+      {
+        "executionId": "348f070f-ac3f-417b-845a-8a103efcd7e0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424855461
       }
     ],
     "10.3 Core Test 3: passband, ACR and DIR": [
@@ -372,6 +402,47 @@
         "executionId": "588f1052-2e9c-4b05-8c08-47e86999fed0",
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795422860191
+      },
+      {
+        "executionId": "39dabd27-dd0b-4179-af1c-3da4cff74386",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795423653794
+      },
+      {
+        "executionId": "39dabd27-dd0b-4179-af1c-3da4cff74386",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424224436
+      },
+      {
+        "executionId": "348f070f-ac3f-417b-845a-8a103efcd7e0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424856437
+      }
+    ],
+    "10.4 Reproducibility check and structured report": [
+      {
+        "executionId": "39dabd27-dd0b-4179-af1c-3da4cff74386",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795423653867
+      },
+      {
+        "executionId": "348f070f-ac3f-417b-845a-8a103efcd7e0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424856923
+      }
+    ],
+    "10.5 Developer step: run the core tests in a local browser": [
+      {
+        "executionId": "348f070f-ac3f-417b-845a-8a103efcd7e0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424857739
+      }
+    ],
+    "10. Core verifications": [
+      {
+        "executionId": "348f070f-ac3f-417b-845a-8a103efcd7e0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424857850
       }
     ]
   }

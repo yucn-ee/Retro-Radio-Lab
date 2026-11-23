@@ -17,6 +17,7 @@ import {
   buildSosChain,
   normalizeDetectorOutput,
   renderReceiver,
+  type ReceiverTaps,
 } from "../audio/receiver";
 import { TONE_RENDER_SAMPLES, defaultStations, renderSynthesis } from "../audio/synthesis";
 import {
@@ -36,7 +37,11 @@ import {
 import { dftBins } from "../dsp/dft";
 import { fftHann } from "../dsp/fft";
 import { sosResponse, type Sos } from "../dsp/sos";
-import { createReceiverState, type ReceiverStateData } from "../state/receiverState";
+import {
+  createReceiverState,
+  type ReceiverState,
+  type ReceiverStateData,
+} from "../state/receiverState";
 import {
   classifyOverall,
   classifySelectivity,
@@ -96,13 +101,44 @@ export interface CoreTestReport {
   sampleRateOffline: 48000;
   sampleRatePlayback: number | null;
   userAgent: string;
-  coreTest1: { peaks: MetricResult[]; status: "PASS" | "FAIL" };
+  /** Design fields peaks and status kept; CoreTest1Result adds details and reasons. */
+  coreTest1: CoreTest1Result;
   coreTest2: CoreTest2Result;
   /** Design fields acrA, acrB, dirA, dirB kept; 10.3 adds the rest (see CoreTest3Result). */
   coreTest3: CoreTest3Result;
   /** Design fields kept (A's values); 10.3 adds per-tuning details (see PassbandReport). */
   passband: PassbandReport;
-  reproducibility: { identical: boolean; maxAbsDiff: number };
+  /** Design fields identical and maxAbsDiff kept; see ReproducibilityReport (10.4). */
+  reproducibility: ReproducibilityReport;
+  /** Added in 10.4: ISO time of report assembly. */
+  generatedAt: string;
+  /** Added in 10.4: overall status from Core Tests 1-3 and reproducibility. Investigate flags never affect it. */
+  status: MetricStatus;
+  /** Added in 10.4: all FAIL reasons, prefixed with the test name. */
+  reasons: string[];
+  /** Added in 10.4: "design goal not met" entries (Core Test 3). */
+  goalNotMet: string[];
+  /** Added in 10.4: aggregated non-gating "investigate" flags (design expected-values table). */
+  investigate: string[];
+  /** Added in 10.4: the Receiver_State snapshot and plan constants this run used. */
+  config: ReportConfig;
+  /** Added in 10.4: remarks about the report itself. */
+  notes: string[];
+}
+
+export interface ReportConfig {
+  /** The Receiver_State passed to runCoreTests; used for the reproducibility receiver render. */
+  receiverState: ReceiverStateData;
+  fsHz: number;
+  carrierAHz: number;
+  carrierBHz: number;
+  toneAHz: number;
+  toneBHz: number;
+  modIndex: number;
+  carrierAmplitude: number;
+  toneRenderSamples: number;
+  analysisWindowStart: number;
+  analysisWindowEnd: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -1123,4 +1159,257 @@ export async function runCoreTest3(
   const coreTest3 = evaluateSelectivity(acr.A, acr.B, dir.A, dir.B, analyticAcr, responseAcr);
   coreTest3.investigate.push(...tunings.flatMap((t) => t.investigate));
   return { passband, coreTest3 };
+}
+
+// ---------------------------------------------------------------------------
+// Reproducibility check, report assembly and runCoreTests (task 10.4)
+//
+// Governing spec text (quoted).
+//  - Req 10.9: "WHEN the same graph is rendered repeatedly with the same
+//    parameters, THE Quality_Verifier SHALL compare the rendered buffers to
+//    verify the expectation that renders are reproducible, and SHALL report
+//    the result."  (The requirement states no tolerance.)
+//  - Design Property 14: "rendering the same graph twice with the same
+//    parameters shall give buffers whose maximum absolute difference is at
+//    most 1e-7."
+// Status rule derived from these two sentences (no other tolerance is used):
+//    maxAbsDiff === 0         -> "PASS" (bit-identical)
+//    0 < maxAbsDiff <= 1e-7   -> "PASS (within 1e-7 tolerance)"
+//    maxAbsDiff > 1e-7        -> "FAIL"
+// ---------------------------------------------------------------------------
+
+/** Design Property 14: largest accepted maximum absolute difference between two renders. */
+export const REPRO_TOLERANCE = 1e-7;
+
+export type ReproStatus = "PASS" | "PASS (within 1e-7 tolerance)" | "FAIL";
+
+export interface BufferComparison {
+  identical: boolean;
+  maxAbsDiff: number;
+  length: number;
+}
+
+/**
+ * Compares two equally long buffers sample by sample.
+ * RangeError for a length mismatch or any non-finite sample (NaN or
+ * +/-Infinity in either buffer): a NaN would silently hide a difference
+ * because every comparison with NaN is false.
+ */
+export function compareBuffers(a: ArrayLike<number>, b: ArrayLike<number>): BufferComparison {
+  if (a.length !== b.length) {
+    throw new RangeError(`compareBuffers: length mismatch (${a.length} vs ${b.length})`);
+  }
+  let maxAbsDiff = 0;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i];
+    const y = b[i];
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      throw new RangeError(`compareBuffers: non-finite sample at index ${i}`);
+    }
+    const d = Math.abs(x - y);
+    if (d > maxAbsDiff) maxAbsDiff = d;
+  }
+  return { identical: maxAbsDiff === 0, maxAbsDiff, length: a.length };
+}
+
+/** Status of a maximum absolute difference per the rule above. */
+export function reproStatus(maxAbsDiff: number): ReproStatus {
+  if (!Number.isFinite(maxAbsDiff) || maxAbsDiff < 0) {
+    throw new RangeError("reproStatus: maxAbsDiff must be finite and >= 0");
+  }
+  if (maxAbsDiff === 0) return "PASS";
+  return maxAbsDiff <= REPRO_TOLERANCE ? "PASS (within 1e-7 tolerance)" : "FAIL";
+}
+
+export interface ReproducibilityReport {
+  /** True iff every compared sample is bit-identical (overall maxAbsDiff === 0). */
+  identical: boolean;
+  /** Largest absolute difference over all compared samples of all buffers. */
+  maxAbsDiff: number;
+  status: ReproStatus;
+  toleranceUsed: number;
+  samplesCompared: number;
+  /** Per-buffer results: synthesis, bpf, rectifier, lpf, hpf. */
+  buffers: Array<{ name: string } & BufferComparison>;
+  rule: string;
+}
+
+/** Pure assembly of the reproducibility result from per-buffer comparisons. */
+export function assembleReproducibility(
+  buffers: Array<{ name: string } & BufferComparison>,
+): ReproducibilityReport {
+  if (buffers.length === 0) throw new RangeError("assembleReproducibility: no buffers");
+  const maxAbsDiff = Math.max(...buffers.map((b) => b.maxAbsDiff));
+  return {
+    identical: maxAbsDiff === 0,
+    maxAbsDiff,
+    status: reproStatus(maxAbsDiff),
+    toleranceUsed: REPRO_TOLERANCE,
+    samplesCompared: buffers.reduce((s, b) => s + b.length, 0),
+    buffers,
+    rule:
+      "Req 10.9 (compare and report) and design Property 14 (max abs difference at most 1e-7): " +
+      "PASS if bit-identical, PASS (within 1e-7 tolerance) if 0 < diff <= 1e-7, FAIL otherwise.",
+  };
+}
+
+/** Inputs of the pure report assembly. */
+export interface ReportParts {
+  coreTest1: CoreTest1Result;
+  coreTest2: CoreTest2Result;
+  coreTest3: CoreTest3Result;
+  passband: PassbandReport;
+  reproducibility: ReproducibilityReport;
+  userAgent: string;
+  config: ReportConfig;
+  generatedAt?: string;
+}
+
+/**
+ * Pure assembly of the m1-report. Overall status: FAIL if Core Test 1, 2 or 3
+ * or the reproducibility check fails; otherwise "PASS (design goal not met)"
+ * if Core Test 3 is in the 30..40 dB band; otherwise PASS. The investigate
+ * flags are collected from Core Tests 2 and 3 (they cover SINAD < 60 dB,
+ * NRE > 1 %, THD > 1 %, ACR differing from analytic by > 1 dB, DIR < 40 dB)
+ * and never change the status.
+ *
+ * JSON note: JSON.stringify turns NaN and +/-Infinity into null. The report
+ * object keeps them as numbers; the page text and any copied JSON show null.
+ */
+export function assembleReport(parts: ReportParts): CoreTestReport {
+  const { coreTest1: c1, coreTest2: c2, coreTest3: c3, reproducibility: rep } = parts;
+  const reasons: string[] = [
+    ...c1.reasons.map((r) => `Core Test 1: ${r}`),
+    ...c2.reasons.map((r) => `Core Test 2: ${r}`),
+    ...c3.reasons.map((r) => `Core Test 3: ${r}`),
+  ];
+  if (rep.status === "FAIL") {
+    reasons.push(
+      `Reproducibility: max abs difference ${rep.maxAbsDiff} exceeds ${REPRO_TOLERANCE}`,
+    );
+  }
+  const failed = c1.status === "FAIL" || c2.status === "FAIL" || c3.status === "FAIL" || rep.status === "FAIL";
+  const status: MetricStatus = failed
+    ? "FAIL"
+    : c3.status === "PASS (design goal not met)"
+      ? "PASS (design goal not met)"
+      : "PASS";
+  const investigate = [
+    ...c2.investigate.map((s) => `Core Test 2 Station A: ${s}`),
+    ...c2.stationBInvestigate.map((s) => `Core Test 2 Station B diagnostic: ${s}`),
+    ...c3.investigate.map((s) => `Core Test 3: ${s}`),
+  ];
+  return {
+    type: "m1-report",
+    sampleRateOffline: 48000,
+    sampleRatePlayback: null,
+    userAgent: parts.userAgent,
+    coreTest1: c1,
+    coreTest2: c2,
+    coreTest3: c3,
+    passband: parts.passband,
+    reproducibility: rep,
+    generatedAt: parts.generatedAt ?? new Date().toISOString(),
+    status,
+    reasons,
+    goalNotMet: [...c3.goalNotMet],
+    investigate,
+    config: parts.config,
+    notes: [
+      "Core tests render offline only and play no audio, so sampleRatePlayback is null here; the playback sample rate is recorded by the Play buttons.",
+      "Core Tests 2 and 3 use their own fixed tunings (A and B). The Receiver_State in config is used for the reproducibility receiver render.",
+      "Investigate flags are non-gating. Overall status comes from Core Tests 1-3 and the reproducibility check only.",
+      "JSON.stringify turns NaN and +/-Infinity into null; the logged object keeps the numbers.",
+    ],
+  };
+}
+
+/** Steps used by runCoreTests; defaults are the real functions. */
+export interface RunCoreTestsDeps {
+  renderSynthesis: typeof renderSynthesis;
+  renderReceiver: typeof renderReceiver;
+  coreTest1: (rf: AudioBuffer) => CoreTest1Result;
+  runCoreTest2: typeof runCoreTest2;
+  runCoreTest3: typeof runCoreTest3;
+  /** Receives the finished report exactly once. Default: console.info("[m1-report]", report). */
+  log: (report: CoreTestReport) => void;
+  userAgent: () => string;
+}
+
+export interface RunCoreTestsOptions {
+  /** Passed to every offline render (context factory). */
+  render?: RenderOptions;
+  deps?: Partial<RunCoreTestsDeps>;
+}
+
+/**
+ * Runs Core Tests 1-3 and the reproducibility check, logs one "m1-report"
+ * object with console.info and returns it. Every render is awaited in order
+ * (Req 10.5-10.7), never in parallel:
+ *   1. synthesis render for Core Test 1
+ *   2. Core Test 2 (its own renders)
+ *   3. Core Test 3 (its own renders)
+ *   4. reproducibility: synthesis x2, then receiver (state.get()) x2 on the first synthesis buffer
+ * A rejected render propagates as the original error (StageError names the
+ * stage); nothing is logged in that case. Core Tests 2 and 3 use fixed
+ * tunings A and B; `state` is recorded in the report and used for step 4.
+ */
+export async function runCoreTests(
+  state: ReceiverState,
+  options: RunCoreTestsOptions = {},
+): Promise<CoreTestReport> {
+  const d: RunCoreTestsDeps = {
+    renderSynthesis,
+    renderReceiver,
+    coreTest1,
+    runCoreTest2,
+    runCoreTest3,
+    log: (r) => console.info("[m1-report]", r),
+    userAgent: () => (typeof navigator !== "undefined" ? navigator.userAgent : "unknown"),
+    ...options.deps,
+  };
+  const render = options.render;
+  const snapshot = state.get();
+
+  const rf1 = await d.renderSynthesis(defaultStations(), TONE_RENDER_SAMPLES, render);
+  const ct1 = d.coreTest1(rf1);
+  const ct2 = await d.runCoreTest2(render);
+  const ct3 = await d.runCoreTest3({ render });
+
+  const synthA = await d.renderSynthesis(defaultStations(), TONE_RENDER_SAMPLES, render);
+  const synthB = await d.renderSynthesis(defaultStations(), TONE_RENDER_SAMPLES, render);
+  const tapsA = await d.renderReceiver(synthA, snapshot, render);
+  const tapsB = await d.renderReceiver(synthA, snapshot, render);
+  const names = ["bpf", "rectifier", "lpf", "hpf"] as const;
+  const reproducibility = assembleReproducibility([
+    { name: "synthesis", ...compareBuffers(synthA.getChannelData(0), synthB.getChannelData(0)) },
+    ...names.map((n) => ({
+      name: n,
+      ...compareBuffers(tapsA[n as keyof ReceiverTaps] as Float32Array, tapsB[n as keyof ReceiverTaps] as Float32Array),
+    })),
+  ]);
+
+  const report = assembleReport({
+    coreTest1: ct1,
+    coreTest2: ct2,
+    coreTest3: ct3.coreTest3,
+    passband: ct3.passband,
+    reproducibility,
+    userAgent: d.userAgent(),
+    config: {
+      receiverState: { ...snapshot },
+      fsHz: FS,
+      carrierAHz: CARRIER_A_HZ,
+      carrierBHz: CARRIER_B_HZ,
+      toneAHz: TONE_A_HZ,
+      toneBHz: TONE_B_HZ,
+      modIndex: MOD_INDEX,
+      carrierAmplitude: CARRIER_AMPLITUDE,
+      toneRenderSamples: TONE_RENDER_SAMPLES,
+      analysisWindowStart: ANALYSIS_WINDOW_START,
+      analysisWindowEnd: ANALYSIS_WINDOW_END,
+    },
+  });
+  d.log(report);
+  return report;
 }

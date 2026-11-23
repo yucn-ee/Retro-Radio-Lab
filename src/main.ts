@@ -7,7 +7,7 @@ import { createPlayer, toPlaybackBuffer } from "./audio/player";
 import { ANALYSIS_WINDOW_START, CARRIER_A_HZ, CARRIER_B_HZ } from "./config/frequencyPlan";
 import { createReceiverState } from "./state/receiverState";
 import { summarizeBpf } from "./verify/bpfCheck";
-import { coreTest1, runCoreTest2, runCoreTest3 } from "./verify/coreTests";
+import { coreTest1, runCoreTest2, runCoreTest3, runCoreTests } from "./verify/coreTests";
 import { summarizeNormalized, summarizeTaps, toDbfs } from "./verify/receiverCheck";
 import { summarizeSynthesis } from "./verify/synthesisCheck";
 
@@ -485,6 +485,76 @@ async function runCoreTest3Click(): Promise<void> {
 
 ct3ButtonEl?.addEventListener("click", () => {
   void runCoreTest3Click();
+});
+
+// Run tests (task 10.4): Core Tests 1-3 plus the reproducibility check, one m1-report
+// log. Click only, no audio playback. Takes a few seconds (about 30 offline renders).
+const runTestsButtonEl = document.getElementById("run-tests") as HTMLButtonElement | null;
+const copyReportButtonEl = document.getElementById("copy-report") as HTMLButtonElement | null;
+const runTestsResultEl = document.getElementById("run-tests-result");
+let runTestsRunning = false;
+
+function setRunTestsResult(text: string): void {
+  if (runTestsResultEl) runTestsResultEl.textContent = text;
+}
+
+async function runTestsClick(): Promise<void> {
+  if (runTestsRunning) return;
+  runTestsRunning = true;
+  if (runTestsButtonEl) runTestsButtonEl.disabled = true;
+  if (copyReportButtonEl) copyReportButtonEl.disabled = true;
+  setStatus("Running tests…");
+  setRunTestsResult("Running…");
+  try {
+    const report = await runCoreTests(createReceiverState());
+    if (report.status === "FAIL") {
+      console.error(`[m1-report] ${report.status}`, report.reasons);
+    } else {
+      console.info(`[m1-report] ${report.status}`, report.reasons);
+    }
+    setRunTestsResult(JSON.stringify(report, null, 2));
+    if (copyReportButtonEl) copyReportButtonEl.disabled = false;
+    setStatus(`Run tests: ${report.status}`);
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      console.error("[m1-report] ERROR", { type: "ConfigError", message: err.message });
+      setRunTestsResult(`ConfigError: ${err.message}`);
+    } else if (err instanceof StageError) {
+      console.error("[m1-report] ERROR", {
+        type: "StageError",
+        stage: err.stage,
+        message: err.message,
+        cause: err.cause,
+      });
+      setRunTestsResult(`StageError (${err.stage}): ${err.message}`);
+    } else if (err instanceof RangeError) {
+      console.error("[m1-report] ERROR", { type: "RangeError", message: err.message });
+      setRunTestsResult(`RangeError: ${err.message}`);
+    } else {
+      console.error("[m1-report] ERROR", {
+        type: "other",
+        message: err instanceof Error ? err.message : String(err),
+        cause: err,
+      });
+      setRunTestsResult(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    setStatus("Run tests: ERROR");
+  } finally {
+    runTestsRunning = false;
+    if (runTestsButtonEl) runTestsButtonEl.disabled = false;
+  }
+}
+
+runTestsButtonEl?.addEventListener("click", () => {
+  void runTestsClick();
+});
+
+copyReportButtonEl?.addEventListener("click", () => {
+  const text = runTestsResultEl?.textContent ?? "";
+  void navigator.clipboard.writeText(text).then(
+    () => setStatus("Report copied to the clipboard"),
+    (e: unknown) => setStatus(`Copy failed: ${e instanceof Error ? e.message : String(e)}`),
+  );
 });
 
 setStatus("Ready");
