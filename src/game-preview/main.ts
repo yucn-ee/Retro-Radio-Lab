@@ -1,3 +1,4 @@
+import { mountBobo } from "./bobo";
 import { mountDeskNote } from "./desk-note";
 import { getElement } from "./dom";
 import { mountIllustrations } from "./illustrations";
@@ -14,12 +15,10 @@ import "./styles.css";
 type Session = {
   readonly radio: RadioSettings;
   readonly powered: boolean;
-  readonly greetedBobo: boolean;
   readonly noteRead: boolean;
 } & ({ readonly mode: "story"; readonly chapter: ChapterId } | { readonly mode: "free" });
 
 const workshop = getElement("workshop");
-const bobo = getElement<HTMLButtonElement>("bobo");
 const powerSwitch = getElement<HTMLButtonElement>("receiver-power");
 const farewell = getElement<HTMLButtonElement>("read-farewell");
 const noteReader = getElement<HTMLDialogElement>("note-reader");
@@ -30,6 +29,9 @@ let clueTimer: number | undefined;
 
 const modeSelection = mountModeSelection(enterMode);
 const narrative = mountNarrative(advanceChapter, revealClue);
+const bobo = mountBobo((greeted) => {
+  if (session) narrative.renderBobo(greeted, session.mode === "story" ? session.chapter : undefined);
+});
 const artwork = mountIllustrations();
 const radio = mountRadio({
   onChange(settings) {
@@ -115,7 +117,7 @@ function renderGuidance() {
 function enterMode(mode: Mode | undefined) {
   resetGuidance();
   workshopView.reset();
-  const initial = { radio: defaultRadioSettings, greetedBobo: false, noteRead: false } as const;
+  const initial = { radio: defaultRadioSettings, noteRead: false } as const;
   switch (mode) {
     case "story":
       session = { ...initial, mode, chapter: "intro", powered: false };
@@ -128,24 +130,20 @@ function enterMode(mode: Mode | undefined) {
   }
 
   if (session) renderScene(session);
+  else bobo.show(undefined);
   modeSelection.show(mode);
 }
 
 function renderScene(active: Session) {
   const chapter = active.mode === "story" ? active.chapter : undefined;
   workshop.dataset.chapter = chapter ?? "free";
-  bobo.hidden = chapter === "intro" || chapter === "tune";
   radio.render(active.radio, active.powered);
 
   if (chapter) narrative.renderStory(chapter);
   else narrative.renderFree();
   renderGuidance();
-  renderBobo(active);
-}
-
-function renderBobo(active: Session) {
-  bobo.setAttribute("aria-pressed", String(active.greetedBobo));
-  narrative.renderBobo(active.greetedBobo, active.mode === "story" ? active.chapter : undefined);
+  narrative.renderBobo(false, chapter);
+  bobo.show(chapter ?? "free");
 }
 
 function advanceChapter() {
@@ -156,20 +154,13 @@ function advanceChapter() {
   resetGuidance();
   if (chapter === "intro") workshopView.reset();
   const powered = chapter === "tune" || (chapter !== "intro" && session.powered);
-  session = { ...session, chapter, powered, radio: settings, greetedBobo: false, noteRead: chapter !== "intro" && session.noteRead };
+  session = { ...session, chapter, powered, radio: settings, noteRead: chapter !== "intro" && session.noteRead };
   renderScene(session);
   if (chapter === "tune") {
     radio.focusDial();
   } else if (chapter === "bobo") {
-    bobo.focus({ preventScroll: true });
-    bobo.scrollIntoView({ block: "nearest" });
+    bobo.focus();
   } else {
     narrative.focusChapter();
   }
 }
-
-bobo.addEventListener("click", () => {
-  if (!session || bobo.hidden) return;
-  session = { ...session, greetedBobo: !session.greetedBobo };
-  renderBobo(session);
-});

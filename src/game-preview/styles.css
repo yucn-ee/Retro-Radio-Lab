@@ -444,3 +444,75 @@ button, label { cursor: pointer; }
   .receiver-frame { container-type: normal; }
   .receiver-stage { width: 100%; }
 }
+
+.bobo-character {
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 45% 45% 24% 24%;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bobo-character:focus-visible { outline-color: #aa91ac; }
+
+.bobo-motion {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+}
+
+.bobo-motion img {
+  position: absolute;
+  display: block;
+  height: auto;
+  max-width: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bobo-motion img[data-active] { opacity: .9; }
+.bobo-character:is(:hover, :focus-visible) img[data-active] { opacity: .97; }
+
+@keyframes bobo-arrive {
+  from { opacity: 0; translate: 0 5%; filter: blur(2px); }
+  to { opacity: 1; translate: 0 0; filter: none; }
+}
+
+@keyframes bobo-float { 50% { translate: 0 -1.2%; } }
+@keyframes bobo-breathe { 50% { scale: 1.015; } }
+
+.receiver-frame { --bobo-side: clamp(5.25rem, 10vw, 9.3rem); }
+.receiver-frame:has(#bobo-closeup:not([hidden])) { padding-inline-start: calc(var(--bobo-side) + .5rem); }
+
+.bobo-character--receiver {
+  position: absolute;
+  right: calc(100% + .35rem);
+  bottom: 4.8%;
+  width: var(--bobo-side);
+  aspect-ratio: 176 / 156;
+}
+
+@media (max-width: 620px) {
+  .receiver-frame { --bobo-side: clamp(4.5rem, 21vw, 5.25rem); }
+  .receiver-frame:has(#bobo-closeup:not([hidden])) {
+    padding-inline-start: 0;
+    padding-block-start: var(--bobo-side);
+  }
+  .bobo-character--receiver {
+    right: auto;
+    left: 9%;
+    bottom: 97.4%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bobo-motion img { transition: opacity 280ms ease-in-out; }
+  .bobo-character[data-arriving] .bobo-motion { animation: bobo-arrive 760ms ease-out both; }
+  .bobo-character:not([data-arriving]) .bobo-motion { animation: bobo-float 5.8s ease-in-out infinite; }
+  .bobo-character[data-pose="sleeping"] .bobo-motion { animation: bobo-breathe 5s ease-in-out infinite; }
+}

@@ -54,6 +54,7 @@
             <button class="art-control workshop-object" id="desk-note" type="button" aria-haspopup="dialog">
               <span>Read Granddad’s note</span>
             </button>
+            <button class="art-control bobo-character" id="bobo" type="button" aria-label="Greet Bobo" aria-controls="bobo-response" hidden></button>
           </div>
         </section>
 
@@ -84,6 +85,7 @@
               <div class="art-control round-control rotary" id="volume-dial">
                 <input id="volume" type="range" min="0" max="100" step="1" aria-label="Preview volume" aria-describedby="volume-help" disabled />
               </div>
+              <button class="bobo-character bobo-character--receiver" id="bobo-closeup" type="button" aria-label="Greet Bobo" aria-controls="bobo-response" hidden></button>
             </div>
           </div>
           <div class="receiver-controls">
@@ -133,7 +135,6 @@
               <h2 class="narrative-title" id="free-title">The bench is yours.</h2>
               <p>Sweep the AM band and switch filters whenever you like.</p>
             </section>
-            <button class="text-action" id="bobo" type="button" hidden aria-pressed="false">Greet Bobo</button>
             <div class="bobo-response" id="bobo-response" role="status"></div>
             <button class="text-action chapter-action" id="chapter-action" type="button" hidden>
               <span id="action-label"></span><span aria-hidden="true"> →</span>

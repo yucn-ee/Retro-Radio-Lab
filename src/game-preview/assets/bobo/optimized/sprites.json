@@ -1,0 +1,114 @@
+{
+  "idle": {
+    "source": "安靜的白色幽靈小貓-1.png",
+    "crop": [
+      228,
+      93,
+      817,
+      1062
+    ],
+    "outlineHeight": 1029,
+    "anchor": [
+      408.0,
+      1046
+    ]
+  },
+  "curious": {
+    "source": "歪頭聆聽的白色小幽靈貓-2.png",
+    "crop": [
+      218,
+      99,
+      807,
+      1055
+    ],
+    "outlineHeight": 1006,
+    "anchor": [
+      403.0,
+      1029
+    ]
+  },
+  "listening": {
+    "source": "側耳聆聽的白色幽靈小貓-3.png",
+    "crop": [
+      164,
+      135,
+      853,
+      994
+    ],
+    "outlineHeight": 929,
+    "anchor": [
+      425.5,
+      950
+    ]
+  },
+  "happy": {
+    "source": "揮爪微笑的幽靈小貓-4.png",
+    "crop": [
+      221,
+      69,
+      828,
+      1089
+    ],
+    "outlineHeight": 1059,
+    "anchor": [
+      410.5,
+      1074
+    ]
+  },
+  "surprised": {
+    "source": "驚訝幽靈小貓-5.png",
+    "crop": [
+      223,
+      123,
+      828,
+      991
+    ],
+    "outlineHeight": 948,
+    "anchor": [
+      411.0,
+      970
+    ]
+  },
+  "sleeping": {
+    "source": "蜷睡的小幽靈貓-6.png",
+    "crop": [
+      325,
+      153,
+      845,
+      771
+    ],
+    "outlineHeight": 687,
+    "anchor": [
+      430.0,
+      724
+    ]
+  },
+  "sad": {
+    "source": "等待熟悉聲音的幽靈小貓-7.png",
+    "crop": [
+      240,
+      183,
+      786,
+      923
+    ],
+    "outlineHeight": 877,
+    "anchor": [
+      393.5,
+      901
+    ]
+  },
+  "resting": {
+    "source": "半透明白色幽靈小貓-8.png",
+    "crop": [
+      119,
+      24,
+      1472,
+      833
+    ],
+    "outlineHeight": 800,
+    "anchor": [
+      735.0,
+      817
+    ]
+  }
+}

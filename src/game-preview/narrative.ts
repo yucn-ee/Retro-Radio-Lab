@@ -71,7 +71,7 @@ export function mountNarrative(onAdvance: () => void, onClue: () => void) {
     renderGuidance,
     renderBobo(greeted: boolean, chapter?: ChapterId) {
       const idle = chapter && chapters[chapter].lines.find(({ speaker }) => speaker === "bobo");
-      const reaction = chapter === "ending" ? "Bobo twitches an ear and stays curled up." : "Bobo looks up and blinks slowly.";
+      const reaction = chapter === "ending" ? "Bobo twitches an ear and stays curled up." : "Bobo lifts a paw and smiles.";
       const text = greeted ? reaction : idle?.text;
       boboResponse.replaceChildren(...(text ? [renderLine({ speaker: "bobo", text })] : []));
     },
