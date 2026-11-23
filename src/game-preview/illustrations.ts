@@ -72,8 +72,13 @@ export function mountIllustrations() {
   svg("image", { href: receiverUrl, width: receiver[0], height: receiver[1] }, artwork);
 
   const pointer = svg("g", { id: "art-frequency-pointer" }, artwork);
-  const pointerCrop: Box = [1047, 201, 33, 189];
-  sprite(pointer, frequencyPointerUrl, canvas, pointerCrop, pointerCrop);
+  // Crop the replacement PNG to the painted needle, excluding stray translucent pixels.
+  const pointerCrop: Box = [1048, 200, 32, 190];
+  const pointerCenter = 1063.5;
+  sprite(pointer, frequencyPointerUrl, [1671, 941], pointerCrop, pointerCrop);
+
+  // The lower-left glass has room below AM, clear of the first tick and the needle tip.
+  const frequencyReadout = svg("text", { id: "art-frequency-readout", x: 694, y: 372, class: "art-frequency-readout" }, artwork);
 
   const tuning = svg("g", { id: "art-tuning-marker" }, artwork);
   const tuningCrop: Box = [1188, 532, 18, 43];
@@ -109,9 +114,11 @@ export function mountIllustrations() {
   }
 
   return {
-    tune(frequency: number) {
+    tune(frequency: number, selected: number, powered: boolean) {
       const fraction = (frequency - dial.min) / (dial.max - dial.min);
-      pointer.setAttribute("transform", `translate(${scaleLeft + fraction * (scaleRight - scaleLeft) - 1063} 0)`);
+      const selectedFraction = (selected - dial.min) / (dial.max - dial.min);
+      pointer.setAttribute("transform", `translate(${scaleLeft + selectedFraction * (scaleRight - scaleLeft) - pointerCenter} 0)`);
+      frequencyReadout.textContent = powered ? `${selected} kHz` : "— kHz";
       rotate(tuning, (2 * fraction - 1) * maxDialAngle - 5.9, tuningCenter);
     },
     volume(percent: number) {

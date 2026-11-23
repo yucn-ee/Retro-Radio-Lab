@@ -3,13 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f4eada" />
+    <meta name="theme-color" content="#393647" />
     <title>Ghosts in the Frequency · Retro Radio Lab</title>
   </head>
   <body>
     <main id="game-preview">
       <svg class="art-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
         <defs>
+          <symbol id="workshop-artwork" viewBox="0 0 1672 941"><image id="workshop-art" width="1672" height="941" /></symbol>
           <symbol id="receiver-artwork" viewBox="0 0 1670 942"></symbol>
           <clipPath id="signal-window"><rect x="341" y="550" width="244" height="126" /></clipPath>
         </defs>
@@ -28,11 +29,11 @@
       </section>
 
       <section class="workshop" id="workshop" aria-labelledby="workshop-title" data-view="workshop" hidden>
+        <h1 class="visually-hidden" id="workshop-title" tabindex="-1">Grandfather’s workshop</h1>
+        <svg class="room-backdrop" viewBox="0 0 1672 941" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <use href="#workshop-artwork" width="1672" height="941" />
+        </svg>
         <header class="scene-header">
-          <div>
-            <p class="eyebrow">Retro Radio Lab <span aria-hidden="true">/</span> 2026</p>
-            <h1 id="workshop-title" tabindex="-1">Grandfather’s workshop</h1>
-          </div>
           <nav class="scene-actions" aria-label="Scene navigation">
             <button class="text-action" id="return-workshop" type="button" aria-controls="workshop-scene" hidden>← Workshop</button>
             <button class="text-action" id="recall-note" type="button" aria-haspopup="dialog" hidden>Read note</button>
@@ -44,7 +45,7 @@
           <h2 class="visually-hidden" id="scene-title">Workshop view</h2>
           <div class="workshop-picture">
             <svg class="scene-art" viewBox="0 0 1672 941" role="img" aria-label="Grandfather’s illustrated repair bench under a desk lamp">
-              <image id="workshop-art" width="1672" height="941" />
+              <use href="#workshop-artwork" width="1672" height="941" />
               <use id="workshop-receiver" href="#receiver-artwork" x="552" y="421" width="576" height="324" />
             </svg>
             <button class="art-control workshop-object" id="inspect-radio" type="button" aria-controls="radio">
@@ -57,40 +58,39 @@
         </section>
 
         <section class="radio" id="radio" aria-labelledby="radio-title" data-powered="false" hidden>
-          <header class="receiver-heading">
-            <h2 id="radio-title" tabindex="-1">AM receiver</h2>
-            <span id="power-status">Standby</span>
-          </header>
-          <div class="receiver-stage">
-            <svg class="radio-art" id="radio-art" viewBox="0 0 1672 941" role="img" aria-label="Illustrated AM receiver">
-              <use href="#receiver-artwork" width="1672" height="941" />
-            </svg>
-            <button class="art-control round-control" id="receiver-power" type="button" aria-label="Power" aria-pressed="false"></button>
-            <button class="art-control" id="tune-scale" type="button" tabindex="-1" aria-label="Set frequency on the scale" disabled></button>
-            <div class="art-control round-control rotary" id="dial">
-              <input id="frequency" type="range" aria-label="Tuning frequency" aria-describedby="tune-help" disabled />
-            </div>
-            <fieldset class="filter illustrated-filter" id="bandwidths" disabled>
-              <legend class="visually-hidden">Filter bandwidth</legend>
-              <label class="art-control filter-key" id="filter-key-wide">
-                <input id="filter-wide" type="radio" name="bandwidth" value="wide" aria-label="Wide, 10 kHz" checked />
-              </label>
-              <label class="art-control filter-key" id="filter-key-medium">
-                <input id="filter-medium" type="radio" name="bandwidth" value="medium" aria-label="Med, 6 kHz" />
-              </label>
-              <label class="art-control filter-key" id="filter-key-narrow">
-                <input id="filter-narrow" type="radio" name="bandwidth" value="narrow" aria-label="Narrow, 3 kHz" />
-              </label>
-            </fieldset>
-            <div class="art-control round-control rotary" id="volume-dial">
-              <input id="volume" type="range" min="0" max="100" step="1" aria-label="Preview volume" aria-describedby="volume-help" disabled />
+          <h2 class="visually-hidden" id="radio-title" tabindex="-1">AM receiver</h2>
+          <div class="receiver-frame">
+            <div class="receiver-stage">
+              <svg class="radio-art" id="radio-art" viewBox="0 0 1672 941" role="img" aria-label="Illustrated AM receiver">
+                <use href="#receiver-artwork" width="1672" height="941" />
+              </svg>
+              <button class="art-control round-control" id="receiver-power" type="button" aria-label="Power" aria-pressed="false"></button>
+              <button class="art-control" id="tune-scale" type="button" tabindex="-1" aria-label="Set frequency on the scale" disabled></button>
+              <div class="art-control round-control rotary" id="dial">
+                <input id="frequency" type="range" aria-label="Tuning frequency" aria-describedby="tune-help" disabled />
+              </div>
+              <fieldset class="filter illustrated-filter" id="bandwidths" disabled>
+                <legend class="visually-hidden">Filter bandwidth</legend>
+                <label class="art-control filter-key" id="filter-key-wide">
+                  <input id="filter-wide" type="radio" name="bandwidth" value="wide" aria-label="Wide, 10 kHz" checked />
+                </label>
+                <label class="art-control filter-key" id="filter-key-medium">
+                  <input id="filter-medium" type="radio" name="bandwidth" value="medium" aria-label="Med, 6 kHz" />
+                </label>
+                <label class="art-control filter-key" id="filter-key-narrow">
+                  <input id="filter-narrow" type="radio" name="bandwidth" value="narrow" aria-label="Narrow, 3 kHz" />
+                </label>
+              </fieldset>
+              <div class="art-control round-control rotary" id="volume-dial">
+                <input id="volume" type="range" min="0" max="100" step="1" aria-label="Preview volume" aria-describedby="volume-help" disabled />
+              </div>
             </div>
           </div>
           <div class="receiver-controls">
             <div class="frequency-control">
               <div class="fine-tuning">
                 <button class="text-action" id="tune-down" type="button" aria-label="Decrease frequency" disabled>−</button>
-                <span><output id="frequency-value" for="frequency" aria-live="off">—</output> kHz</span>
+                <span class="frequency-readout"><output id="frequency-value" for="frequency" aria-live="off">—</output> kHz</span>
                 <button class="text-action" id="tune-up" type="button" aria-label="Increase frequency" disabled>+</button>
               </div>
               <p class="control-caption" id="tune-help">Turn the knob or use the arrow keys.</p>
@@ -100,6 +100,7 @@
               <label for="filter-medium">Med</label>
               <label for="filter-narrow">Narrow</label>
             </div>
+            <span class="visually-hidden" id="power-status">Standby</span>
             <p class="volume-readout">
               <output id="volume-value" for="volume" aria-live="off">50</output>% volume
               <span class="control-caption" id="volume-help">Preview setting only. Audio unavailable.</span>
@@ -115,27 +116,29 @@
         </section>
 
         <aside class="narration" aria-label="At the workbench">
-          <section id="story-narration" aria-labelledby="chapter-title" hidden>
-            <p class="chapter-kicker eyebrow" id="chapter-kicker"></p>
-            <h2 class="narrative-title" id="chapter-title" tabindex="-1"></h2>
-            <div class="story-controls" id="story-controls">
-              <h3 class="eyebrow">Current objective</h3>
-              <p class="objective" id="objective-text" role="status"></p>
-              <p class="story-clue" id="story-clue" role="status" tabindex="-1"></p>
-              <button class="text-action clue-action" id="show-clue" type="button" aria-controls="story-clue" hidden>Show a clue</button>
-            </div>
-            <div class="dialogue" id="dialogue" aria-live="polite"></div>
-          </section>
-          <section id="free-narration" aria-labelledby="free-title" hidden>
-            <p class="eyebrow">Free Mode</p>
-            <h2 class="narrative-title" id="free-title">The bench is yours.</h2>
-            <p>Sweep the AM band and switch filters whenever you like.</p>
-          </section>
-          <button class="text-action" id="bobo" type="button" hidden aria-pressed="false">Greet Bobo</button>
-          <div class="bobo-response" id="bobo-response" role="status"></div>
-          <button class="text-action chapter-action" id="chapter-action" type="button" hidden>
-            <span id="action-label"></span><span aria-hidden="true"> →</span>
-          </button>
+          <div class="narration-inner">
+            <section id="story-narration" aria-labelledby="chapter-title" hidden>
+              <p class="chapter-kicker eyebrow" id="chapter-kicker"></p>
+              <h2 class="narrative-title" id="chapter-title" tabindex="-1"></h2>
+              <div class="story-controls" id="story-controls">
+                <h3 class="eyebrow">Current objective</h3>
+                <p class="objective" id="objective-text" role="status"></p>
+                <p class="story-clue" id="story-clue" role="status" tabindex="-1"></p>
+                <button class="text-action clue-action" id="show-clue" type="button" aria-controls="story-clue" hidden>Show a clue</button>
+              </div>
+              <div class="dialogue" id="dialogue" role="region" aria-label="Dialogue" aria-live="polite" tabindex="0"></div>
+            </section>
+            <section id="free-narration" aria-labelledby="free-title" hidden>
+              <p class="eyebrow">Free Mode</p>
+              <h2 class="narrative-title" id="free-title">The bench is yours.</h2>
+              <p>Sweep the AM band and switch filters whenever you like.</p>
+            </section>
+            <button class="text-action" id="bobo" type="button" hidden aria-pressed="false">Greet Bobo</button>
+            <div class="bobo-response" id="bobo-response" role="status"></div>
+            <button class="text-action chapter-action" id="chapter-action" type="button" hidden>
+              <span id="action-label"></span><span aria-hidden="true"> →</span>
+            </button>
+          </div>
         </aside>
 
         <dialog class="note-reader" id="note-reader" aria-labelledby="note-title">

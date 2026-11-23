@@ -56,7 +56,7 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions, art
   });
 
   function paintTuning(frequencyKhz: number) {
-    artwork.tune(frequencyKhz);
+    artwork.tune(frequencyKhz, input.valueAsNumber, !input.disabled);
     const reading = input.disabled ? undefined : readTuning(frequencyKhz, input.valueAsNumber);
     const locked = reading?.locked ?? false;
     const strength = reading?.strength ?? 0;

@@ -18,7 +18,7 @@ export function mountWorkshop(cancelGestures: () => void) {
     room.hidden = closeUp;
     radio.hidden = !closeUp;
     back.hidden = recallNote.hidden = !closeUp;
-    if (focus) (closeUp ? radioTitle : inspect).focus();
+    if (focus) (closeUp ? radioTitle : inspect).focus({ preventScroll: true });
   }
 
   inspect.addEventListener("click", () => show("radio"));
