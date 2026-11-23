@@ -444,6 +444,18 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795424857850
       }
+    ],
+    "11. Checkpoint - Core verifications": [
+      {
+        "executionId": "75e10877-2fce-4775-b4f0-33d3fc0b5a02",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795425443870
+      },
+      {
+        "executionId": "75e10877-2fce-4775-b4f0-33d3fc0b5a02",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795425510715
+      }
     ]
   }
 }

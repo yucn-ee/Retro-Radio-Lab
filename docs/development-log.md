@@ -592,3 +592,26 @@ The full m1-report has NOT been run in Chrome. Earlier separate Chrome results f
 - Tasks 10.1, 10.2, 10.3, 10.4 and 10.5 are marked done, and with them the parent Task 10. Next in tasks.md is Task 11 (Checkpoint - Core verifications), not started.
 - Scope of validity: these results apply only to the specified ideal simulation (scaled 48 kHz plan, noiseless synthetic AM tones, fixed carrier phases, float32 Web Audio offline rendering) in Chrome 157 on Windows. They do not describe real AM hardware, real RF channels, noise, fading or real broadcast interference. The very high DIR values are likely near the simulation's numerical floor.
 - No code changed in this step; only docs and task status were updated.
+
+### Task 11: Checkpoint - Core verifications
+
+- Git before the check: branch `feat/am-receiver-m1`, HEAD c00b16b, in sync with origin (0/0), no conflicts. `docs/m1-report-2026-11-23.json` and `tests/unit/coreReport.test.ts` are tracked.
+- Formal m1-report re-read from `docs/m1-report-2026-11-23.json` (not re-run; the file is unchanged): type m1-report; overall status PASS; reasons, goalNotMet and investigate are empty arrays; Core Test 1 PASS (12 of 12 MetricResults PASS); Core Test 2 PASS; Core Test 3 PASS; reproducibility PASS, identical true, maxAbsDiff 0, samplesCompared 240000.
+- Commands (logs in `.tmp-logs/task11-*.log`, read after each run):
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd run test`: exit 0, 20 files, 334 tests passed.
+  - `npm.cmd run build`: exit 0, 18 modules transformed.
+- Checkpoint passed; Task 11 marked done. The core verification phase (Tasks 1-11) is complete.
+- The scope limits recorded for the m1-report still apply: ideal noiseless 48 kHz simulation in Chrome 157 on Windows; not a statement about real AM hardware.
+- Next in tasks.md: Task 12. Task 12.1 (spectrum view module, by Codex) is already done; the next open sub-task is 12.2 (controls wiring), not started.
+- No Chrome re-run was requested; no code changed in this step.
+
+### Task 11: Checkpoint - Core verifications
+
+- Git before the check: branch `feat/am-receiver-m1`, HEAD c00b16b, in sync with origin (0/0), no conflicts. `docs/m1-report-2026-11-23.json` and `tests/unit/coreReport.test.ts` are tracked.
+- Formal m1-report re-read from `docs/m1-report-2026-11-23.json` (not re-run; file unchanged): type m1-report; overall status PASS; reasons, goalNotMet and investigate are empty arrays; Core Test 1 PASS (12 of 12 MetricResults PASS); Core Test 2 PASS; Core Test 3 PASS; reproducibility PASS, identical true, maxAbsDiff 0, samplesCompared 240000.
+- Commands (logs in `.tmp-logs/task11-*.log`, read after each run): `npm.cmd run typecheck` exit 0; `npm.cmd run test` exit 0, 20 files, 334 tests passed; `npm.cmd run build` exit 0, 18 modules transformed.
+- Checkpoint passed; Task 11 marked done. The core verification phase (Tasks 1-11) is complete.
+- The m1-report scope limits still apply: ideal noiseless 48 kHz simulation in Chrome 157 on Windows; not a statement about real AM hardware.
+- Next in tasks.md: Task 12. 12.1 (spectrum view module, by Codex) is already done; the next open sub-task is 12.2 (controls wiring), not started.
+- No Chrome re-run was requested; no code changed in this step.

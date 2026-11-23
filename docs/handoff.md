@@ -2,6 +2,8 @@
 
 ## Current state
 
+- Task 11 (Checkpoint - Core verifications) is done: the formal m1-report in `docs/m1-report-2026-11-23.json` shows overall PASS with empty reasons, goalNotMet and investigate; Core Tests 1-3 PASS; reproducibility PASS (maxAbsDiff 0). Re-check: typecheck exit 0, test exit 0 (20 files, 334 tests), build exit 0 (18 modules). The core verification phase (Tasks 1-11) is complete.
+- Task 11 (Checkpoint - Core verifications) is done: the formal m1-report in `docs/m1-report-2026-11-23.json` shows overall PASS with empty reasons, goalNotMet and investigate; Core Tests 1-3 PASS; reproducibility PASS (maxAbsDiff 0). Re-check: typecheck exit 0, test exit 0 (20 files, 334 tests), build exit 0 (18 modules). The core verification phase (Tasks 1-11) is complete.
 - Task 10 is complete (10.1-10.5). Formal m1-report run in Chrome 157 on Windows (generatedAt 2026-11-23T09:00:47.334Z), stored unchanged in `docs/m1-report-2026-11-23.json`: status PASS, reasons [], goalNotMet [], investigate []. Core Test 1 PASS (six peaks); Core Test 2 PASS (SINAD 85.91331211559043 dB, NRE 0.012069046045825399 %, THD 0.000022358074380134093 %, dominant 1000 Hz); Core Test 3 PASS (ACR A 43.49544063582379 dB, ACR B 43.49543604276836 dB, worst DIR A 59.335360053736764 dB, worst DIR B 121.47938191432877 dB); reproducibility PASS (identical, maxAbsDiff 0, 240000 samples). Valid only for the ideal noiseless 48 kHz simulation in Chrome; not a statement about real AM hardware.
 - Task 7.1 is done. Browser run by the developer in Chrome 157 on Windows: both Play buttons produced sound with no playback errors. A: audioBufferSampleRate 48000, audioContextSampleRate 48000, expectedMs 1000, measuredMs 1014, outputGain 1. B: audioBufferSampleRate 48000, audioContextSampleRate 48000, expectedMs 1000, measuredMs 991.1000000238419, outputGain 1.
 - Task 7.2 is done (Task 7 complete). Developer listening in Chrome 157: tuned A gives a steady single pure tone; tuned B a steady single pure tone, clearly higher than A; no other-station tone, hum or noise heard; both about 1 s. This is subjective only, not a frequency measurement: the actual audio frequency and distortion are not yet measured (Task 10).
@@ -36,7 +38,7 @@
 
 ## Git state
 
-- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit is d1fa43c. Uncommitted: the Task 10.4 code (`src/verify/coreTests.ts`, `tests/unit/coreReport.test.ts`, `src/main.ts`, `index.html`), the new `docs/m1-report-2026-11-23.json`, the docs, tasks.md and tasks.meta.json. The developer commits and pushes; the agent does not.
+- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit is c00b16b. Uncommitted: the Task 11 docs, tasks.md and tasks.meta.json. The developer commits and pushes; the agent does not.
 - `stash@{0}` ("Save Kiro work before Codex preview") still exists: it was restored with `git stash apply`, not `pop`. The developer decides whether to drop it. The developer commits and pushes; the agent does not.
 - The remote branch `codex/game-prototype` exists and is not merged; do not fetch, merge or check it out without the developer's approval.
 - Collaboration: Codex works on `codex/*` branches and opens PRs into `feat/am-receiver-m1`; the developer merges.
@@ -74,7 +76,7 @@ Run from the project root. Use `npm.cmd`, not `npm`.
 
 ## Next task
 
-- 11 Checkpoint - Core verifications (not started). Wait for the developer's go-ahead.
+- Task 12 FFT spectrum view and simple UI. 12.1 (spectrum view module, by Codex) is already done; next is 12.2 Controls wiring in `src/main.ts` and `index.html` (not started). Wait for the developer's go-ahead.
 
 ## Open items / risks
 - Spec wording (open, for the developer): Requirement 2.6 and task 10.1 say "all five peak checks", but criteria 2.2-2.5 list six frequencies (8000, 7000, 9000, 16000, 14600, 17400 Hz). Core Test 1 checks and gates on all six. requirements.md and tasks.md are not edited.

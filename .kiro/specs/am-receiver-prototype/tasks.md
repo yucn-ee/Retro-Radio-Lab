@@ -162,7 +162,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: the report is recorded and shows PASS for the three core tests.
     - _Requirements: 2.6, 4.5, 4.8, 6.5, 6.6, 6.7, 7.5_
 
-- [ ] 11. Checkpoint - Core verifications
+- [x] 11. Checkpoint - Core verifications
   - Ensure all required unit tests pass (`npm run test`, `npm run typecheck`) and the report shows PASS for the three core tests. Ask the developer if questions arise.
 
 - [ ] 12. FFT spectrum view and simple UI
