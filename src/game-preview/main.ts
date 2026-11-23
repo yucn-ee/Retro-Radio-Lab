@@ -1,6 +1,6 @@
-import kittenPhotograph from "./bobo-1978.webp";
 import { mountDeskNote } from "./desk-note";
 import { getElement } from "./dom";
+import { mountIllustrations } from "./illustrations";
 import { mountModeSelection, type Mode } from "./mode";
 import { mountNarrative } from "./narrative";
 import { mountRadio } from "./radio";
@@ -13,6 +13,7 @@ import "./styles.css";
 
 type Session = {
   readonly radio: RadioSettings;
+  readonly powered: boolean;
   readonly greetedBobo: boolean;
   readonly noteRead: boolean;
 } & ({ readonly mode: "story"; readonly chapter: ChapterId } | { readonly mode: "free" });
@@ -20,9 +21,7 @@ type Session = {
 const workshop = getElement("workshop");
 const bobo = getElement<HTMLButtonElement>("bobo");
 const powerSwitch = getElement<HTMLButtonElement>("receiver-power");
-const powerStatus = getElement("power-status");
 const farewell = getElement<HTMLButtonElement>("read-farewell");
-const tunedLabel = getElement("tuned-label");
 const noteReader = getElement<HTMLDialogElement>("note-reader");
 let session: Session | undefined;
 let clueLevel = 0;
@@ -36,7 +35,7 @@ const radio = mountRadio({
     if (!session) return;
 
     session = { ...session, radio: { ...session.radio, ...settings } };
-    radio.render(session.radio, true);
+    radio.render(session.radio, session.powered);
     scheduleClue();
   },
   onCommit(kind) {
@@ -55,18 +54,24 @@ const radio = mountRadio({
   readTuning: (dialKhz, selectedKhz) => previewTuningFeedback(dialKhz, selectedKhz, moonlightFrequencyKhz),
 });
 const workshopView = mountWorkshop(radio.cancelGestures);
+mountIllustrations();
 mountDeskNote(() => {
   if (session && !session.noteRead) session = { ...session, noteRead: true };
   renderGuidance();
-}, {
-  src: kittenPhotograph,
-  alt: "A small kitten asleep beside a portable radio in the yard.",
 });
 
 noteReader.addEventListener("close", scheduleClue);
 document.addEventListener("visibilitychange", scheduleClue);
 powerSwitch.addEventListener("click", () => {
-  if (session?.mode === "story" && session.chapter === "intro") advanceChapter();
+  if (!session) return;
+  if (session.mode === "story" && session.chapter === "intro") {
+    advanceChapter();
+    return;
+  }
+  radio.cancelGestures();
+  session = { ...session, powered: !session.powered };
+  radio.render(session.radio, session.powered);
+  renderGuidance();
 });
 farewell.addEventListener("click", () => {
   if (session?.mode === "story" && session.chapter === "bobo") advanceChapter();
@@ -103,22 +108,20 @@ function renderGuidance() {
   workshop.dataset.objective = guidance?.target ?? "";
 
   // A player who tuned with Narrow already selected can read the farewell at the set.
-  farewell.hidden = active?.chapter !== "bobo" || !canAdvance(active.chapter, active.radio);
-  tunedLabel.hidden = !farewell.hidden;
+  farewell.hidden = active?.chapter !== "bobo" || !active.powered || !canAdvance(active.chapter, active.radio);
   scheduleClue();
 }
 
 function enterMode(mode: Mode | undefined) {
   resetGuidance();
   workshopView.reset();
-  radio.resetTutorial();
   const initial = { radio: defaultRadioSettings, greetedBobo: false, noteRead: false } as const;
   switch (mode) {
     case "story":
-      session = { ...initial, mode, chapter: "intro" };
+      session = { ...initial, mode, chapter: "intro", powered: false };
       break;
     case "free":
-      session = { ...initial, mode };
+      session = { ...initial, mode, powered: true };
       break;
     default:
       session = undefined;
@@ -132,9 +135,7 @@ function renderScene(active: Session) {
   const chapter = active.mode === "story" ? active.chapter : undefined;
   workshop.dataset.chapter = chapter ?? "free";
   bobo.hidden = chapter === "intro" || chapter === "tune";
-  powerSwitch.hidden = chapter !== "intro";
-  powerStatus.hidden = !powerSwitch.hidden;
-  radio.render(active.radio, chapter !== "intro");
+  radio.render(active.radio, active.powered);
 
   if (chapter) narrative.renderStory(chapter);
   else narrative.renderFree();
@@ -153,11 +154,9 @@ function advanceChapter() {
   const chapter = chapters[session.chapter].next;
   const settings = chapter === "intro" ? defaultRadioSettings : session.radio;
   resetGuidance();
-  if (chapter === "intro") {
-    workshopView.reset();
-    radio.resetTutorial();
-  }
-  session = { ...session, chapter, radio: settings, greetedBobo: false, noteRead: chapter !== "intro" && session.noteRead };
+  if (chapter === "intro") workshopView.reset();
+  const powered = chapter === "tune" || (chapter !== "intro" && session.powered);
+  session = { ...session, chapter, powered, radio: settings, greetedBobo: false, noteRead: chapter !== "intro" && session.noteRead };
   renderScene(session);
   if (chapter === "tune") {
     radio.focusDial();

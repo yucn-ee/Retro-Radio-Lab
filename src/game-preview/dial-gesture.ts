@@ -1,8 +1,8 @@
 export const minDialAngle = -150;
 export const maxDialAngle = 150;
 
-export function limitDialAngle(angle: number): number {
-  return Math.max(minDialAngle, Math.min(maxDialAngle, angle));
+export function limitDialAngle(angle: number, stop = maxDialAngle): number {
+  return Math.max(-stop, Math.min(stop, angle));
 }
 
 interface Point {
@@ -11,7 +11,7 @@ interface Point {
 }
 
 // Points are measured from the knob center, in units of its radius.
-export function turnDial(angle: number, previous: Point, current: Point): number {
+export function turnDial(angle: number, previous: Point, current: Point, stop = maxDialAngle): number {
   const dx = current.x - previous.x;
   const dy = current.y - previous.y;
   const lengthSquared = dx * dx + dy * dy;
@@ -25,5 +25,5 @@ export function turnDial(angle: number, previous: Point, current: Point): number
   const cross = previous.x * current.y - previous.y * current.x;
   const dot = previous.x * current.x + previous.y * current.y;
   const delta = Math.atan2(cross, dot) * 180 / Math.PI;
-  return limitDialAngle(angle + delta);
+  return limitDialAngle(angle + delta, stop);
 }
