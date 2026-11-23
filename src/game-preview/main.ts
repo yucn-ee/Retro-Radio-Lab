@@ -5,7 +5,8 @@ import { mountModeSelection, type Mode } from "./mode";
 import { mountNarrative } from "./narrative";
 import { mountRadio } from "./radio";
 import { defaultRadioSettings, type RadioSettings } from "./radio-settings";
-import { canAdvance, chapters, moonlightFrequencyKhz, type ChapterId } from "./story";
+import { canAdvance, chapters, moonlightFrequencyKhz, storyAdjustment, type ChapterId } from "./story";
+import { attemptsPerClue, getGuidance, idleClueDelayMs, lastClue } from "./story-guidance";
 import { previewTuningFeedback } from "./tuning-feedback";
 import { mountWorkshop } from "./workshop";
 import "./styles.css";
@@ -18,31 +19,96 @@ type Session = {
 
 const workshop = getElement("workshop");
 const bobo = getElement<HTMLButtonElement>("bobo");
+const powerSwitch = getElement<HTMLButtonElement>("receiver-power");
+const powerStatus = getElement("power-status");
+const farewell = getElement<HTMLButtonElement>("read-farewell");
+const tunedLabel = getElement("tuned-label");
+const noteReader = getElement<HTMLDialogElement>("note-reader");
 let session: Session | undefined;
+let clueLevel = 0;
+let attempts = 0;
+let clueTimer: number | undefined;
 
 const modeSelection = mountModeSelection(enterMode);
-const narrative = mountNarrative(advanceChapter);
+const narrative = mountNarrative(advanceChapter, revealClue);
 const radio = mountRadio({
   onChange(settings) {
     if (!session) return;
 
     session = { ...session, radio: { ...session.radio, ...settings } };
     radio.render(session.radio, true);
-    if (session.mode === "story") narrative.renderObjective(session.chapter, session.radio, session.noteRead);
+    scheduleClue();
+  },
+  onCommit(kind) {
+    if (session?.mode !== "story") return;
+    const { chapter } = session;
+    if (chapter !== "bobo" && (chapter !== "tune" || kind !== "tuning")) return;
+
+    if (canAdvance(chapter, session.radio)) {
+      advanceChapter();
+      return;
+    }
+    attempts += 1;
+    if (attempts >= attemptsPerClue && clueLevel < lastClue) revealClue();
+    else renderGuidance();
   },
   readTuning: (dialKhz, selectedKhz) => previewTuningFeedback(dialKhz, selectedKhz, moonlightFrequencyKhz),
 });
 const workshopView = mountWorkshop(radio.finishTurn);
 mountDeskNote(() => {
-  if (!session || session.noteRead) return;
-  session = { ...session, noteRead: true };
-  if (session.mode === "story") narrative.renderObjective(session.chapter, session.radio, session.noteRead);
+  if (session && !session.noteRead) session = { ...session, noteRead: true };
+  renderGuidance();
 }, {
   src: kittenPhotograph,
   alt: "A small kitten asleep beside a portable radio in the yard.",
 });
 
+noteReader.addEventListener("close", scheduleClue);
+document.addEventListener("visibilitychange", scheduleClue);
+powerSwitch.addEventListener("click", () => {
+  if (session?.mode === "story" && session.chapter === "intro") advanceChapter();
+});
+farewell.addEventListener("click", () => {
+  if (session?.mode === "story" && session.chapter === "bobo") advanceChapter();
+});
+
+function canRevealClue(): boolean {
+  return session?.mode === "story" && clueLevel < lastClue
+    && storyAdjustment(session.chapter, session.radio) !== undefined
+    && !document.hidden && !noteReader.open;
+}
+
+function scheduleClue() {
+  window.clearTimeout(clueTimer);
+  if (canRevealClue()) clueTimer = window.setTimeout(revealClue, idleClueDelayMs);
+}
+
+function resetGuidance() {
+  window.clearTimeout(clueTimer);
+  clueLevel = 0;
+  attempts = 0;
+}
+
+function revealClue() {
+  if (!canRevealClue()) return;
+  clueLevel += 1;
+  attempts = 0;
+  renderGuidance();
+}
+
+function renderGuidance() {
+  const active = session?.mode === "story" ? session : undefined;
+  const guidance = active && getGuidance(active.chapter, active.radio, active.noteRead, clueLevel);
+  narrative.renderGuidance(guidance);
+
+  // A player who tuned with Narrow already selected can read the farewell at the set.
+  farewell.hidden = active?.chapter !== "bobo" || !canAdvance(active.chapter, active.radio);
+  tunedLabel.hidden = !farewell.hidden;
+  scheduleClue();
+}
+
 function enterMode(mode: Mode | undefined) {
+  resetGuidance();
   workshopView.reset();
   radio.resetTutorial();
   const initial = { radio: defaultRadioSettings, greetedBobo: false, noteRead: false } as const;
@@ -65,10 +131,13 @@ function renderScene(active: Session) {
   const chapter = active.mode === "story" ? active.chapter : undefined;
   workshop.dataset.chapter = chapter ?? "free";
   bobo.hidden = chapter === "intro" || chapter === "tune";
+  powerSwitch.hidden = chapter !== "intro";
+  powerStatus.hidden = !powerSwitch.hidden;
   radio.render(active.radio, chapter !== "intro");
 
-  if (chapter) narrative.renderStory(chapter, active.radio, active.noteRead);
+  if (chapter) narrative.renderStory(chapter);
   else narrative.renderFree();
+  renderGuidance();
   renderBobo(active);
 }
 
@@ -82,13 +151,21 @@ function advanceChapter() {
 
   const chapter = chapters[session.chapter].next;
   const settings = chapter === "intro" ? defaultRadioSettings : session.radio;
+  resetGuidance();
   if (chapter === "intro") {
     workshopView.reset();
     radio.resetTutorial();
   }
   session = { ...session, chapter, radio: settings, greetedBobo: false, noteRead: chapter !== "intro" && session.noteRead };
   renderScene(session);
-  narrative.focusChapter();
+  if (chapter === "tune") {
+    radio.focusDial();
+  } else if (chapter === "bobo") {
+    bobo.focus({ preventScroll: true });
+    bobo.scrollIntoView({ block: "nearest" });
+  } else {
+    narrative.focusChapter();
+  }
 }
 
 bobo.addEventListener("click", () => {

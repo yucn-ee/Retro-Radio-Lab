@@ -62,7 +62,10 @@
               <div class="radio-panel" id="radio-panel" inert>
                 <div class="radio-heading">
                   <h2 id="radio-title" tabindex="-1">AM Receiver</h2>
-                  <span class="power-status"><i aria-hidden="true"></i><span id="power-status">Standby</span></span>
+                  <div class="power-status">
+                    <i aria-hidden="true"></i><span id="power-status">Standby</span>
+                    <button class="receiver-switch" id="receiver-power" type="button" hidden>Power on</button>
+                  </div>
                 </div>
 
                 <div class="radio-face">
@@ -91,7 +94,10 @@
                           <span aria-hidden="true">Signal</span>
                           <span class="signal-track" aria-hidden="true"><span class="signal-fill"></span></span>
                         </div>
-                        <span class="tuned-indicator" aria-hidden="true"><i></i>Tuned</span>
+                        <span class="tuned-indicator">
+                          <i aria-hidden="true"></i><span id="tuned-label" aria-hidden="true">Tuned</span>
+                          <button class="receiver-switch" id="read-farewell" type="button" hidden>Read farewell</button>
+                        </span>
                         <span class="visually-hidden" id="tuning-status" role="status"></span>
                       </div>
                     </div>
@@ -138,12 +144,10 @@
           <section id="story-narration" aria-labelledby="chapter-title" hidden>
             <p class="chapter-kicker" id="chapter-kicker"></p>
             <h2 class="narrative-title" id="chapter-title" tabindex="-1"></h2>
-            <div class="story-controls">
-              <p class="objective-label">Next step</p>
+            <div class="story-controls" id="story-controls">
               <p class="objective" id="objective-text" role="status"></p>
-              <button class="chapter-action" id="chapter-action" type="button">
-                <span id="action-label"></span><span aria-hidden="true">→</span>
-              </button>
+              <p class="story-clue" id="story-clue" role="status" tabindex="-1"></p>
+              <button class="clue-action" id="show-clue" type="button" aria-controls="story-clue" hidden>Show a clue</button>
             </div>
             <div class="dialogue" id="dialogue" aria-live="polite"></div>
           </section>
@@ -155,6 +159,9 @@
           </section>
 
           <div class="bobo-response" id="bobo-response" role="status"></div>
+          <button class="chapter-action" id="chapter-action" type="button" hidden>
+            <span id="action-label"></span><span aria-hidden="true">→</span>
+          </button>
         </aside>
 
         <dialog class="note-reader" id="note-reader" aria-labelledby="note-title">

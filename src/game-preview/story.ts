@@ -1,4 +1,4 @@
-import { bandwidths, type RadioSettings } from "./radio-settings";
+import type { RadioSettings } from "./radio-settings";
 
 export const moonlightFrequencyKhz = 1080;
 
@@ -14,7 +14,7 @@ interface Chapter {
   readonly kicker: string;
   readonly title: string;
   readonly lines: readonly Line[];
-  readonly action: string;
+  readonly action?: string;
   readonly next: ChapterId;
 }
 
@@ -25,7 +25,6 @@ export const chapters: Record<ChapterId, Chapter> = {
     lines: [
       { speaker: "player", text: "The key is mine now. Granddad left his lamp on and his last receiver on the bench." },
     ],
-    action: "Power on the receiver",
     next: "tune",
   },
   tune: {
@@ -34,7 +33,6 @@ export const chapters: Record<ChapterId, Chapter> = {
     lines: [
       { speaker: "player", text: "Granddad always left himself a place to start." },
     ],
-    action: "Follow the signal",
     next: "bobo",
   },
   bobo: {
@@ -44,7 +42,6 @@ export const chapters: Record<ChapterId, Chapter> = {
       { speaker: "player", text: "I’ll call you Bobo. Granddad wrote that the host said good night to you every night, until a storm cut her farewell short." },
       { speaker: "bobo", text: "Bobo turns both ears toward the speaker." },
     ],
-    action: "Recover the farewell",
     next: "broadcast",
   },
   broadcast: {
@@ -70,17 +67,15 @@ export const chapters: Record<ChapterId, Chapter> = {
 };
 
 export function canAdvance(chapter: ChapterId, radio: RadioSettings): boolean {
-  return getObjective(chapter, radio) === undefined;
+  return storyAdjustment(chapter, radio) === undefined;
 }
 
-export function getObjective(chapter: ChapterId, radio: RadioSettings): string | undefined {
+export function storyAdjustment(chapter: ChapterId, radio: RadioSettings): "station" | "bandwidth" | undefined {
   if ((chapter === "tune" || chapter === "bobo") && radio.frequencyKhz !== moonlightFrequencyKhz) {
-    return chapter === "tune"
-      ? `Tune to ${moonlightFrequencyKhz} kHz.`
-      : `Return to ${moonlightFrequencyKhz} kHz.`;
+    return "station";
   }
   if (chapter === "bobo" && radio.bandwidth !== "narrow") {
-    return `Select Narrow (${bandwidths.narrow} kHz).`;
+    return "bandwidth";
   }
   return undefined;
 }
