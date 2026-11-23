@@ -177,7 +177,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: `npm run typecheck` and `npm run build` pass, and the developer confirms in a local browser that the spectrum shows peaks at 7/8/9 kHz and 14.6/16/17.4 kHz and the overlay moves with the tuning.
     - _Requirements: 3.5, 3.6, 8.1, 8.3, 8.4, 8.5, 8.6, 8.7, 10.6_
 
-- [ ] 13. Speech listening test
+- [x] 13. Speech listening test
   - [x] 13.1 Render P and speech run in `src/audio/speech.ts`
     - Pipeline: `decodeAudioData` into the 48 kHz offline context, mono downmix, 80 Hz 2nd-order HPF, 8th-order Butterworth LPF at 1700 Hz, render, peak-normalise to max |x| = 1. Speech run: Station A carries speech from t = 0.1 s, Station B carries its 1400 Hz tone, render length = clip duration + 0.2 s.
     - If `public/test-audio/speech-test.wav` is absent or decoding fails, the page shows "speech clip not provided" and the tone tests continue to run (`StageError("speech")` shown only in the speech section).
@@ -190,13 +190,13 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: the file exists with the template.
     - _Requirements: 9.10, 9.12, 9.14_
 
-  - [ ] 13.3 Developer step (BLOCKED until the developer confirms source and licence): add the speech clip
+  - [x] 13.3 Developer step (BLOCKED until the developer confirms source and licence): add the speech clip
     - Do not add any audio file until the developer confirms the clip source and licence, including whether a self-recording may be published in a public repository.
     - After confirmation, add `public/test-audio/speech-test.wav` (mono, 3-5 s, neutral English test phrase, no story content) and `public/test-audio/SOURCE.md` recording who, when, device or tool, and licence.
     - Done when: the developer has confirmed source and licence and both files exist, or this step is marked pending licence.
     - _Requirements: 9.9, 9.11_
 
-  - [ ] 13.4 Developer step: perform the listening test and record the result
+  - [x] 13.4 Developer step: perform the listening test and record the result
     - The developer plays the three buttons with the interfering station present and records intelligible or not intelligible plus notes in `docs/m1-listening-log.md`.
     - Done when: the log entry is recorded, or this step is marked pending licence.
     - _Requirements: 9.12, 9.13, 9.14_

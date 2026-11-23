@@ -2,6 +2,7 @@
 
 ## Current state
 
+- Task 13 is complete (13.1-13.4). 13.3: synthetic clip `public/test-audio/speech-test.wav` (Piper 1.2.0, voice en_US-ljspeech-medium, LJ Speech public domain; PCM 16-bit mono 22050 Hz, 4.8466 s) with `public/test-audio/SOURCE.md`; all three speech buttons work in Chrome 157 on Windows. 13.4: developer listening recorded in `docs/m1-listening-log.md`: tuned A sentence intelligible YES, slightly muffled (expected from the 1700 Hz low-pass), no whistling, no tone leakage, no clicks; overall PASS (subjective; does not replace the m1-report). Piper engine and model stay in `%TEMP%\rrl-piper\`, outside Git (can be deleted).
 - Task 13.1 is done (Render P and speech run in `src/audio/speech.ts`, speech section in the page). Chrome check by the developer (Chrome 157, Windows) with no clip: all three speech buttons show "speech clip not provided" and become usable again; Play tuned A/B, Run tests, spectrum and tuning are unaffected; no audio file was added. The real decode, Render P, reference playback and demodulated speech listening are not verified yet (need a clip: 13.3 blocked on licence, then 13.4). Automated: typecheck exit 0; test exit 0 (22 files, 356 tests); build exit 0 (22 modules).
 - Tasks 12.1 and 12.2 are done (Task 12 complete). 12.2 Chrome check by the developer (Chrome 157, Windows): six peaks at the expected positions; overlay Tune A 5500-10500 Hz, Tune B 13500-18500 Hz, manual 12000 Hz 9500-14500 Hz; the spectrum stays the same while the overlay moves; full m1-report PASS with Tune A and with Tune B (reproducibility maxAbsDiff 0); invalid-input validation, results table and Play A/B work. One page-level Receiver_State is shared by the tuning controls, the overlay and Run tests; the other check buttons keep fixed test tunings. Automated: typecheck exit 0; test exit 0 (21 files, 340 tests); build exit 0 (21 modules).
 - Task 11 (Checkpoint - Core verifications) is done: the formal m1-report in `docs/m1-report-2026-11-23.json` shows overall PASS with empty reasons, goalNotMet and investigate; Core Tests 1-3 PASS; reproducibility PASS (maxAbsDiff 0). Re-check: typecheck exit 0, test exit 0 (20 files, 334 tests), build exit 0 (18 modules). The core verification phase (Tasks 1-11) is complete.
@@ -42,7 +43,7 @@
 
 ## Git state
 
-- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit is a861cf5. Uncommitted: the Task 13.1 changes (`index.html`, `src/main.ts`, new `src/audio/speech.ts`, `tests/unit/speech.test.ts`, docs including the Chrome result) plus tasks.md and tasks.meta.json. The developer commits and pushes; the agent does not.
+- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit is bfcfc83. Uncommitted: new `public/test-audio/speech-test.wav` and `public/test-audio/SOURCE.md`, `docs/m1-listening-log.md`, docs, tasks.md and tasks.meta.json. Do not commit anything from `%TEMP%\rrl-piper\`. The developer commits and pushes; the agent does not.
 - `stash@{0}` ("Save Kiro work before Codex preview") still exists: it was restored with `git stash apply`, not `pop`. The developer decides whether to drop it. The developer commits and pushes; the agent does not.
 - The remote branch `codex/game-prototype` exists and is not merged; do not fetch, merge or check it out without the developer's approval.
 - Collaboration: Codex works on `codex/*` branches and opens PRs into `feat/am-receiver-m1`; the developer merges.
@@ -83,7 +84,7 @@ Run from the project root. Use `npm.cmd`, not `npm`.
 
 ## Next task
 
-- 13.3 (adding the speech clip) is BLOCKED until the developer confirms its source and licence, including whether it may be published in a public repository. Then 13.4 (listening test). 13.1 and 13.2 are done. Do not add, download or generate any audio file. Wait for the developer.
+- Task 14 final checkpoint (not started). Wait for the developer's go-ahead.
 
 ## Open items / risks
 - Spec wording (open, for the developer): Requirement 2.6 and task 10.1 say "all five peak checks", but criteria 2.2-2.5 list six frequencies (8000, 7000, 9000, 16000, 14600, 17400 Hz). Core Test 1 checks and gates on all six. requirements.md and tasks.md are not edited.

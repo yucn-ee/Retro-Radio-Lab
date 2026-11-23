@@ -487,6 +487,32 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795435531976
       }
+    ],
+    "13.3 Developer step (BLOCKED until the developer confirms source and licence): add the speech clip": [
+      {
+        "executionId": "d1ede85b-6238-45f6-885b-4d1cdd8c73ad",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795436242973
+      },
+      {
+        "executionId": "89bd3f3e-5eec-4546-b91c-3308423c53b9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795437858414
+      }
+    ],
+    "13.4 Developer step: perform the listening test and record the result": [
+      {
+        "executionId": "89bd3f3e-5eec-4546-b91c-3308423c53b9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795437858941
+      }
+    ],
+    "13. Speech listening test": [
+      {
+        "executionId": "89bd3f3e-5eec-4546-b91c-3308423c53b9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795437858999
+      }
     ]
   }
 }
