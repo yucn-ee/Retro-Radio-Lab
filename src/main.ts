@@ -7,7 +7,7 @@ import { createPlayer, toPlaybackBuffer } from "./audio/player";
 import { ANALYSIS_WINDOW_START, CARRIER_A_HZ, CARRIER_B_HZ } from "./config/frequencyPlan";
 import { createReceiverState } from "./state/receiverState";
 import { summarizeBpf } from "./verify/bpfCheck";
-import { coreTest1 } from "./verify/coreTests";
+import { coreTest1, runCoreTest2 } from "./verify/coreTests";
 import { summarizeNormalized, summarizeTaps, toDbfs } from "./verify/receiverCheck";
 import { summarizeSynthesis } from "./verify/synthesisCheck";
 
@@ -362,6 +362,66 @@ async function runCoreTest1(): Promise<void> {
 
 ct1ButtonEl?.addEventListener("click", () => {
   void runCoreTest1();
+});
+
+// Core Test 2 (task 10.2): recovery quality of the real receiver output. Click only.
+// Temporary until task 10.4 (Run tests / m1-report). No audio playback.
+const ct2ButtonEl = document.getElementById("ct2-check") as HTMLButtonElement | null;
+const ct2ResultEl = document.getElementById("ct2-result");
+let ct2Running = false;
+
+function setCt2Result(text: string): void {
+  if (ct2ResultEl) ct2ResultEl.textContent = text;
+}
+
+async function runCoreTest2Click(): Promise<void> {
+  if (ct2Running) return;
+  ct2Running = true;
+  if (ct2ButtonEl) ct2ButtonEl.disabled = true;
+  setStatus("Running Core Test 2…");
+  setCt2Result("");
+  try {
+    const result = await runCoreTest2();
+    console.info("[core-test-2]", { ...result, userAgent: navigator.userAgent });
+    if (result.status === "PASS") {
+      console.info("[core-test-2] PASS");
+    } else {
+      console.error("[core-test-2] FAIL", result.reasons);
+    }
+    setCt2Result(JSON.stringify(result, null, 2));
+    setStatus(`Core Test 2: ${result.status}`);
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      console.error("[core-test-2] ERROR", { type: "ConfigError", message: err.message });
+      setCt2Result(`ConfigError: ${err.message}`);
+    } else if (err instanceof StageError) {
+      console.error("[core-test-2] ERROR", {
+        type: "StageError",
+        stage: err.stage,
+        message: err.message,
+        cause: err.cause,
+      });
+      setCt2Result(`StageError (${err.stage}): ${err.message}`);
+    } else if (err instanceof RangeError) {
+      console.error("[core-test-2] ERROR", { type: "RangeError", message: err.message });
+      setCt2Result(`RangeError: ${err.message}`);
+    } else {
+      console.error("[core-test-2] ERROR", {
+        type: "other",
+        message: err instanceof Error ? err.message : String(err),
+        cause: err,
+      });
+      setCt2Result(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    setStatus("Core Test 2: ERROR");
+  } finally {
+    ct2Running = false;
+    if (ct2ButtonEl) ct2ButtonEl.disabled = false;
+  }
+}
+
+ct2ButtonEl?.addEventListener("click", () => {
+  void runCoreTest2Click();
 });
 
 setStatus("Ready");

@@ -438,3 +438,59 @@ Browser BPF check NOT yet run; awaiting the developer's console result. No ACR m
 - Task 10.1 stays unchecked in tasks.md: its done condition is "the result appears in the `m1-report` JSON", which needs Task 10.4.
 - Still open: the "five vs six peak checks" spec wording (gating stays on all six). Not measured yet: SINAD, NRE, THD (10.2), passband, ACR, DIR (10.3).
 - No code changed in this step; only docs were updated.
+
+### Task 10.2 (code part): Core Test 2, recovery quality
+
+- Files: `src/verify/coreTests.ts` (extended; Core Test 1 unchanged), new `tests/unit/coreTest2.test.ts` (15 tests), additive "Core Test 2 (recovery quality)" button in `index.html` and `src/main.ts`. No accepted module (synthesis, receiver, player, sos, offline, fft, dft, metrics, spectrumView, receiverState, frequencyPlan) was changed.
+- Pipeline (`runCoreTest2(options?)`, real `OfflineAudioContext`, renders awaited in order):
+  - Station A: `renderSynthesis` with only A enabled (8000 Hz carrier, 1000 Hz tone) -> `renderReceiver` tuned A (8000 Hz, 5000 Hz, 4 sections: BPF -> rectifier -> LPF -> HPF) -> `normalizeDetectorOutput` -> metrics on the normalised receiver output at 1000 Hz.
+  - Station B diagnostic: only B enabled (16000 Hz carrier, 1400 Hz tone), receiver tuned B (16000 Hz) -> normalise -> metrics at 1400 Hz.
+- x_ref isolation: the receiver functions never receive x_ref or the baseband. Only `measureNre` in the harness regenerates the reference sine.
+- Evaluation (`evaluateRecovery(y, toneHz, { gated })`):
+  - SINAD >= 30 dB, NRE <= 5 %, THD <= 5 % (inclusive), dominant frequency in 20-2500 Hz (largest bin power over bins 10..1250, coherent DFT) equal to the tone bin (Req 5.4). Delay in ms is reported only.
+  - Station A is gated (PASS/FAIL). Station B is not gated: every status is REPORT, with `wouldPass` kept for information.
+  - Core Test 2 status: PASS iff Station A SINAD, NRE, THD and dominant frequency all pass. Station B never affects it.
+- Station B THD limitation: `measureThd(y, 1400)` uses the 2800 Hz 2nd harmonic, which lies outside the 20-2500 Hz SINAD band and the 0-2000 Hz baseband. SINAD does not include it; THD is informational. 2000 Hz is never used for Station B.
+- LSB/USB gain asymmetry (Station B, report only): gain at 14600 Hz and 17400 Hz = 20*log10(A_bpf / A_rf) with `toneAmplitude` over the MC-1 window; asymmetry = USB gain - LSB gain (positive means the USB gain is higher). Analytic expectation (TypeScript double precision, report-only `expectedDb`): LSB -0.079 dB, USB -0.010 dB, asymmetry +0.069 dB.
+- Non-gating investigate flags (design): SINAD < 60 dB, NRE > 1 %, THD > 1 % (`investigate`, `stationBInvestigate`).
+- Report shape: `CoreTestReport.coreTest2` is `CoreTest2Result`, keeping the design fields (sinad, nre, thd, delayMs, stationB) and adding dominantFrequency, status, reasons, investigate, stationBInvestigate, stationBAsymmetry and notes. `MetricResult` gained optional `note` and `expectedDb`.
+- Unit tests (synthetic signals, evaluation only; no Web Audio): normal PASS; THD and SINAD threshold failures with expectations derived from construction; SINAD near the 30 dB boundary; NRE failure; wrong dominant frequency; Station B not gated and 2800 Hz THD note; asymmetry sign; error propagation; overall status rules.
+- Working-tree incident: after the first test and build run, the working tree was stashed (`stash@{0}`, "Save Kiro work before Codex preview") and switched to `codex/game-prototype`, outside the agent. A Task 10.2 log entry written at that moment landed on that branch and was reverted with `git restore`; nothing else on that branch changed. The developer then switched back to `feat/am-receiver-m1` and ran `git stash apply "stash@{0}"`. All Task 10.2 files were restored with no conflicts. `stash@{0}` still exists (apply, not pop).
+- Commands after the restore (logs in `.tmp-logs/task102b-*.log`): `npm.cmd run typecheck` exit 0; `npm.cmd run test` exit 0, 18 files, 296 tests passed (281 + 15 new); `npm.cmd run build` exit 0, 18 modules transformed.
+- Browser Core Test 2 NOT yet run; no measured values yet. Design feasibility values (not measurements): Station A SINAD about 92 dB, NRE about 0.01 %, THD below 0.001 %. Formal m1-report inclusion is Task 10.4.
+
+### Task 10.2 (browser part): developer result
+
+- Run by the developer in Chrome 157 on Windows with a real `OfflineAudioContext`, button "Core Test 2 (recovery quality)". Result: status PASS, reasons [], investigate [], stationBInvestigate [].
+- Test conditions: noiseless; Station-A-only render (8000 Hz carrier, 1000 Hz tone, receiver tuned A) and Station-B-only render (16000 Hz carrier, 1400 Hz tone, receiver tuned B). Only one station is present in each render. These results describe single-station recovery and must NOT be read as quality under multi-station interference; that is Task 10.3 (DIR).
+- Station A (gated):
+
+  | Metric | Value | Threshold | Status |
+  |---|---|---|---|
+  | SINAD | 85.91331211559043 dB | >= 30 dB | PASS |
+  | NRE | 0.012069046045825399 % | <= 5 % | PASS |
+  | THD | 0.000022358074380134093 % | <= 5 % | PASS |
+  | Dominant frequency | 1000 Hz | 1000 Hz | PASS |
+  | Delay | 0.32751293097196654 ms | report only | REPORT |
+
+- Station B (diagnostic, not gated):
+
+  | Metric | Value |
+  |---|---|
+  | SINAD | 80.81666959758459 dB |
+  | NRE | 0.017529631716496796 % |
+  | THD | 0.000013353709697054456 % (2nd harmonic 2800 Hz, outside the 20-2500 Hz SINAD band; informational only) |
+  | Delay | 0.3406323411708597 ms |
+  | Dominant frequency | 1400 Hz |
+  | LSB gain (14600 Hz) | -0.07926381830715154 dB |
+  | USB gain (17400 Hz) | -0.01039943416639424 dB |
+  | USB - LSB asymmetry | +0.0688643841407573 dB (analytic expectation +0.069 dB) |
+
+- Comparison with the design feasibility values (informational, not gates):
+  - SINAD A 85.9 dB and B 80.8 dB are below the double-precision estimates (92.35 / 92.18 dB) but far above the 60 dB investigate level. Float32 processing between nodes is a likely contributor; not investigated further because no flag fired.
+  - NRE (0.012 % / 0.018 %) is close to the estimates (about 0.01 %).
+  - Delays match the feasibility tone phase delays (0.3275 / 0.3406 ms).
+  - The sideband gains and asymmetry match the analytic values (-0.079, -0.010, +0.069 dB) to within about 0.0002 dB.
+- Task 10.2 code, unit tests and Chrome check have all passed. No DSP code needs to change.
+- Task 10.2 stays in progress in tasks.md until its results appear in the m1-report JSON (Task 10.4).
+- No code changed in this step; only docs were updated.

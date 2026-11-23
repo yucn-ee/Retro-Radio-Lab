@@ -328,6 +328,18 @@
         "executionId": "1d5e7e41-ebac-4232-a6e2-76b030c5470d",
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795415447696
+      },
+      {
+        "executionId": "1bf2a3b2-d55e-4e85-8171-2af4f24234ca",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795416775161
+      }
+    ],
+    "10.2 Core Test 2: recovery quality": [
+      {
+        "executionId": "1bf2a3b2-d55e-4e85-8171-2af4f24234ca",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795416775252
       }
     ]
   }

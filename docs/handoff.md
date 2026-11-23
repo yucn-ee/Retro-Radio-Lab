@@ -23,16 +23,18 @@
   - `src/ui/spectrumView.ts`: Task 12.1, by Codex; not imported by the page yet (12.2).
   - `docs/m1-listening-log.md`: Task 13.2 template, by Codex.
   - `src/audio/player.ts`: Task 7.1. `createPlayer` (lazy live AudioContext without sampleRate option, resume when suspended, source -> GainNode(outputGain) -> destination, rejects with `PlaybackBusyError` while busy, logs `[playback] start` / `[playback] ended`), `toPlaybackBuffer` (48 kHz mono, no resampler).
-  - `src/verify/coreTests.ts`: Task 10.1. `MetricResult` and `CoreTestReport` types (full design shape), `coreTest1(rf)` (Hann FFT N = 16384 of samples 4800..21183, six peaks, parabolic interpolation, PASS only if all six pass) and pure `coreTest1FromSpectrum`. `runCoreTests` and the m1-report object come in 10.4.
-  - `src/main.ts`, `index.html`: temporary page with "Synthesis check", "BPF check (tuned A)", "Receiver taps check (tuned A)", "Play tuned A", "Play tuned B" and "Core Test 1 (carrier and sidebands)" buttons.
+  - `src/verify/coreTests.ts`: Task 10.1. `MetricResult` and `CoreTestReport` types (full design shape), `coreTest1(rf)` (Hann FFT N = 16384 of samples 4800..21183, six peaks, parabolic interpolation, PASS only if all six pass) and pure `coreTest1FromSpectrum`. Task 10.2 adds `evaluateRecovery`, `sidebandAsymmetry`, `assembleCoreTest2` and async `runCoreTest2` (Station-A-only gated recovery test plus Station-B-only diagnostic on the real receiver output). `runCoreTests` and the m1-report object come in 10.4.
+  - `src/main.ts`, `index.html`: temporary page with "Synthesis check", "BPF check (tuned A)", "Receiver taps check (tuned A)", "Play tuned A", "Play tuned B", "Core Test 1 (carrier and sidebands)" and "Core Test 2 (recovery quality)" buttons.
 - Tasks 9.2 and 9.3 are done (Task 9 complete): SINAD, THD, NRE, DIR, ACR and classification in `src/verify/metrics.ts`.
 - Task 10.1 code and Chrome check have both passed (Chrome 157, Windows, real `OfflineAudioContext`): status PASS, reasons []. Measured peaks: 7000.045535 Hz / -19.847034 dBFS, 7999.954900 Hz / -11.888366 dBFS, 9000.000290 Hz / -20.000005 dBFS, 14600.015423 Hz / -19.713930 dBFS, 16000.045796 Hz / -11.888151 dBFS, 17400.041132 Hz / -19.943079 dBFS. All 12 MetricResults PASS; largest frequency error about 0.0458 Hz. No DSP code needs to change. Task 10.1 stays unchecked in tasks.md until its result appears in the m1-report JSON (Task 10.4).
-- Last automated results (Task 10.1): typecheck exit 0; test exit 0 (17 files, 281 tests); build exit 0 (16 modules).
+- Task 10.2 code, unit tests and Chrome check have all passed (Chrome 157, Windows, real `OfflineAudioContext`): status PASS, reasons [], investigate [], stationBInvestigate []. Station A: SINAD 85.91331211559043 dB, NRE 0.012069046045825399 %, THD 0.000022358074380134093 %, dominant 1000 Hz, delay 0.32751293097196654 ms. Station B diagnostic: SINAD 80.81666959758459 dB, NRE 0.017529631716496796 %, THD 0.000013353709697054456 % (2800 Hz harmonic, informational), delay 0.3406323411708597 ms, dominant 1400 Hz, LSB gain -0.07926381830715154 dB, USB gain -0.01039943416639424 dB, asymmetry +0.0688643841407573 dB (expected +0.069). Conditions: noiseless, Station-A-only and Station-B-only renders; not a multi-station interference result (that is DIR, Task 10.3). No DSP code needs to change. 10.2 stays in progress until its results are in the m1-report JSON (10.4). Design summary: Station A is gated (SINAD >= 30 dB, NRE <= 5 %, THD <= 5 %, dominant frequency 1000 Hz; delay reported). Station B is a diagnostic only (all REPORT; THD uses the 2800 Hz harmonic, outside the 20-2500 Hz SINAD band; LSB/USB gain asymmetry at 14.6/17.4 kHz reported).
+- Last automated results (Task 10.2, after restoring the stash): typecheck exit 0; test exit 0 (18 files, 296 tests); build exit 0 (18 modules).
 - Installed: vite 8.3.8, typescript 5.9.3, vitest 5.1.1. `npm.cmd install` is already done.
 
 ## Git state
 
-- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit is f81c8ca. The Task 10.1 changes (`src/verify/coreTests.ts`, `tests/unit/coreTest1.test.ts`, `src/main.ts`, `index.html`, docs including the Chrome result) are uncommitted. The developer commits and pushes; the agent does not.
+- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit is c385725. The Task 10.2 changes (`src/verify/coreTests.ts`, `tests/unit/coreTest2.test.ts`, `src/main.ts`, `index.html`, docs including the Chrome result, tasks.md, tasks.meta.json) are uncommitted.
+- `stash@{0}` ("Save Kiro work before Codex preview") still exists: it was restored with `git stash apply`, not `pop`. The developer decides whether to drop it. The developer commits and pushes; the agent does not.
 - The remote branch `codex/game-prototype` exists and is not merged; do not fetch, merge or check it out without the developer's approval.
 - Collaboration: Codex works on `codex/*` branches and opens PRs into `feat/am-receiver-m1`; the developer merges.
 
@@ -42,6 +44,7 @@ Run from the project root. Use `npm.cmd`, not `npm`.
 
 - Dev server (the developer starts it manually): `npm.cmd run dev`, open the printed URL, open the browser console, click "Synthesis check", "BPF check (tuned A)" or "Receiver taps check (tuned A)". Each logs a summary object, then PASS, FAIL with reasons, or ERROR. The receiver check logs `[receiver-check]` (per-tap peak/min/max/mean/finite, `tapPeaks` linear and dBFS, `normalized` {steadyPeak, steadyPeakDbfs, fadePeak, fadePeakDbfs, gain}, informational `lpfMeanSteady` and `hpfMeanSteady`, BPF settings, userAgent), then `[receiver-check] PASS`, `[receiver-check] FAIL` with reasons, or `[receiver-check] ERROR`.
 - Core Test 1: click "Core Test 1 (carrier and sidebands)". The console shows `[core-test-1]` (peaks: two MetricResults per frequency; details: expectedHz, measuredHz, offsetHz, levelDbfs, expectedLevelDbfs, pass, reasons; status; userAgent), then `[core-test-1] PASS`, `[core-test-1] FAIL` with reasons, or `[core-test-1] ERROR`. Expect measured frequencies within about 1 Hz of 7000, 8000, 9000, 14600, 16000, 17400, carrier levels near -12.04 dBFS and sidebands near -20.0 dBFS (report-only).
+- Core Test 2: click "Core Test 2 (recovery quality)". The console shows `[core-test-2]` (Station A gated metrics, Station B diagnostic, asymmetry, investigate flags, userAgent), then `[core-test-2] PASS`, `[core-test-2] FAIL` with reasons, or `[core-test-2] ERROR`. No audio is played.
 - Playback: with the dev server running, click "Play tuned A" or "Play tuned B" (a click is needed for the browser to allow audio). The console shows `[playback] start` (audioBufferSampleRate 48000, audioContextSampleRate = device rate, durationExpectedMs) and `[playback] ended` (expectedMs, measuredMs). The page shows the same result JSON, or the error.
 - Tests: `npm.cmd run test`
 - Type check: `npm.cmd run typecheck`
@@ -61,12 +64,12 @@ Run from the project root. Use `npm.cmd`, not `npm`.
 - Carrier and sideband positions: verified in Chrome (10.1 PASS). Remaining for 10.1: inclusion in the m1-report JSON (10.4).
 - Spectrum view (12.1): no browser visual check yet; done in 12.2 by the developer.
 - Actual audio frequency and distortion of the demodulated tones (Task 10); 7.2 confirmed by ear only that A and B are steady tones and B is higher. Native sample-rate conversion for a device rate other than 48000 Hz has not been exercised (this device ran at 48000 Hz).
-- Demodulation quality SINAD/NRE/THD (10.2), DIR (10.3). The 6.2 browser check only confirmed finite taps, BPF peak < 1, non-negative rectifier output and DC removal by the HPF.
+- Recovery quality under multi-station interference: DIR (10.3). The 10.2 SINAD/NRE/THD results are single-station, noiseless only. The 6.2 browser check only confirmed finite taps, BPF peak < 1, non-negative rectifier output and DC removal by the HPF.
 - float32 effects between nodes versus the double-precision analytic model.
 
 ## Next task
 
-- 10.2 Core Test 2: recovery quality (not started). Wait for the developer's go-ahead.
+- 10.3 Core Test 3: passband, ACR and DIR (not started). Wait for the developer's go-ahead.
 
 ## Open items / risks
 - Spec wording (open, for the developer): Requirement 2.6 and task 10.1 say "all five peak checks", but criteria 2.2-2.5 list six frequencies (8000, 7000, 9000, 16000, 14600, 17400 Hz). Core Test 1 checks and gates on all six. requirements.md and tasks.md are not edited.
