@@ -50,6 +50,17 @@
     <button id="play-a" type="button">Play tuned A</button>
     <button id="play-b" type="button">Play tuned B</button>
     <pre id="playback-result"></pre>
+    <h2>Speech listening test</h2>
+    <p>
+      Qualitative only. Speech is band-limited to 1.7 kHz, so it sounds muffled by design. Station B
+      (1.4 kHz tone) is present as the interferer. The reference button plays the band-limited clip
+      directly and is not demodulated.
+    </p>
+    <button id="speech-ref" type="button">Play reference (band-limited, not demodulated)</button>
+    <button id="speech-a" type="button">Play demodulated, tuned to A</button>
+    <button id="speech-b" type="button">Play demodulated, tuned to B</button>
+    <p id="speech-status"></p>
+    <pre id="speech-result"></pre>
     <button id="ct1-check" type="button">Core Test 1 (carrier and sidebands)</button>
     <pre id="ct1-result"></pre>
     <button id="ct2-check" type="button">Core Test 2 (recovery quality)</button>

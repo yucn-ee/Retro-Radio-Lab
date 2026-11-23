@@ -178,7 +178,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - _Requirements: 3.5, 3.6, 8.1, 8.3, 8.4, 8.5, 8.6, 8.7, 10.6_
 
 - [ ] 13. Speech listening test
-  - [ ] 13.1 Render P and speech run in `src/audio/speech.ts`
+  - [x] 13.1 Render P and speech run in `src/audio/speech.ts`
     - Pipeline: `decodeAudioData` into the 48 kHz offline context, mono downmix, 80 Hz 2nd-order HPF, 8th-order Butterworth LPF at 1700 Hz, render, peak-normalise to max |x| = 1. Speech run: Station A carries speech from t = 0.1 s, Station B carries its 1400 Hz tone, render length = clip duration + 0.2 s.
     - If `public/test-audio/speech-test.wav` is absent or decoding fails, the page shows "speech clip not provided" and the tone tests continue to run (`StageError("speech")` shown only in the speech section).
     - Add three buttons in `src/main.ts`: "Play reference (band-limited, not demodulated)" clearly labelled and played separately, never mixed into demodulated output; "Play demodulated, tuned to A"; "Play demodulated, tuned to B".

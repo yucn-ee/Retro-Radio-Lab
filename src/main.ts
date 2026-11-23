@@ -4,6 +4,15 @@ import { ConfigError, StageError } from "./audio/offline";
 import { TONE_RENDER_SAMPLES, defaultStations, renderSynthesis } from "./audio/synthesis";
 import { renderBandpass, renderReceiver, normalizeDetectorOutput } from "./audio/receiver";
 import { createPlayer, toPlaybackBuffer } from "./audio/player";
+import {
+  SPEECH_CLIP_MISSING_MESSAGE,
+  SpeechClipMissingError,
+  loadSpeechClip,
+  referencePlaybackSamples,
+  renderSpeechPrefilter,
+  runSpeechRun,
+  type SpeechPrefilterResult,
+} from "./audio/speech";
 import { ANALYSIS_WINDOW_START, CARRIER_A_HZ, CARRIER_B_HZ, bpfEdgesHz } from "./config/frequencyPlan";
 import { createReceiverState } from "./state/receiverState";
 import { summarizeBpf } from "./verify/bpfCheck";
@@ -314,6 +323,96 @@ playAEl?.addEventListener("click", () => {
 playBEl?.addEventListener("click", () => {
   void runPlayback("tuned B", CARRIER_B_HZ);
 });
+
+// Speech listening test (task 13.1). Click only; nothing is fetched on page load.
+// Uses the same page player as Play tuned A/B, so the overlap rules apply. Errors are
+// shown only in the speech section; the tone tests are unaffected.
+const speechRefEl = document.getElementById("speech-ref") as HTMLButtonElement | null;
+const speechAEl = document.getElementById("speech-a") as HTMLButtonElement | null;
+const speechBEl = document.getElementById("speech-b") as HTMLButtonElement | null;
+const speechStatusEl = document.getElementById("speech-status");
+const speechResultEl = document.getElementById("speech-result");
+// Cached Render P output (an audio buffer, not tuning state).
+let speechPrefilter: SpeechPrefilterResult | null = null;
+let speechRunning = false;
+
+function setSpeechStatus(text: string): void {
+  if (speechStatusEl) speechStatusEl.textContent = text;
+}
+
+function setSpeechResult(text: string): void {
+  if (speechResultEl) speechResultEl.textContent = text;
+}
+
+function setSpeechDisabled(disabled: boolean): void {
+  for (const el of [speechRefEl, speechAEl, speechBEl]) if (el) el.disabled = disabled;
+}
+
+async function runSpeechPlayback(mode: "ref" | "A" | "B"): Promise<void> {
+  if (speechRunning) return;
+  speechRunning = true;
+  setSpeechDisabled(true);
+  setSpeechStatus("Preparing speech clip…");
+  setSpeechResult("");
+  try {
+    if (!speechPrefilter) {
+      const encoded = await loadSpeechClip();
+      speechPrefilter = await renderSpeechPrefilter(encoded);
+    }
+    const outputGain = createReceiverState().get().outputGain;
+    let label: string;
+    let samples: Float32Array;
+    if (mode === "ref") {
+      label = "[speech] Reference (band-limited, not demodulated)";
+      samples = referencePlaybackSamples(speechPrefilter.modulator);
+    } else {
+      label = `[speech] Demodulated, tuned to ${mode}`;
+      setSpeechStatus(`Rendering speech run (tuned to ${mode})…`);
+      samples = (await runSpeechRun(speechPrefilter.modulator, mode)).samples;
+    }
+    setSpeechStatus(`Playing ${label}…`);
+    const result = await player.play(toPlaybackBuffer(samples), outputGain, label);
+    setSpeechResult(JSON.stringify(result, null, 2));
+    setSpeechStatus(`${label}: ended`);
+  } catch (err) {
+    if (err instanceof SpeechClipMissingError) {
+      console.error("[speech] clip missing or undecodable", err.cause);
+      setSpeechStatus(SPEECH_CLIP_MISSING_MESSAGE);
+    } else if (err instanceof ConfigError) {
+      console.error("[speech] ERROR", { type: "ConfigError", message: err.message });
+      setSpeechStatus(`Speech ConfigError: ${err.message}`);
+    } else if (err instanceof StageError) {
+      console.error("[speech] ERROR", {
+        type: "StageError",
+        stage: err.stage,
+        message: err.message,
+        cause: err.cause,
+      });
+      setSpeechStatus(`Speech StageError (${err.stage}): ${err.message}`);
+    } else {
+      console.error("[speech] ERROR", {
+        type: "other",
+        message: err instanceof Error ? err.message : String(err),
+        cause: err,
+      });
+      setSpeechStatus(`Speech error: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  } finally {
+    speechRunning = false;
+    setSpeechDisabled(false);
+  }
+}
+
+speechRefEl?.addEventListener("click", () => {
+  void runSpeechPlayback("ref");
+});
+speechAEl?.addEventListener("click", () => {
+  void runSpeechPlayback("A");
+});
+speechBEl?.addEventListener("click", () => {
+  void runSpeechPlayback("B");
+});
+
 // Core Test 1 (task 10.1): FFT peaks of the composite RF buffer. Click only.
 // Temporary until task 10.4 (Run tests / m1-report).
 const ct1ButtonEl = document.getElementById("ct1-check") as HTMLButtonElement | null;

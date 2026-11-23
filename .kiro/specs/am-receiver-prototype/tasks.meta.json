@@ -475,6 +475,18 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795432302397
       }
+    ],
+    "13.1 Render P and speech run in `src/audio/speech.ts`": [
+      {
+        "executionId": "3372c803-535a-4dbc-ab4e-2668fc0635b0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795434664025
+      },
+      {
+        "executionId": "1d09d21c-0937-4d92-84c8-cbe22fcd8362",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795435531976
+      }
     ]
   }
 }

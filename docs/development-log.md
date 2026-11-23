@@ -644,3 +644,35 @@ Browser check NOT yet run; awaiting the developer's confirmation of the six peak
 - Task 12.2 acceptance met; Task 12.2 and the parent Task 12 are marked done. Next in tasks.md: Task 13.1 (Render P and speech run), not started. 13.2 is already done; 13.3 is blocked on the developer confirming clip source and licence.
 - Scope: a UI and wiring check in the ideal 48 kHz simulation; it adds no claim about real AM hardware.
 - No code changed in this step; only docs and task status were updated.
+
+## Task 13.1 (code part): Render P and speech run
+
+**Existing and reused, not modified:** `renderOffline`, `StageError`, `assertFinite`, `buildSosChain`, `designButterworthHighpass/Lowpass`, `defaultStations`, `renderSynthesis`, `renderReceiver`, `normalizeDetectorOutput`, `createReceiverState`, `createPlayer`, `toPlaybackBuffer`. No accepted module was changed. The page already had one module-level `player` shared by Play tuned A/B; the speech buttons reuse that same instance, so the overlap rule (`PlaybackBusyError`) applies.
+
+**Render P (`renderSpeechPrefilter`, Req 9.10).** The encoded clip is decoded with `decodeAudioData` of a one-sample 48 kHz `OfflineAudioContext` (the browser resamples to the context rate; a decoded rate other than 48000 is a `StageError("speech")`). Mono downmix is done in TypeScript by averaging all channels (`downmixToMono`, exact, returns a copy). The rendered graph is: mono clip source -> HPF (`designButterworthHighpass(48000, 80, 2)`, 1 section) -> LPF (`designButterworthLowpass(48000, 1700, 8)`, 4 sections) -> destination, built with `buildSosChain`. Render length is `round((0.1 + d + 0.1) * 48000)` (`speechLengthSamples`; 153600 for d = 3 s). Then `assertFinite("speech", ...)` and `peakNormalize` scale the rendered channel in place to max |x| = 1 (silent -> `StageError("speech", "speech clip is silent")`). The result is `{ modulator, clipDurationS, lengthSamples, peakBefore }`.
+
+**Lead padding without changing synthesis.ts.** The clip source is started at t = 0.1 s inside Render P (`src.start(SPEECH_LEAD_S)`), so the rendered modulator buffer already has 0.1 s of zeros, then the band-limited speech, then a 0.1 s tail. Render S plays the buffer modulator from t = 0, so the speech reaches the receiver from t = 0.1 s, after the 100 ms settling/fade region. Render length is clip + 0.2 s (Req 9.13 needs at least clip + 100 ms).
+
+**Over-modulation bound.** After normalisation max |x| = 1, so with m = 0.8 the gain A_c (1 + m x) is at least 0.2 A_c > 0 (tested on a sample array). Composite peak bound with both stations is 2 * 0.25 * 1.8 = 0.9, below the 1.0 limit that `renderSynthesis` enforces. The 1.7 kHz limit makes speech muffled; this is a known consequence of the scaled plan, not a defect.
+
+**Speech run (`runSpeechRun`, Req 9.12).** Station A gets `{ kind: "buffer", buffer: modulator }`, Station B keeps its 1400 Hz tone, both enabled with m = 0.8 and A_c = 0.25. `renderSynthesis(stations, modulator.length)` -> `renderReceiver` with a state centred on 8000 Hz (A) or 16000 Hz (B) -> `normalizeDetectorOutput(taps.hpf, FS)`. The returned samples are exactly the normalised HPF tap; the modulator is never added (Req 5.2). Steps are injectable for tests.
+
+**Reference separation (Req 5.2).** The reference is the Render P output (band-limited, not demodulated). It is played from its own button, labelled "[speech] Reference (band-limited, not demodulated)", through a separate copy scaled by 10^(-3/20) (`referencePlaybackSamples`), which matches the -3 dBFS level of the demodulated output and keeps |x| <= 1 for `toPlaybackBuffer`. The cached modulator itself is not modified by that copy.
+
+**Missing clip.** `loadSpeechClip` (injectable fetch) throws `SpeechClipMissingError` (subclass of `StageError`, stage "speech", message "speech clip not provided") for a non-OK response, a network error, a `text/*` response (Vite serves HTML for unknown paths) or an empty body. A decode failure is mapped to the same error with the cause kept. The page shows "speech clip not provided" in `#speech-status` only; other errors (ConfigError, StageError with stage, other) are also shown only in the speech section. Nothing is fetched on page load. The Render P result is cached in a module variable (an audio buffer, not tuning state). The speech buttons are disabled while a speech action runs. The tone tests are not touched.
+
+**Files:** `src/audio/speech.ts` (new), `src/main.ts` and `index.html` (speech section: `#speech-ref`, `#speech-a`, `#speech-b`, `#speech-status`, `#speech-result`), `tests/unit/speech.test.ts` (new, 16 tests: `peakNormalize` scale, negative peak, silent, input untouched; over-modulation bound; mono downmix and passthrough; length rule; `loadSpeechClip` for OK, 404, network error, text/html; Render P wiring with a stub context (5 IIR sections with the exact coefficients, start at 0.1 s, length 153600, 48 kHz, 1 channel, downmix, normalisation, decode rejection); speech run wiring for tuned A and B (buffer on A, tone 1400 on B, centres 8000 / 16000, output identical to the normalise step's result); reference copy).
+
+**Commands (output redirected to `.tmp-logs`, read after each run):** `npm.cmd run typecheck` exit 0; `npm.cmd run test` exit 0 (22 files, 356 tests passed: the 340 existing tests unchanged plus 16 new); `npm.cmd run build` exit 0 (22 modules transformed).
+
+No speech clip exists in the repository (Task 13.3 blocked on licence). Browser check NOT yet run; with no clip, the expected result is "speech clip not provided" and unaffected tone tests.
+
+### Task 13.1 (browser part): developer result
+
+- Checked by the developer in Chrome 157 on Windows, with no speech clip in the repository.
+- All three "Speech listening test" buttons show "speech clip not provided", and the buttons are usable again afterwards.
+- Play tuned A/B, Run tests, the spectrum and the tuning controls work as before; the speech section's errors do not affect them.
+- No audio file was added (no `public/` folder, no audio files in the project).
+- Task 13.1 acceptance met for the missing-clip path; Task 13.1 is marked done.
+- Not verified yet (needs a clip): the real decode and Render P path, reference playback and listening to the demodulated speech. That is Task 13.3 (blocked until the developer confirms the clip source and licence) and Task 13.4.
+- No code changed in this step; only docs and task status were updated.
