@@ -122,7 +122,7 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: `npm run test` passes with these tests.
     - _Requirements: 2.1, 6 MC-4, 8.2_
 
-  - [ ] 9.2 SINAD, THD and NRE in `src/verify/metrics.ts`
+  - [x] 9.2 SINAD, THD and NRE in `src/verify/metrics.ts`
     - Coherent rectangular analysis over window `[4800, 28799]` with mean removed. SINAD uses bins k0-1..k0+1 against the band 20-2500 Hz. THD is an amplitude ratio at 2000 Hz over the fundamental, in percent. NRE uses an integer lag search of ±240 samples, parabolic refinement, analytic `x_ref` at the fractional delay, and a least-squares gain fit with DC removed; delay reported in ms modulo the tone period.
     - Create `tests/unit/metrics.test.ts`: tone plus a known 2nd harmonic gives THD `100·h` within tolerance; a fractional-delay tone gives NRE < 0.1 %; scaling by a gain leaves SINAD, THD and NRE unchanged; a clean tone gives a high SINAD.
     - Done when: `npm run test` passes with these tests.

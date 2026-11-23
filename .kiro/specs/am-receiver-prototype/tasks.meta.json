@@ -291,6 +291,18 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795414180714
       }
+    ],
+    "9.2 SINAD, THD and NRE in `src/verify/metrics.ts`": [
+      {
+        "executionId": "7a222235-1eb0-4d72-85f8-1a3c078b6d7c",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795414546168
+      },
+      {
+        "executionId": "7a222235-1eb0-4d72-85f8-1a3c078b6d7c",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795414848292
+      }
     ]
   }
 }
