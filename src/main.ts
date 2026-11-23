@@ -3,7 +3,8 @@
 import { ConfigError, StageError } from "./audio/offline";
 import { TONE_RENDER_SAMPLES, defaultStations, renderSynthesis } from "./audio/synthesis";
 import { renderBandpass, renderReceiver, normalizeDetectorOutput } from "./audio/receiver";
-import { ANALYSIS_WINDOW_START } from "./config/frequencyPlan";
+import { createPlayer, toPlaybackBuffer } from "./audio/player";
+import { ANALYSIS_WINDOW_START, CARRIER_A_HZ, CARRIER_B_HZ } from "./config/frequencyPlan";
 import { createReceiverState } from "./state/receiverState";
 import { summarizeBpf } from "./verify/bpfCheck";
 import { summarizeNormalized, summarizeTaps, toDbfs } from "./verify/receiverCheck";
@@ -234,5 +235,71 @@ async function runReceiverCheck(): Promise<void> {
 
 receiverButtonEl?.addEventListener("click", () => {
   void runReceiverCheck();
+});
+
+// Playback (task 7.1): click only. Tuned A / B use a fresh Receiver_State snapshot.
+const playAEl = document.getElementById("play-a") as HTMLButtonElement | null;
+const playBEl = document.getElementById("play-b") as HTMLButtonElement | null;
+const playbackResultEl = document.getElementById("playback-result");
+const player = createPlayer();
+let playing = false;
+
+function setPlaybackResult(text: string): void {
+  if (playbackResultEl) playbackResultEl.textContent = text;
+}
+
+function setPlayDisabled(disabled: boolean): void {
+  if (playAEl) playAEl.disabled = disabled;
+  if (playBEl) playBEl.disabled = disabled;
+}
+
+async function runPlayback(label: string, centerHz: number): Promise<void> {
+  if (playing) return;
+  playing = true;
+  setPlayDisabled(true);
+  setStatus(`Playing ${label}…`);
+  setPlaybackResult("");
+  try {
+    const state = createReceiverState({ bpfCenterHz: centerHz });
+    const s = state.get();
+    const rf = await renderSynthesis(defaultStations(), TONE_RENDER_SAMPLES);
+    const taps = await renderReceiver(rf, s);
+    const samples = normalizeDetectorOutput(taps.hpf, taps.sampleRate);
+    const buffer = toPlaybackBuffer(samples);
+    const result = await player.play(buffer, s.outputGain, label);
+    setPlaybackResult(JSON.stringify(result, null, 2));
+    setStatus(`Playback ${label}: ended`);
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      console.error("[playback] ERROR", { type: "ConfigError", message: err.message });
+      setPlaybackResult(`ConfigError: ${err.message}`);
+    } else if (err instanceof StageError) {
+      console.error("[playback] ERROR", {
+        type: "StageError",
+        stage: err.stage,
+        message: err.message,
+        cause: err.cause,
+      });
+      setPlaybackResult(`StageError (${err.stage}): ${err.message}`);
+    } else {
+      console.error("[playback] ERROR", {
+        type: "other",
+        message: err instanceof Error ? err.message : String(err),
+        cause: err,
+      });
+      setPlaybackResult(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    setStatus(`Playback ${label}: ERROR`);
+  } finally {
+    playing = false;
+    setPlayDisabled(false);
+  }
+}
+
+playAEl?.addEventListener("click", () => {
+  void runPlayback("tuned A", CARRIER_A_HZ);
+});
+playBEl?.addEventListener("click", () => {
+  void runPlayback("tuned B", CARRIER_B_HZ);
 });
 setStatus("Ready");

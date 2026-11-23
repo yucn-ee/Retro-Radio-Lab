@@ -253,6 +253,32 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795177559272
       }
+    ],
+    "7.1 Implement `src/audio/player.ts` and Play buttons": [
+      {
+        "executionId": "f873c3fd-d363-4dd3-b46e-263c789be431",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795179496808
+      },
+      {
+        "executionId": "2a603e70-edb0-4890-bf2f-944430051da0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795182964097
+      }
+    ],
+    "7.2 Developer step: listening confirmation": [
+      {
+        "executionId": "a643a3c5-1045-4327-8803-fc3d39ca571a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795184570192
+      }
+    ],
+    "7. Real audio playback": [
+      {
+        "executionId": "a643a3c5-1045-4327-8803-fc3d39ca571a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795184570294
+      }
     ]
   }
 }

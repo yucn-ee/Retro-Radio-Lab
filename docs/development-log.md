@@ -326,3 +326,47 @@ Browser BPF check NOT yet run; awaiting the developer's console result. No ACR m
 - Task 6.3 acceptance met: the console shows per-tap peaks and a normalised steady-state peak of -3 dBFS.
 - NOT done yet: listening (playback is task 7), SINAD, NRE, THD (task 10.2), ACR, DIR (task 10.3). Normalisation sets the level only; it is not a demodulation quality result.
 - No code changed in this step; only task status and docs were updated.
+
+### Task 7.1 (code part)
+
+- Files: new `src/audio/player.ts`, new `tests/unit/player.test.ts` (12 tests); changed `index.html` (buttons `#play-a` "Play tuned A", `#play-b` "Play tuned B", `<pre id="playback-result">`) and `src/main.ts` (click wiring). `sos.ts`, `offline.ts`, `synthesis.ts`, `receiverState.ts`, `frequencyPlan.ts`, `fft.ts`, `dft.ts` and `spectrumView.ts` are unchanged; `renderReceiver` and `normalizeDetectorOutput` behaviour is unchanged.
+- Player design (`createPlayer({ createContext?, now? })`):
+  - One live `AudioContext`, created lazily on the first `play()` (a user click), never at module load. Default factory `() => new AudioContext()`, called with no arguments, so no `sampleRate` option is passed.
+  - `resume()` is awaited when `ctx.state === "suspended"`.
+  - Graph: `AudioBufferSourceNode` -> `GainNode(gain = outputGain)` -> `destination`. The `AudioBuffer` keeps `sampleRate` 48000; Web Audio converts the rate natively. No custom resampler, no relabelling.
+  - `outputGain` must be finite in [0, 1] and the buffer must be 48000 Hz, otherwise `ConfigError` (before any node is created).
+  - Overlap policy: `play()` rejects with `PlaybackBusyError` (a `ConfigError` subclass, "playback already in progress") while a playback is active. The page also disables both Play buttons while playing.
+  - Logging: `console.info("[playback] start", { label, audioBufferSampleRate, audioContextSampleRate, durationExpectedMs, outputGain })` and `console.info("[playback] ended", { label, audioBufferSampleRate, audioContextSampleRate, expectedMs, measuredMs })`. `measuredMs` comes from `performance.now()` between `start()` and `ended`.
+  - Nodes are disconnected after `ended` and on errors; the busy flag is cleared in all paths. Errors from `resume()` or `start()` become `StageError("playback", cause)`.
+  - `toPlaybackBuffer(samples, factory?)` builds a mono 48000 Hz buffer; empty input, non-finite samples and |x| > 1 give `StageError("playback")`.
+- Page: each button builds `createReceiverState({ bpfCenterHz: CARRIER_A_HZ | CARRIER_B_HZ })`, renders synthesis and the receiver, normalises `taps.hpf`, and plays it with `state.get().outputGain`. The result JSON or the classified error (ConfigError / StageError / other, logged as `[playback] ERROR`) is shown in the page. Nothing plays on page load. The existing three checks are unchanged. Expected by design (not a result): tuned A plays the 1 kHz tone, tuned B the 1.4 kHz tone.
+- Tests use stubs only (wiring and control flow); they are not a listening test.
+- Commands (logs in `.tmp-logs/task71-*.log`): `npm.cmd run typecheck` exit 0 (the first run failed with exit 2 on stub typings in the test file, fixed); `npm.cmd run test` exit 0 (15 files, 246 tests passed; `player.test.ts` alone: 12 passed); `npm.cmd run build` exit 0 (14 modules transformed).
+- No listening done; task 7.2 (developer) confirms the 1 kHz and 1.4 kHz tones and the console sample rates and duration. No SINAD/NRE/THD/ACR/DIR measured.
+
+### Task 7.1 (browser part): developer result
+
+- Run by the developer in Chrome 157 on Windows with a live `AudioContext`, buttons "Play tuned A" and "Play tuned B". Both stations produced sound; no playback errors. Both runs logged `[playback] start` and `[playback] ended`.
+- Station A (bpfCenterHz 8000): audioBufferSampleRate 48000, audioContextSampleRate 48000, durationExpectedMs 1000, expectedMs 1000, measuredMs 1014, outputGain 1.
+- Station B (bpfCenterHz 16000): audioBufferSampleRate 48000, audioContextSampleRate 48000, durationExpectedMs 1000, expectedMs 1000, measuredMs 991.1000000238419, outputGain 1.
+- Task 7.1 acceptance met: the console shows both sample rates and the playback duration after playback.
+- Notes:
+  - The device context ran at 48000 Hz, so no sample-rate conversion was needed in this run. Native conversion for other device rates (for example 44100 Hz) has not been exercised in a browser.
+  - measuredMs is wall-clock time between `start()` and the `ended` event (main-thread `performance.now()`). The differences from 1000 ms (+14 ms, -8.9 ms) come from event scheduling and output latency; they are not a measure of audio length accuracy.
+  - A favicon.ico 404 in the console is a missing page icon and is unrelated to audio.
+- Task 7.2 is NOT done: the developer has not yet explicitly confirmed that tuned A is the 1 kHz tone and tuned B the higher 1.4 kHz tone. "Both stations produce sound" alone does not meet 7.2.
+- Not measured: SINAD, NRE, THD (10.2), ACR, DIR (10.3).
+- No code changed in this step; only task status and docs were updated.
+
+### Task 7.2: developer listening confirmation
+
+- Done by the developer in Chrome 157 on Windows (live `AudioContext` at 48000 Hz), using "Play tuned A" and "Play tuned B".
+- Developer statement:
+  - Tuned A: a steady single pure tone is audible.
+  - Tuned B: a steady single pure tone is audible, clearly higher in pitch than A.
+  - No tone from the other station was heard, and no noticeable hum or other noise.
+  - Both play for about 1 second.
+- Console values (recorded in Task 7.1): A 48000 Hz / 48000 Hz, measuredMs 1014; B 48000 Hz / 48000 Hz, measuredMs 991.1.
+- Task 7.2 acceptance met: the developer confirms both tones are audible and the console shows both sample rates and the duration. With 7.1 and 7.2 done, Task 7 is complete.
+- Limits: this is a subjective listening check. It shows that each tuning gives one steady tone and that B is higher than A, consistent with the expected 1000 Hz and 1400 Hz. It is NOT a frequency measurement. The actual audio frequency, distortion and interference levels are not yet measured: SINAD, NRE, THD (Task 10.2), ACR, DIR (Task 10.3), carrier and sideband positions (Task 10.1).
+- No code changed in this step; only task status and docs were updated.

@@ -2,10 +2,12 @@
 
 ## Current state
 
-- Spec `am-receiver-prototype`: tasks 1.x to 6.x (6.1, 6.2, 6.3) are done. Also done, developed by Codex and merged via GitHub PRs #1-#3: 9.1 (FFT/DFT), 12.1 (spectrum view module and unit tests; no browser visual check yet), 13.2 (listening log template).
+- Task 7.1 is done. Browser run by the developer in Chrome 157 on Windows: both Play buttons produced sound with no playback errors. A: audioBufferSampleRate 48000, audioContextSampleRate 48000, expectedMs 1000, measuredMs 1014, outputGain 1. B: audioBufferSampleRate 48000, audioContextSampleRate 48000, expectedMs 1000, measuredMs 991.1000000238419, outputGain 1.
+- Task 7.2 is done (Task 7 complete). Developer listening in Chrome 157: tuned A gives a steady single pure tone; tuned B a steady single pure tone, clearly higher than A; no other-station tone, hum or noise heard; both about 1 s. This is subjective only, not a frequency measurement: the actual audio frequency and distortion are not yet measured (Task 10).
+- Spec `am-receiver-prototype`: tasks 1.x to 7.x (7.1, 7.2) are done. Also done, developed by Codex and merged via GitHub PRs #1-#3: 9.1 (FFT/DFT), 12.1 (spectrum view module and unit tests; no browser visual check yet), 13.2 (listening log template).
 - Task 6.2 browser check run by the developer in Chrome 157 on Windows, real `OfflineAudioContext`: PASS. Taps (tuned A): BPF peak 0.45458903908729553, min -0.4428504407405853; rectifier peak 0.45458900928497314, min 0, mean 0.16038973321020603; LPF peak 0.3081882894039154, mean 0.16038346053980923; HPF peak 0.29762428998947144, mean 0.000010645269758247385; lpfMeanSteady 0.16040316102069077; hpfMeanSteady -1.5778084397660912e-7; all finite.
 - Task 6.3 browser check run by the developer in Chrome 157 on Windows, real `OfflineAudioContext`: PASS. Normalised output: steadyPeak 0.7079457640647888 (steadyPeakDbfs -3.0000002493010487), fadePeak 0.707862138748169 (-3.001026321087355 dBFS), gain 5.555075822248091; all taps finite. The gain uses the steady-state HPF peak (samples 4800 to end, about 0.12744), not the whole-buffer HPF peak 0.2976, which lies in the start-up transient.
-- Demodulation quality has NOT been measured: no SINAD, NRE, THD (10.2), ACR or DIR (10.3) yet. No listening test yet (playback is task 7). Do not claim the audio passed demodulation quality verification.
+- Demodulation quality has NOT been measured: no SINAD, NRE, THD (10.2), ACR or DIR (10.3) yet. Task 7.2 listening is subjective only. Do not claim the audio passed demodulation quality verification.
 - Task 6.1 browser check run by the developer in Chrome 157 on Windows, real `OfflineAudioContext`: PASS. BPF check (tuned A, 8000 Hz, 5000 Hz, 4 sections): sampleRate 48000, length 48000, 1 channel, peak 0.45458903908729553, peakRatio 0.5970632982384502 (informational, not ACR), all finite. Synthesis check re-run: PASS, peak 0.7613749504089355.
 - Task 5.3 browser check (Chrome 157, Windows): PASS, sampleRate 48000, length 48000, 1 channel, peak 0.7613749504089355, all finite.
 - Modules:
@@ -19,13 +21,15 @@
   - `src/dsp/fft.ts` (`fftHann`), `src/dsp/dft.ts` (`dftBins`): Task 9.1, by Codex.
   - `src/ui/spectrumView.ts`: Task 12.1, by Codex; not imported by the page yet (12.2).
   - `docs/m1-listening-log.md`: Task 13.2 template, by Codex.
-  - `src/main.ts`, `index.html`: temporary page with "Synthesis check", "BPF check (tuned A)" and "Receiver taps check (tuned A)" buttons.
-- Last automated results (after 6.3 code): typecheck exit 0; test exit 0 (14 files, 234 tests); build exit 0 (13 modules).
+  - `src/audio/player.ts`: Task 7.1. `createPlayer` (lazy live AudioContext without sampleRate option, resume when suspended, source -> GainNode(outputGain) -> destination, rejects with `PlaybackBusyError` while busy, logs `[playback] start` / `[playback] ended`), `toPlaybackBuffer` (48 kHz mono, no resampler).
+  - `src/main.ts`, `index.html`: temporary page with "Synthesis check", "BPF check (tuned A)", "Receiver taps check (tuned A)", "Play tuned A" and "Play tuned B" buttons.
+- Last automated results (after 7.1 code): typecheck exit 0; test exit 0 (15 files, 246 tests); build exit 0 (14 modules).
 - Installed: vite 8.3.8, typescript 5.9.3, vitest 5.1.1. `npm.cmd install` is already done.
 
 ## Git state
 
-- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit is c4b27d3. The 6.3 changes (code and browser result docs) are uncommitted. The developer commits and pushes; the agent does not.
+- Branch `feat/am-receiver-m1`, origin `https://github.com/yucn-ee/rrl.git`. Last pushed commit is dc4479f. The 7.1 changes (code and browser result docs) and the 7.2 docs are uncommitted. The developer commits and pushes; the agent does not.
+- The remote branch `codex/game-prototype` exists and is not merged; do not fetch, merge or check it out without the developer's approval.
 - Collaboration: Codex works on `codex/*` branches and opens PRs into `feat/am-receiver-m1`; the developer merges.
 
 ## How to run
@@ -33,6 +37,7 @@
 Run from the project root. Use `npm.cmd`, not `npm`.
 
 - Dev server (the developer starts it manually): `npm.cmd run dev`, open the printed URL, open the browser console, click "Synthesis check", "BPF check (tuned A)" or "Receiver taps check (tuned A)". Each logs a summary object, then PASS, FAIL with reasons, or ERROR. The receiver check logs `[receiver-check]` (per-tap peak/min/max/mean/finite, `tapPeaks` linear and dBFS, `normalized` {steadyPeak, steadyPeakDbfs, fadePeak, fadePeakDbfs, gain}, informational `lpfMeanSteady` and `hpfMeanSteady`, BPF settings, userAgent), then `[receiver-check] PASS`, `[receiver-check] FAIL` with reasons, or `[receiver-check] ERROR`.
+- Playback: with the dev server running, click "Play tuned A" or "Play tuned B" (a click is needed for the browser to allow audio). The console shows `[playback] start` (audioBufferSampleRate 48000, audioContextSampleRate = device rate, durationExpectedMs) and `[playback] ended` (expectedMs, measuredMs). The page shows the same result JSON, or the error.
 - Tests: `npm.cmd run test`
 - Type check: `npm.cmd run typecheck`
 - Build: `npm.cmd run build`
@@ -50,12 +55,13 @@ Run from the project root. Use `npm.cmd`, not `npm`.
 - ACR and the real browser frequency response of the IIRFilterNode chain: task 10.3 (steady-state tone renders, compared with `getFrequencyResponse` and the analytic `sosResponse`). The 43.5 dB figure is still a TypeScript analytic value. The 6.1 peakRatio is not ACR.
 - Carrier and sideband positions: FFT check in task 10.1.
 - Spectrum view (12.1): no browser visual check yet; done in 12.2 by the developer.
-- Playback and listening (7.x), demodulation quality SINAD/NRE/THD (10.2), DIR (10.3). The 6.2 browser check only confirmed finite taps, BPF peak < 1, non-negative rectifier output and DC removal by the HPF.
+- Actual audio frequency and distortion of the demodulated tones (Task 10); 7.2 confirmed by ear only that A and B are steady tones and B is higher. Native sample-rate conversion for a device rate other than 48000 Hz has not been exercised (this device ran at 48000 Hz).
+- Demodulation quality SINAD/NRE/THD (10.2), DIR (10.3). The 6.2 browser check only confirmed finite taps, BPF peak < 1, non-negative rectifier output and DC removal by the HPF.
 - float32 effects between nodes versus the double-precision analytic model.
 
 ## Next task
 
-- 7.1 Implement `src/audio/player.ts` and Play buttons (not started). Wait for the developer's go-ahead.
+- 8 Checkpoint - Playback works (not started). Wait for the developer's go-ahead.
 
 ## Open items / risks
 

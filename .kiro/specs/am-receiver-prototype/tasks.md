@@ -99,15 +99,15 @@ The DSP chain is exercised first from a minimal page with console output. The sp
     - Done when: `npm run test` passes and the console shows per-tap peaks and a normalised output peak of -3 dBFS.
     - _Requirements: 5.1, 5.4, 10.2_
 
-- [ ] 7. Real audio playback
-  - [ ] 7.1 Implement `src/audio/player.ts` and Play buttons
+- [x] 7. Real audio playback
+  - [x] 7.1 Implement `src/audio/player.ts` and Play buttons
     - Live `AudioContext` created without a `sampleRate` option; `resume()` on click when suspended; `AudioBufferSourceNode` to `GainNode(outputGain)` to destination; the recovered `AudioBuffer` keeps `sampleRate` 48000; no custom resampler.
     - Log `audioBuffer.sampleRate` and `audioContext.sampleRate` at start and playback duration in ms on `ended`.
     - Add "Play tuned A" and "Play tuned B" buttons in `src/main.ts`.
     - Done when: `npm run typecheck` passes and the console shows both sample rates and the duration after playback.
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.7, 9.8_
 
-  - [ ] 7.2 Developer step: listening confirmation
+  - [x] 7.2 Developer step: listening confirmation
     - The developer starts the dev server manually (`npm run dev`), clicks Play for tuned A, and confirms the 1 kHz tone is audible; repeats for tuned B and confirms the 1.4 kHz tone.
     - Done when: the developer confirms both tones are audible and the console shows both sample rates and the duration.
     - _Requirements: 9.2, 9.4, 9.7_
