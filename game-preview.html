@@ -66,7 +66,7 @@
             <button class="art-control workshop-object" id="desk-note" type="button" aria-haspopup="dialog">
               <span>Read Granddad’s note</span>
             </button>
-            <button class="art-control bobo-character" id="bobo" type="button" aria-label="Greet Bobo" aria-controls="bobo-response" hidden></button>
+            <button class="art-control bobo-character" id="bobo" type="button" aria-label="Greet Bobo" aria-controls="bobo-response" hidden><span class="bobo-caption" aria-hidden="true" hidden></span></button>
           </div>
         </section>
 
@@ -98,7 +98,7 @@
               <div class="art-control round-control rotary" id="volume-dial">
                 <input id="volume" type="range" min="0" max="100" step="1" aria-label="Preview volume" aria-describedby="volume-help" disabled />
               </div>
-              <button class="bobo-character bobo-character--receiver" id="bobo-closeup" type="button" aria-label="Greet Bobo" aria-controls="bobo-response" hidden></button>
+              <button class="bobo-character bobo-character--receiver" id="bobo-closeup" type="button" aria-label="Greet Bobo" aria-controls="bobo-response" hidden><span class="bobo-caption" aria-hidden="true" hidden></span></button>
             </div>
           </div>
           <div class="receiver-controls">
@@ -130,23 +130,25 @@
           </div>
         </section>
 
-        <aside class="narration" aria-label="At the workbench">
-          <div class="dialogue-sheet" id="dialogue-sheet">
-            <div id="dialogue" aria-live="polite"></div>
-            <section id="free-narration" aria-labelledby="free-title" hidden>
-              <h2 id="free-title">The bench is yours.</h2>
-              <p>Sweep the AM band and switch filters whenever you like.</p>
-            </section>
-            <div id="bobo-response" role="status"></div>
+        <aside class="narration" id="story-reading" aria-label="At the workbench">
+          <div class="dialogue-sheet" id="dialogue-sheet" hidden>
+            <div id="dialogue" aria-live="polite" aria-atomic="true"></div>
           </div>
-          <div class="dialogue-actions">
-            <button class="text-action" id="dialogue-toggle" type="button" aria-expanded="true" aria-controls="dialogue-sheet">Hide dialogue</button>
-            <button class="text-action" id="transcript-open" type="button" aria-haspopup="dialog" hidden>Read transcript</button>
-            <button class="text-action chapter-action" id="chapter-action" type="button" hidden>
+          <div class="reading-tools">
+            <button class="ui-button ui-icon" id="dialogue-toggle" type="button" aria-label="Hide dialogue"
+              title="Hide dialogue" aria-expanded="false" aria-controls="dialogue-sheet">
+              <span id="dialogue-icon" aria-hidden="true">−</span>
+            </button>
+            <button class="ui-button" id="transcript-open" type="button" aria-haspopup="dialog" hidden>Transcript</button>
+            <button class="ui-button chapter-action" id="chapter-action" type="button" hidden>
               <span id="action-label"></span><span aria-hidden="true"> →</span>
             </button>
+            <button class="ui-button" id="dialogue-next" type="button" aria-controls="dialogue"
+              aria-keyshortcuts="Space" title="Continue (Space)" hidden>Continue <span aria-hidden="true">›</span></button>
           </div>
         </aside>
+        <div class="visually-hidden" id="bobo-response" role="status"></div>
+        <p class="free-welcome" id="free-narration" role="status" hidden>The bench is yours. Sweep the AM band and switch filters whenever you like.</p>
 
         <dialog class="transcript-reader" id="transcript-reader" aria-labelledby="transcript-title">
           <header>

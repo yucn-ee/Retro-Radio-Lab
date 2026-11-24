@@ -135,6 +135,7 @@ function enterMode(mode: Mode | undefined) {
   if (session) renderScene(session);
   else {
     objective.enterChapter(undefined);
+    narrative.reset();
     bobo.show(undefined);
   }
   modeSelection.show(mode);
