@@ -3,87 +3,117 @@ import { chapters, type ChapterId } from "./story";
 import type { Guidance } from "./story-guidance";
 
 const chapterTime = 1800;
-const objectiveTime = 4700;
 const completionTime = 1100;
-const fadeTime = 220;
-type Announcement = "chapter" | "objective" | "complete";
 
 export function mountObjectiveHud(onClue: () => void) {
   const hud = getElement("objective-hud");
-  const announcement = getElement("hud-announcement");
+  const chapterTitle = getElement("chapter-announcement");
   const toggle = getElement<HTMLButtonElement>("objective-toggle");
+  const toggleLabel = getElement("objective-toggle-label");
+  const copy = getElement("objective-copy");
   const detail = getElement("objective-detail");
+  const cluesToggle = getElement<HTMLButtonElement>("objective-clues-toggle");
   const objective = getElement("objective-text");
   const clue = getElement("story-clue");
   const showClue = getElement<HTMLButtonElement>("show-clue");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let guidance: Guidance | undefined;
-  let timer: number | undefined;
+  let collapsed = false;
+  let completing = false;
+  let chapterTimer: number | undefined;
+  let completionTimer: number | undefined;
+  let fade: Animation | undefined;
+  let targetText = "";
 
-  function clearAnnouncement() {
-    window.clearTimeout(timer);
-    announcement.textContent = "";
-    delete announcement.dataset.kind;
-    delete announcement.dataset.fading;
+  function setText(text: string) {
+    if (targetText === text) return;
+    targetText = text;
+    fade?.cancel();
+    const animate = !reducedMotion.matches && !collapsed && !hud.hidden;
+    function reveal() {
+      objective.textContent = text;
+      if (animate) fade = objective.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, easing: "ease-out" });
+    }
+    if (animate && objective.textContent && text) {
+      const outgoing = objective.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, fill: "forwards" });
+      fade = outgoing;
+      outgoing.onfinish = () => {
+        outgoing.cancel();
+        if (fade === outgoing) reveal();
+      };
+    } else reveal();
   }
 
-  function display(kind: Announcement, text: string, duration: number, next = clearAnnouncement) {
-    clearAnnouncement();
-    announcement.dataset.kind = kind;
-    announcement.textContent = text;
-    timer = window.setTimeout(() => {
-      announcement.dataset.fading = "";
-      timer = window.setTimeout(next, fadeTime);
-    }, duration - fadeTime);
+  function showClues(open: boolean) {
+    detail.hidden = !open;
+    cluesToggle.setAttribute("aria-expanded", String(open));
   }
 
-  function setExpanded(expanded: boolean) {
-    detail.hidden = !expanded;
-    toggle.setAttribute("aria-expanded", String(expanded));
+  function renderObjective() {
+    hud.hidden = !guidance && !completing;
+    hud.toggleAttribute("data-complete", completing);
+    copy.hidden = collapsed;
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+    toggle.setAttribute("aria-label", collapsed ? "Show current objective" : "Collapse current objective");
+    toggleLabel.textContent = collapsed ? (completing ? "✓ Complete" : "◎ Objective") : "−";
+    const hasClues = Boolean(guidance?.clue || guidance?.canReveal);
+    cluesToggle.hidden = completing || collapsed || !hasClues;
+    if (cluesToggle.hidden) showClues(false);
+
+    setText(completing ? "✓ Objective complete" : guidance?.objective ?? "");
+    if (clue.textContent !== (guidance?.clue ?? "")) clue.textContent = guidance?.clue ?? "";
+    const hadFocus = document.activeElement === showClue;
+    showClue.hidden = !guidance?.canReveal;
+    showClue.textContent = guidance?.clue ? "Show another clue" : "Show a clue";
+    if (showClue.hidden && hadFocus && guidance?.clue) clue.focus();
   }
 
-  function announceObjective() {
-    if (guidance && detail.hidden) display("objective", guidance.objective, objectiveTime);
-    else clearAnnouncement();
+  function announceChapter(chapter: ChapterId | undefined) {
+    window.clearTimeout(chapterTimer);
+    chapterTitle.getAnimations().forEach((animation) => animation.cancel());
+    chapterTitle.textContent = "";
+    if (!chapter) return;
+
+    const { kicker, title } = chapters[chapter];
+    chapterTitle.textContent = `${kicker} · ${title}`;
+    if (!reducedMotion.matches) {
+      chapterTitle.animate([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .85 }, { opacity: 0 }], chapterTime);
+    }
+    chapterTimer = window.setTimeout(() => { chapterTitle.textContent = ""; }, chapterTime);
   }
 
   toggle.addEventListener("click", () => {
-    if (detail.hidden && announcement.dataset.kind === "objective") clearAnnouncement();
-    setExpanded(detail.hidden);
+    collapsed = !collapsed;
+    renderObjective();
   });
+  cluesToggle.addEventListener("click", () => showClues(detail.hidden));
   hud.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || detail.hidden) return;
     event.preventDefault();
-    setExpanded(false);
-    toggle.focus();
+    showClues(false);
+    cluesToggle.focus();
   });
   showClue.addEventListener("click", onClue);
 
   return {
     enterChapter(chapter: ChapterId | undefined, completed = false) {
-      clearAnnouncement();
-      setExpanded(false);
+      window.clearTimeout(completionTimer);
+      showClues(false);
+      if (!chapter || chapter === "intro") collapsed = false;
       guidance = undefined;
-      hud.hidden = !chapter;
-      if (!chapter) return;
-
-      const { kicker, title } = chapters[chapter];
-      const announceChapter = () => display("chapter", `${kicker} · ${title}`, chapterTime, announceObjective);
-      if (completed) display("complete", "✓ Objective complete", completionTime, announceChapter);
-      else announceChapter();
+      completing = completed;
+      announceChapter(chapter);
+      renderObjective();
+      if (completing) {
+        completionTimer = window.setTimeout(() => {
+          completing = false;
+          renderObjective();
+        }, completionTime);
+      }
     },
     render(next: Guidance | undefined) {
-      const changed = guidance?.objective !== next?.objective;
       guidance = next;
-      toggle.hidden = !next;
-      if (!next) setExpanded(false);
-      if (objective.textContent !== (next?.objective ?? "")) objective.textContent = next?.objective ?? "";
-      if (clue.textContent !== (next?.clue ?? "")) clue.textContent = next?.clue ?? "";
-      const hadFocus = document.activeElement === showClue;
-      showClue.hidden = !next?.canReveal;
-      showClue.textContent = next?.clue ? "Show another clue" : "Show a clue";
-      if (showClue.hidden && hadFocus && next?.clue) clue.focus();
-      const kind = announcement.dataset.kind;
-      if (changed && kind !== "chapter" && kind !== "complete") announceObjective();
+      renderObjective();
     },
   };
 }

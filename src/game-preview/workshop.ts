@@ -28,7 +28,8 @@ export function mountWorkshop(cancelGestures: () => void) {
     menu.open = false;
     const closeUp = view === "radio";
     workshop.dataset.view = view;
-    room.hidden = closeUp;
+    // The close-up shares the workshop projection and only disables its bench controls.
+    room.inert = closeUp;
     radio.hidden = background.hidden = !closeUp;
     back.hidden = recallNote.hidden = assist.hidden = !closeUp;
     if (focus) (closeUp ? radioTitle : inspect).focus({ preventScroll: true });

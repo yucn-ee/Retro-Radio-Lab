@@ -30,22 +30,29 @@
 
       <section class="workshop" id="workshop" aria-labelledby="workshop-title" data-view="workshop" hidden>
         <h1 class="visually-hidden" id="workshop-title" tabindex="-1">Grandfather’s workshop</h1>
-        <svg class="room-backdrop" viewBox="0 0 1672 941" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <use href="#workshop-artwork" width="1672" height="941" />
-        </svg>
         <header class="scene-header">
           <section class="objective-hud" id="objective-hud" aria-label="Story objective" hidden>
-            <button class="ui-button ui-icon" id="objective-toggle" type="button" aria-label="Current objective"
-              title="Current objective" aria-expanded="false" aria-controls="objective-detail" hidden>
-              <span aria-hidden="true">◎</span>
-            </button>
-            <div class="hud-announcement" id="hud-announcement" role="status" aria-atomic="true"></div>
+            <div class="objective-card">
+              <div class="objective-copy" id="objective-copy">
+                <span class="objective-mark" aria-hidden="true">◎</span>
+                <div>
+                  <p class="objective-label">Current objective</p>
+                  <p id="objective-text" role="status" aria-atomic="true"></p>
+                </div>
+              </div>
+              <button class="objective-action" id="objective-clues-toggle" type="button" aria-label="Objective clues"
+                title="Objective clues" aria-expanded="false" aria-controls="objective-detail" hidden>?</button>
+              <button class="objective-action" id="objective-toggle" type="button" aria-label="Collapse current objective"
+                aria-expanded="true" aria-controls="objective-copy">
+                <span id="objective-toggle-label" aria-hidden="true">−</span>
+              </button>
+            </div>
             <div class="objective-detail" id="objective-detail" hidden>
-              <p id="objective-text"></p>
               <p class="story-clue" id="story-clue" role="status" tabindex="-1"></p>
               <button class="text-action clue-action" id="show-clue" type="button" aria-controls="story-clue" hidden>Show a clue</button>
             </div>
           </section>
+          <p class="chapter-announcement" id="chapter-announcement" role="status" aria-atomic="true"></p>
           <nav class="scene-actions" aria-label="Scene navigation">
             <button class="ui-button" id="return-workshop" type="button" aria-controls="workshop-scene" hidden>‹ Workshop</button>
             <button class="ui-button" id="receiver-assist-toggle" type="button" aria-expanded="false"
@@ -65,7 +72,7 @@
           <h2 class="visually-hidden" id="scene-title">Workshop view</h2>
           <div class="workshop-picture">
             <svg class="scene-art" viewBox="0 0 1672 941" role="img" aria-label="Grandfather’s illustrated repair bench under a desk lamp">
-              <use href="#workshop-artwork" width="1672" height="941" />
+              <use id="workshop-background-art" href="#workshop-artwork" width="1672" height="941" />
               <use id="workshop-receiver" href="#receiver-artwork" x="552" y="421" width="576" height="324" />
             </svg>
             <button class="art-control workshop-object" id="inspect-radio" type="button" aria-controls="radio">
@@ -133,7 +140,6 @@
                 <span id="tuned-label" hidden> · Tuned</span>
               </p>
             </div>
-            <button class="ui-button" id="read-farewell" type="button" hidden>Read farewell ›</button>
           </div>
           <span class="visually-hidden" id="power-status">Standby</span>
           <meter class="visually-hidden" id="signal-meter" min="0" max="100" value="0" aria-label="Preview signal strength"></meter>
@@ -149,6 +155,7 @@
               title="Hide dialogue" aria-expanded="false" aria-controls="dialogue-sheet">
               <span id="dialogue-icon" aria-hidden="true">−</span>
             </button>
+            <button class="ui-button" id="read-farewell" type="button" hidden>Read farewell ›</button>
             <button class="ui-button" id="transcript-open" type="button" aria-haspopup="dialog" hidden>Transcript</button>
             <button class="ui-button chapter-action" id="chapter-action" type="button" hidden>
               <span id="action-label"></span><span aria-hidden="true"> →</span>
