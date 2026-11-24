@@ -104,7 +104,7 @@ export function mountIllustrations() {
   tuned.id = "art-tuned";
 
   setHotspot("inspect-radio", [552, 429, 576, 302], false);
-  setHotspot("desk-note", [267, 755, 404, 127], false);
+  setHotspot("desk-note", [726, 746, 126, 94], false);
   // The same workshop coordinates apply to the backdrop, receiver, and Bobo.
   setHotspot("bobo", [326, 547, 226, 200], false);
   setHotspot("receiver-power", [146, 596, 128, 131]);

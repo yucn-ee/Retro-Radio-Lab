@@ -27,7 +27,9 @@ export function getGuidance(
       ? "Match the dial to Granddad’s note and watch for the tuning light."
       : "Look for Granddad’s folded note beside the receiver.";
     return {
-      objective: chapter === "tune" ? "Find Moonlight Radio." : "Bring Moonlight Radio back into tune.",
+      objective: chapter === "tune"
+        ? (noteRead ? "Find Moonlight Radio." : "Look for a station clue on the workbench.")
+        : "Bring Moonlight Radio back into tune.",
       target: clueLevel === 1 && !noteRead ? "note" : "tuning",
       clue: clueLevel === lastClue ? `Set the dial to ${moonlightFrequencyKhz} kHz.` : clueLevel ? nudge : undefined,
       canReveal,

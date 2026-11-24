@@ -27,6 +27,7 @@ let session: Session | undefined;
 let clueLevel = 0;
 let attempts = 0;
 let clueTimer: number | undefined;
+let idleNoteHint = false;
 
 const modeSelection = mountModeSelection(enterMode);
 const narrative = mountNarrative(advanceChapter);
@@ -90,13 +91,19 @@ function canRevealClue(): boolean {
 
 function scheduleClue() {
   window.clearTimeout(clueTimer);
-  if (canRevealClue()) clueTimer = window.setTimeout(revealClue, idleClueDelayMs);
+  if (canRevealClue()) {
+    clueTimer = window.setTimeout(() => {
+      idleNoteHint = true;
+      revealClue();
+    }, idleClueDelayMs);
+  }
 }
 
 function resetGuidance() {
   window.clearTimeout(clueTimer);
   clueLevel = 0;
   attempts = 0;
+  idleNoteHint = false;
 }
 
 function revealClue() {
@@ -111,6 +118,9 @@ function renderGuidance() {
   const guidance = active && getGuidance(active.chapter, active.radio, active.noteRead, clueLevel);
   objective.render(guidance);
   workshop.dataset.objective = guidance?.target ?? "";
+  workshopView.setNoteDiscovered(session?.noteRead ?? false);
+  const lookingForNote = active?.chapter === "tune" && !active.noteRead;
+  workshop.dataset.noteCue = lookingForNote ? (idleNoteHint ? "hint" : "subtle") : "";
 
   // A player who tuned with Narrow already selected can read the farewell at the set.
   farewell.hidden = active?.chapter !== "bobo" || !active.powered || !canAdvance(active.chapter, active.radio);

@@ -11,6 +11,7 @@ export function mountWorkshop(cancelGestures: () => void) {
   const inspect = getElement("inspect-radio");
   const back = getElement("return-workshop");
   const recallNote = getElement("recall-note");
+  let noteDiscovered = false;
   const radioTitle = getElement("radio-title");
   const menu = getElement<HTMLDetailsElement>("scene-menu");
   const controls = getElement("receiver-controls");
@@ -31,7 +32,8 @@ export function mountWorkshop(cancelGestures: () => void) {
     // The close-up shares the workshop projection and only disables its bench controls.
     room.inert = closeUp;
     radio.hidden = background.hidden = !closeUp;
-    back.hidden = recallNote.hidden = assist.hidden = !closeUp;
+    back.hidden = assist.hidden = !closeUp;
+    recallNote.hidden = !closeUp || !noteDiscovered;
     if (focus) (closeUp ? radioTitle : inspect).focus({ preventScroll: true });
   }
 
@@ -59,5 +61,14 @@ export function mountWorkshop(cancelGestures: () => void) {
     }
   });
 
-  return { reset: () => show("workshop", false) };
+  return {
+    reset() {
+      noteDiscovered = false;
+      show("workshop", false);
+    },
+    setNoteDiscovered(discovered: boolean) {
+      noteDiscovered = discovered;
+      recallNote.hidden = workshop.dataset.view !== "radio" || !discovered;
+    },
+  };
 }

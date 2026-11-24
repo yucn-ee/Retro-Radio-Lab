@@ -41,6 +41,7 @@ export function mountNarrative(onAdvance: () => void) {
   const sheet = getElement("dialogue-sheet");
   const toggle = getElement<HTMLButtonElement>("dialogue-toggle");
   const icon = getElement("dialogue-icon");
+  const toggleLabel = getElement("dialogue-toggle-label");
   const next = getElement<HTMLButtonElement>("dialogue-next");
   const action = getElement<HTMLButtonElement>("chapter-action");
   const actionLabel = getElement("action-label");
@@ -63,6 +64,7 @@ export function mountNarrative(onAdvance: () => void) {
     toggle.setAttribute("aria-label", open ? "Hide dialogue" : "Read dialogue");
     toggle.title = open ? "Hide dialogue" : "Read dialogue";
     icon.textContent = open ? "−" : "▤";
+    toggleLabel.hidden = open;
   }
 
   function renderPage() {
@@ -70,6 +72,7 @@ export function mountNarrative(onAdvance: () => void) {
     reading.dataset.speaker = line.speaker;
     dialogue.replaceChildren(renderLine(line));
     showDialogue(true);
+    sheet.scrollTop = 0;
   }
 
   function continueReading() {
