@@ -4,6 +4,7 @@ import { getElement } from "./dom";
 import { mountIllustrations } from "./illustrations";
 import { mountModeSelection, type Mode } from "./mode";
 import { mountNarrative } from "./narrative";
+import { mountObjectiveHud } from "./objective-hud";
 import { mountRadio } from "./radio";
 import { defaultRadioSettings, type RadioSettings } from "./radio-settings";
 import { canAdvance, chapters, moonlightFrequencyKhz, storyAdjustment, type ChapterId } from "./story";
@@ -28,7 +29,8 @@ let attempts = 0;
 let clueTimer: number | undefined;
 
 const modeSelection = mountModeSelection(enterMode);
-const narrative = mountNarrative(advanceChapter, revealClue);
+const narrative = mountNarrative(advanceChapter);
+const objective = mountObjectiveHud(revealClue);
 const bobo = mountBobo((greeted) => {
   if (session) narrative.renderBobo(greeted, session.mode === "story" ? session.chapter : undefined);
 });
@@ -107,7 +109,7 @@ function revealClue() {
 function renderGuidance() {
   const active = session?.mode === "story" ? session : undefined;
   const guidance = active && getGuidance(active.chapter, active.radio, active.noteRead, clueLevel);
-  narrative.renderGuidance(guidance);
+  objective.render(guidance);
   workshop.dataset.objective = guidance?.target ?? "";
 
   // A player who tuned with Narrow already selected can read the farewell at the set.
@@ -131,14 +133,18 @@ function enterMode(mode: Mode | undefined) {
   }
 
   if (session) renderScene(session);
-  else bobo.show(undefined);
+  else {
+    objective.enterChapter(undefined);
+    bobo.show(undefined);
+  }
   modeSelection.show(mode);
 }
 
-function renderScene(active: Session) {
+function renderScene(active: Session, completedObjective = false) {
   const chapter = active.mode === "story" ? active.chapter : undefined;
   workshop.dataset.chapter = chapter ?? "free";
   radio.render(active.radio, active.powered);
+  objective.enterChapter(chapter, completedObjective);
 
   if (chapter) narrative.renderStory(chapter);
   else narrative.renderFree();
@@ -156,6 +162,5 @@ function advanceChapter() {
   if (chapter === "intro") workshopView.reset();
   const powered = chapter === "tune" || (chapter !== "intro" && session.powered);
   session = { ...session, chapter, powered, radio: settings, noteRead: chapter !== "intro" && session.noteRead };
-  renderScene(session);
-  if (chapter !== "tune" && chapter !== "bobo") narrative.focusChapter();
+  renderScene(session, chapter === "tune" || chapter === "bobo" || chapter === "broadcast");
 }

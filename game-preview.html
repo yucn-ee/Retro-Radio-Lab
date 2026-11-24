@@ -34,12 +34,14 @@
           <use href="#workshop-artwork" width="1672" height="941" />
         </svg>
         <header class="scene-header">
-          <section class="objective-note" id="story-narration" aria-labelledby="chapter-title" hidden>
-            <p class="chapter-kicker eyebrow" id="chapter-kicker"></p>
-            <h2 id="chapter-title" tabindex="-1"></h2>
-            <div id="story-controls">
-              <p class="objective-label">Current objective</p>
-              <p class="objective" id="objective-text" role="status"></p>
+          <section class="objective-hud" id="objective-hud" aria-label="Story objective" hidden>
+            <button class="ui-button ui-icon" id="objective-toggle" type="button" aria-label="Current objective"
+              title="Current objective" aria-expanded="false" aria-controls="objective-detail" hidden>
+              <span aria-hidden="true">◎</span>
+            </button>
+            <div class="hud-announcement" id="hud-announcement" role="status" aria-atomic="true"></div>
+            <div class="objective-detail" id="objective-detail" hidden>
+              <p id="objective-text"></p>
               <p class="story-clue" id="story-clue" role="status" tabindex="-1"></p>
               <button class="text-action clue-action" id="show-clue" type="button" aria-controls="story-clue" hidden>Show a clue</button>
             </div>
