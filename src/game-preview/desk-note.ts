@@ -15,8 +15,8 @@ export function mountDeskNote(onRead: () => void) {
   function showPhotograph(show: boolean) {
     front.hidden = flip.hidden = show;
     photo.hidden = !show;
-    title.textContent = show ? "Granddad’s photograph" : "Granddad’s note";
-    back.textContent = show ? "‹ Note" : "‹ Back";
+    title.textContent = show ? "Granddad’s photograph" : "Granddad’s notebook";
+    back.textContent = show ? "‹ Notebook" : "‹ Back";
   }
 
   function goBack() {
@@ -50,7 +50,7 @@ export function mountDeskNote(onRead: () => void) {
     onRead();
   }
 
-  getElement("desk-note").addEventListener("click", open);
+  getElement("workshop-notebook").addEventListener("click", open);
   getElement("recall-note").addEventListener("click", open);
   onBackdropClick(reader, goBack);
 }

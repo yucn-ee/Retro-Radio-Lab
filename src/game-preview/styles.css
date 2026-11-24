@@ -118,8 +118,11 @@ button, label { cursor: pointer; }
   --ui-motion: 220ms ease;
   --reading-space: clamp(10.5rem, 19dvh, 12rem);
   --reading-bottom: max(var(--safe-bottom), clamp(1rem, 2.5dvh, 1.65rem));
-  --desk-space: clamp(3rem, 11.5dvh, 5.75rem);
+  /* The painted book ends 56 image units above the lower edge of the artwork. */
+  --desk-space: max(clamp(3rem, 11.5dvh, 5.75rem), calc(var(--reading-bottom) + 8.75rem - 56 * 100cqw / 1672));
   --receiver-tools-space: 5.75rem;
+  --receiver-tool-clearance: 4rem;
+  --receiver-drop-target: 5.5dvh;
   --receiver-top: calc(var(--safe-top) + 6rem);
   --receiver-width: min(52vw, 61.25rem);
   --bobo-side: clamp(6rem, 10.5vw, 12rem);
@@ -145,8 +148,63 @@ button, label { cursor: pointer; }
   overflow: clip;
 }
 
-.workshop[data-view="radio"] :is(#workshop-receiver, #inspect-radio, #desk-note, #bobo) {
+.workshop[data-view="radio"] :is(#workshop-receiver, #inspect-radio, #workshop-notebook, #bobo) {
   visibility: hidden;
+}
+
+.workshop[data-prologue] :is(.scene-header, .narration, .free-welcome) {
+  display: none;
+}
+
+.prologue {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: radial-gradient(ellipse at 50% 49%, #33233ed9 0%, #35283d94 53%, #3a29444d 100%);
+  color: #fff1d9;
+}
+
+.prologue-start {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: center;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.prologue-copy {
+  display: grid;
+  justify-items: center;
+  gap: clamp(.5rem, 1.5dvh, 1rem);
+  text-shadow: 0 .12rem .7rem #2d203b;
+}
+
+.prologue-kicker {
+  color: #f4d3a0;
+  font: 600 clamp(.85rem, 1.3vw, 1.1rem)/1.25 var(--heading);
+  letter-spacing: .23em;
+  text-transform: uppercase;
+}
+
+.prologue-title { font: 500 clamp(2.5rem, 6.25vw, 5.3rem)/1.1 var(--heading); }
+.prologue-hint { margin-block-start: .45rem; font-size: clamp(.88rem, 1.35vw, 1.05rem); }
+.prologue-start:focus-visible { outline: 0; }
+.prologue-start:focus-visible .prologue-hint { text-decoration: underline; text-underline-offset: .35em; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .workshop[data-prologue] .scene { animation: prologue-reveal 540ms ease-out both; }
+  .prologue-copy { animation: prologue-reveal 680ms ease-out both; }
+}
+
+@keyframes prologue-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .scene-header {
@@ -235,17 +293,24 @@ button, label { cursor: pointer; }
 }
 
 .receiver-frame {
-  /* Keep equal insets even when device safe areas are asymmetric. Bobo is out of flow. */
+  /* The drop uses the space below the stage plus the unused part of the tools band. */
+  --receiver-padding-end: 0px;
+  --receiver-pad-share: .5;
   position: absolute;
   inset: var(--receiver-top) var(--centered-gutter) calc(var(--reading-space) + var(--receiver-tools-space));
   display: grid;
   place-items: center;
+  padding-block-end: var(--receiver-padding-end);
   container-type: size;
 }
 
 .receiver-stage {
+  --receiver-stage-width: min(100cqw, calc(100cqh * 1672 / 941), var(--receiver-width));
+  --receiver-floor: calc((100cqh - var(--receiver-stage-width) * 941 / 1672) * var(--receiver-pad-share) + var(--receiver-padding-end));
+  --receiver-available-drop: calc(var(--receiver-floor) + var(--receiver-tools-space) - var(--receiver-tool-clearance));
   position: relative;
-  width: min(100cqw, calc(100cqh * 1672 / 941), var(--receiver-width));
+  width: var(--receiver-stage-width);
+  translate: 0 clamp(0px, var(--receiver-available-drop), var(--receiver-drop-target));
   pointer-events: auto;
 }
 
@@ -285,56 +350,35 @@ button, label { cursor: pointer; }
   opacity: 0;
   pointer-events: none;
 }
-#desk-note { border-radius: .18rem; }
+#workshop-notebook { pointer-events: none; }
 
-.desk-note-paper {
+.notebook-hit {
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  filter: drop-shadow(.08rem .16rem .14rem #55334486);
+  /* The open cover and pages share this outline in the desktop and mobile illustrations. */
+  clip-path: polygon(1% 91%, 20% 12%, 32% 2%, 43% 3%, 58% 17%, 68% 7%, 77% 5%,
+    97% 16%, 100% 30%, 92% 96%, 47% 100%, 1% 99%);
+  background: #fff0bc;
+  opacity: 0;
+  mix-blend-mode: screen;
+  pointer-events: auto;
+  transition: opacity var(--ui-motion);
 }
 
-.desk-note-paper::before,
-.desk-note-paper::after {
-  content: "";
-  position: absolute;
-}
-
-.desk-note-paper::before {
-  inset: 0;
-  clip-path: polygon(5% 9%, 85% 0, 99% 14%, 97% 94%, 1% 100%);
-  background: linear-gradient(142deg, #ffebc9 35%, #e0b491), url("./surface-grain.webp") center / 11rem;
-  background-blend-mode: multiply;
-}
-
-.desk-note-paper::after {
-  inset: 28% 21% 25% 18%;
-  background:
-    linear-gradient(90deg, #76526b 72%, transparent 72%) 0 0 / 100% 9% no-repeat,
-    linear-gradient(90deg, #76526b 49%, transparent 49%) 0 96% / 100% 9% no-repeat,
-    linear-gradient(90deg, #76526b 87%, transparent 87%) 0 48% / 100% 9% no-repeat;
-  opacity: .52;
-  transform: skewY(-5deg);
-}
-
-#desk-note .workshop-label {
-  bottom: 50%;
-  right: calc(100% + .35rem);
-  left: auto;
-  translate: 0 50%;
-  max-width: min(13rem, 50vw);
-}
+#workshop-notebook .workshop-label { bottom: 12%; }
 
 .workshop-object:is(:hover, :focus-visible) > .workshop-label,
 .workshop[data-objective="power"] #inspect-radio .workshop-label,
-.workshop[data-note-cue="hint"] #desk-note .workshop-label { opacity: 1; }
+.workshop[data-note-cue="hint"] #workshop-notebook .workshop-label { opacity: 1; }
 
-#desk-note:is(:hover, :focus-visible) .desk-note-paper,
-.workshop[data-note-cue="hint"] #desk-note .desk-note-paper {
-  filter: drop-shadow(.08rem .16rem .14rem #55334486) drop-shadow(0 0 .25rem #ffe5b2a6);
-}
+.workshop[data-note-cue="subtle"] .notebook-hit { opacity: .15; }
+#workshop-notebook:is(:hover, :focus-visible) .notebook-hit,
+.workshop[data-note-cue="hint"] .notebook-hit { opacity: .3; }
+#workshop-notebook:focus-visible { outline: 0; }
+#workshop-notebook:focus-visible .workshop-label { text-decoration: underline; text-underline-offset: .16em; }
 
-.workshop[data-note-cue="subtle"] .desk-note-paper { filter: drop-shadow(.08rem .16rem .14rem #55334486) brightness(1.085); }
+.workshop[data-view="radio"] .notebook-hit,
+.workshop[data-prologue] .notebook-hit { pointer-events: none; }
 
 @media (hover: none) {
   #inspect-radio .workshop-label { opacity: 1; }
@@ -752,10 +796,16 @@ button, label { cursor: pointer; }
 
   .workshop-picture .scene-art { mask-image: linear-gradient(transparent, #000 10% 96%, transparent); }
 
+  .workshop { --receiver-drop-target: 3.25dvh; }
   .receiver-frame {
+    --receiver-padding-end: clamp(.5rem, 5dvh, 3rem);
+    --receiver-pad-share: 0;
     align-items: end;
-    padding-block-end: clamp(.5rem, 5dvh, 3rem);
   }
+}
+
+@media (min-width: 621px) and (max-aspect-ratio: 6/5) {
+  .workshop-picture { top: calc(52% - .5rem); }
 }
 
 @media (max-width: 1100px) {
@@ -763,6 +813,10 @@ button, label { cursor: pointer; }
     --receiver-width: min(65vw, 48rem);
     --bobo-side: clamp(5.75rem, 13vw, 9rem);
   }
+}
+
+@media (max-width: 950px) {
+  .workshop { --receiver-tool-clearance: 6.625rem; }
 }
 
 @media (max-width: 780px) and (max-aspect-ratio: 6/5) {
@@ -785,14 +839,19 @@ button, label { cursor: pointer; }
   .workshop {
     --receiver-width: min(75vw, calc(100vw - 6rem));
     --receiver-tools-space: 8.25rem;
+    --receiver-tool-clearance: 8rem;
+    --receiver-drop-target: 1.5dvh;
     --reading-space: clamp(12rem, 24dvh, 13.5rem);
     --bobo-side: clamp(2.75rem, calc(12.5vw - .3rem), 4.25rem);
     --bobo-gap: .2rem;
   }
 
-  .workshop:has(#receiver-developer:not([hidden])) { --receiver-tools-space: 9.5rem; }
+  .workshop:has(#receiver-developer:not([hidden])) {
+    --receiver-tools-space: 9.5rem;
+    --receiver-tool-clearance: 9.5rem;
+  }
 
-  .receiver-frame { padding-block-end: .35rem; }
+  .receiver-frame { --receiver-padding-end: .35rem; }
 
   .receiver-controls {
     display: grid;

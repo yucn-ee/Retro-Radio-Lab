@@ -5,6 +5,7 @@ import { mountIllustrations } from "./illustrations";
 import { mountModeSelection, type Mode } from "./mode";
 import { mountNarrative } from "./narrative";
 import { mountObjectiveHud } from "./objective-hud";
+import { mountPrologue } from "./prologue";
 import { mountRadio } from "./radio";
 import { defaultRadioSettings, type RadioSettings } from "./radio-settings";
 import { canAdvance, chapters, moonlightFrequencyKhz, storyAdjustment, type ChapterId } from "./story";
@@ -30,6 +31,7 @@ let clueTimer: number | undefined;
 let idleNoteHint = false;
 
 const modeSelection = mountModeSelection(enterMode);
+const prologue = mountPrologue();
 const narrative = mountNarrative(advanceChapter);
 const objective = mountObjectiveHud(revealClue);
 const bobo = mountBobo((greeted) => {
@@ -142,13 +144,17 @@ function enterMode(mode: Mode | undefined) {
       session = undefined;
   }
 
+  modeSelection.show(mode);
+  if (session?.mode === "story" && prologue.showOnce(() => {
+    if (session?.mode === "story") renderScene(session);
+  })) return;
+
   if (session) renderScene(session);
   else {
     objective.enterChapter(undefined);
     narrative.reset();
     bobo.show(undefined);
   }
-  modeSelection.show(mode);
 }
 
 function renderScene(active: Session, completedObjective = false) {

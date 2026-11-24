@@ -58,7 +58,7 @@
             <button class="ui-button" id="receiver-assist-toggle" type="button" aria-expanded="false"
               aria-controls="receiver-controls" hidden>Controls</button>
             <button class="ui-button ui-icon" id="recall-note" type="button" aria-haspopup="dialog"
-              aria-label="Revisit Granddad’s note" title="Revisit Granddad’s note" hidden><span aria-hidden="true">✉</span></button>
+              aria-label="Revisit Granddad’s notebook" title="Revisit Granddad’s notebook" hidden><span aria-hidden="true">✉</span></button>
             <details class="scene-menu" id="scene-menu">
               <summary class="ui-button ui-icon" aria-label="Scene menu" title="Scene menu"><span aria-hidden="true">☰</span></summary>
               <div class="scene-menu-items">
@@ -78,9 +78,10 @@
             <button class="art-control workshop-object" id="inspect-radio" type="button" aria-controls="radio">
               <span class="workshop-label">Inspect receiver <span aria-hidden="true">→</span></span>
             </button>
-            <button class="art-control workshop-object" id="desk-note" type="button" aria-haspopup="dialog">
-              <span class="desk-note-paper" aria-hidden="true"></span>
-              <span class="workshop-label">Read Granddad’s note</span>
+            <button class="art-control workshop-object" id="workshop-notebook" type="button" aria-haspopup="dialog"
+              aria-label="Read Granddad’s notebook">
+              <span class="notebook-hit" aria-hidden="true"></span>
+              <span class="workshop-label" aria-hidden="true">Read Granddad’s notebook</span>
             </button>
             <button class="art-control bobo-character" id="bobo" type="button" aria-label="Greet Bobo" aria-controls="bobo-response" hidden><span class="bobo-caption" aria-hidden="true" hidden></span></button>
           </div>
@@ -168,6 +169,17 @@
         <div class="visually-hidden" id="bobo-response" role="status"></div>
         <p class="free-welcome" id="free-narration" role="status" hidden>The bench is yours. Sweep the AM band and switch filters whenever you like.</p>
 
+        <section class="prologue" id="story-prologue" aria-labelledby="prologue-title" hidden>
+          <button class="prologue-start" id="prologue-start" type="button"
+            aria-labelledby="prologue-kicker prologue-title" aria-describedby="prologue-hint">
+            <span class="prologue-copy">
+              <span class="prologue-kicker" id="prologue-kicker"></span>
+              <span class="prologue-title" id="prologue-title"></span>
+              <span class="prologue-hint" id="prologue-hint">Click or tap anywhere to begin</span>
+            </span>
+          </button>
+        </section>
+
         <dialog class="transcript-reader" id="transcript-reader" aria-labelledby="transcript-title">
           <header>
             <h2 id="transcript-title">The farewell broadcast</h2>
@@ -178,7 +190,7 @@
 
         <dialog class="note-reader" id="note-reader" aria-labelledby="note-title">
           <div class="note-paper">
-            <h2 id="note-title">Granddad’s note</h2>
+            <h2 id="note-title">Granddad’s notebook</h2>
             <div id="note-front">
               <p class="note-ink" id="note-clue">Moonlight Radio <span id="note-frequency"></span></p>
               <p class="eyebrow">1978</p>

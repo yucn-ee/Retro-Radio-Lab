@@ -6,7 +6,8 @@ import signalNeedleUrl from "./assets/v2/signal_meter_needle.png";
 import tunedOnUrl from "./assets/v2/tuned_on.png";
 import tuningMarkerUrl from "./assets/v2/tuning_knob_marker.png";
 import volumeMarkerUrl from "./assets/v2/volume_knob_marker.png";
-import workshopUrl from "./assets/v2/workshop_bg.png";
+import workshopMobileUrl from "./assets/v2/workshop_bg.png";
+import workshopDesktopUrl from "./assets/v2/workshop_bg2.png";
 import { maxDialAngle } from "./dial-gesture";
 import { getElement } from "./dom";
 import { dial, type RadioSettings } from "./radio-settings";
@@ -66,7 +67,14 @@ function rotate(element: SVGGElement, degrees: number, [x, y]: readonly [number,
 }
 
 export function mountIllustrations() {
-  document.querySelector("#workshop-art")?.setAttribute("href", workshopUrl);
+  const workshopArt = document.querySelector<SVGImageElement>("#workshop-art");
+  if (!workshopArt) throw new Error("Game preview is missing #workshop-art");
+  const mobileWorkshop = window.matchMedia("(max-width: 620px)");
+  const updateWorkshopBackground = () => {
+    workshopArt.setAttribute("href", mobileWorkshop.matches ? workshopMobileUrl : workshopDesktopUrl);
+  };
+  updateWorkshopBackground();
+  mobileWorkshop.addEventListener("change", updateWorkshopBackground);
   const artwork = document.querySelector<SVGSymbolElement>("#receiver-artwork");
   if (!artwork) throw new Error("Game preview is missing #receiver-artwork");
   svg("image", { href: receiverUrl, width: receiver[0], height: receiver[1] }, artwork);
@@ -104,7 +112,8 @@ export function mountIllustrations() {
   tuned.id = "art-tuned";
 
   setHotspot("inspect-radio", [552, 429, 576, 302], false);
-  setHotspot("desk-note", [726, 746, 126, 94], false);
+  // Both illustrations place the book on the same part of the bench.
+  setHotspot("workshop-notebook", [251, 750, 428, 135], false);
   // The same workshop coordinates apply to the backdrop, receiver, and Bobo.
   setHotspot("bobo", [326, 547, 226, 200], false);
   setHotspot("receiver-power", [146, 596, 128, 131]);

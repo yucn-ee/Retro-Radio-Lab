@@ -24,11 +24,11 @@ export function getGuidance(
   const canReveal = clueLevel < lastClue;
   if (adjustment === "station") {
     const nudge = noteRead
-      ? "Match the dial to Granddad’s note and watch for the tuning light."
-      : "Look for Granddad’s folded note beside the receiver.";
+      ? "Match the dial to Granddad’s notebook and watch for the tuning light."
+      : "Look for the open notebook beside the receiver.";
     return {
       objective: chapter === "tune"
-        ? (noteRead ? "Find Moonlight Radio." : "Look for a station clue on the workbench.")
+        ? (noteRead ? "Find Moonlight Radio." : "Check Granddad’s notebook.")
         : "Bring Moonlight Radio back into tune.",
       target: clueLevel === 1 && !noteRead ? "note" : "tuning",
       clue: clueLevel === lastClue ? `Set the dial to ${moonlightFrequencyKhz} kHz.` : clueLevel ? nudge : undefined,

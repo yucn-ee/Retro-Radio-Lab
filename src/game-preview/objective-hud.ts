@@ -102,7 +102,7 @@ export function mountObjectiveHud(onClue: () => void) {
       if (!chapter || chapter === "intro") collapsed = false;
       guidance = undefined;
       completing = completed;
-      announceChapter(chapter);
+      announceChapter(chapter === "intro" ? undefined : chapter);
       renderObjective();
       if (completing) {
         completionTimer = window.setTimeout(() => {
