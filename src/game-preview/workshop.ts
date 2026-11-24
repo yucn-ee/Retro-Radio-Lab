@@ -12,29 +12,51 @@ export function mountWorkshop(cancelGestures: () => void) {
   const back = getElement("return-workshop");
   const recallNote = getElement("recall-note");
   const radioTitle = getElement("radio-title");
+  const menu = getElement<HTMLDetailsElement>("scene-menu");
+  const controls = getElement("receiver-controls");
+  const assist = getElement<HTMLButtonElement>("receiver-assist-toggle");
+  getElement("receiver-developer").hidden = new URLSearchParams(window.location.search).get("dev") !== "1";
+
+  function showControls(open: boolean) {
+    cancelGestures();
+    controls.hidden = !open;
+    assist.setAttribute("aria-expanded", String(open));
+  }
 
   function show(view: View, focus = true) {
-    cancelGestures();
+    showControls(false);
+    menu.open = false;
     const closeUp = view === "radio";
     workshop.dataset.view = view;
     room.hidden = closeUp;
     radio.hidden = background.hidden = !closeUp;
-    back.hidden = recallNote.hidden = !closeUp;
+    back.hidden = recallNote.hidden = assist.hidden = !closeUp;
     if (focus) (closeUp ? radioTitle : inspect).focus({ preventScroll: true });
   }
 
   inspect.addEventListener("click", () => show("radio"));
   back.addEventListener("click", () => show("workshop"));
+  assist.addEventListener("click", () => {
+    menu.open = false;
+    showControls(controls.hidden);
+  });
   onBackdropClick(background, () => show("workshop"));
   window.addEventListener("resize", cancelGestures);
   document.addEventListener("keydown", (event) => {
-    if (event.defaultPrevented || event.key !== "Escape" || workshop.hidden || workshop.dataset.view !== "radio") return;
-    if (event.target instanceof Element && event.target.closest("dialog[open]")) return;
-    show("workshop");
+    if (event.defaultPrevented || event.key !== "Escape" || workshop.hidden || document.querySelector("dialog[open]")) return;
+    if (menu.open) {
+      event.preventDefault();
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    } else if (!controls.hidden) {
+      event.preventDefault();
+      showControls(false);
+      assist.focus();
+    } else if (workshop.dataset.view === "radio") {
+      event.preventDefault();
+      show("workshop");
+    }
   });
 
-  return {
-    reset: () => show("workshop", false),
-    returnToWorkshop: () => show("workshop"),
-  };
+  return { reset: () => show("workshop", false) };
 }

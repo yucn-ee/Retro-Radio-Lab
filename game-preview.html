@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#393647" />
     <title>Ghosts in the Frequency · Retro Radio Lab</title>
   </head>
@@ -47,9 +47,17 @@
             </div>
           </section>
           <nav class="scene-actions" aria-label="Scene navigation">
-            <button class="text-action" id="return-workshop" type="button" aria-controls="workshop-scene" hidden>← Workshop</button>
-            <button class="text-action" id="recall-note" type="button" aria-haspopup="dialog" hidden>Read note</button>
-            <button class="text-action" id="back-to-modes" type="button">Modes</button>
+            <button class="ui-button" id="return-workshop" type="button" aria-controls="workshop-scene" hidden>‹ Workshop</button>
+            <button class="ui-button" id="receiver-assist-toggle" type="button" aria-expanded="false"
+              aria-controls="receiver-controls" hidden>Controls</button>
+            <button class="ui-button ui-icon" id="recall-note" type="button" aria-haspopup="dialog"
+              aria-label="Read note" title="Read note" hidden><span aria-hidden="true">✉</span></button>
+            <details class="scene-menu" id="scene-menu">
+              <summary class="ui-button ui-icon" aria-label="Scene menu" title="Scene menu"><span aria-hidden="true">☰</span></summary>
+              <div class="scene-menu-items">
+                <button class="ui-button" id="back-to-modes" type="button">Back to modes</button>
+              </div>
+            </details>
           </nav>
         </header>
 
@@ -101,33 +109,35 @@
               <button class="bobo-character bobo-character--receiver" id="bobo-closeup" type="button" aria-label="Greet Bobo" aria-controls="bobo-response" hidden><span class="bobo-caption" aria-hidden="true" hidden></span></button>
             </div>
           </div>
-          <div class="receiver-controls">
-            <div class="frequency-control">
-              <div class="fine-tuning">
-                <button class="text-action" id="tune-down" type="button" aria-label="Decrease frequency" disabled>−</button>
-                <span class="frequency-readout"><output id="frequency-value" for="frequency" aria-live="off">—</output> kHz</span>
-                <button class="text-action" id="tune-up" type="button" aria-label="Increase frequency" disabled>+</button>
+          <div class="receiver-tools">
+            <div class="receiver-controls" id="receiver-controls" aria-label="Receiver controls" role="group" hidden>
+              <div class="frequency-control">
+                <div class="fine-tuning">
+                  <button class="ui-button ui-icon" id="tune-down" type="button" aria-label="Decrease frequency" disabled>−</button>
+                  <span class="frequency-readout"><output id="frequency-value" for="frequency" aria-live="off">—</output> kHz</span>
+                  <button class="ui-button ui-icon" id="tune-up" type="button" aria-label="Increase frequency" disabled>+</button>
+                </div>
+                <p class="control-caption" id="tune-help">Turn the knob or use the arrow keys.</p>
               </div>
-              <p class="control-caption" id="tune-help">Turn the knob or use the arrow keys.</p>
+              <div class="mobile-filters" role="group" aria-label="Filter shortcuts">
+                <label class="ui-button" for="filter-wide">Wide</label>
+                <label class="ui-button" for="filter-medium">Med</label>
+                <label class="ui-button" for="filter-narrow">Narrow</label>
+              </div>
+              <p class="volume-readout">
+                <output id="volume-value" for="volume" aria-live="off">50</output>% volume
+                <span class="control-caption" id="volume-help">Turn the knob or use the arrow keys.</span>
+              </p>
+              <p class="control-caption" id="receiver-developer" hidden>
+                Audio unavailable · Simulated signal <strong id="signal-value">0%</strong>
+                <span id="tuned-label" hidden> · Tuned</span>
+              </p>
             </div>
-            <div class="mobile-filters" role="group" aria-label="Filter shortcuts">
-              <label for="filter-wide">Wide</label>
-              <label for="filter-medium">Med</label>
-              <label for="filter-narrow">Narrow</label>
-            </div>
-            <span class="visually-hidden" id="power-status">Standby</span>
-            <p class="volume-readout">
-              <output id="volume-value" for="volume" aria-live="off">50</output>% volume
-              <span class="control-caption" id="volume-help">Preview setting only. Audio unavailable.</span>
-            </p>
-            <div class="signal-readout">
-              <meter class="visually-hidden" id="signal-meter" min="0" max="100" value="0" aria-label="Simulated signal strength"></meter>
-              <span>Simulated signal <strong id="signal-value" aria-hidden="true">0%</strong></span>
-              <span id="tuned-label" hidden>Tuned</span>
-              <span class="visually-hidden" id="tuning-status" role="status"></span>
-              <button class="text-action" id="read-farewell" type="button" hidden>Read farewell →</button>
-            </div>
+            <button class="ui-button" id="read-farewell" type="button" hidden>Read farewell ›</button>
           </div>
+          <span class="visually-hidden" id="power-status">Standby</span>
+          <meter class="visually-hidden" id="signal-meter" min="0" max="100" value="0" aria-label="Preview signal strength"></meter>
+          <span class="visually-hidden" id="tuning-status" role="status"></span>
         </section>
 
         <aside class="narration" id="story-reading" aria-label="At the workbench">
@@ -153,7 +163,7 @@
         <dialog class="transcript-reader" id="transcript-reader" aria-labelledby="transcript-title">
           <header>
             <h2 id="transcript-title">The farewell broadcast</h2>
-            <form method="dialog"><button class="text-action" id="transcript-close" type="submit">Close</button></form>
+            <form method="dialog"><button class="text-action" id="transcript-close" type="submit">‹ Back</button></form>
           </header>
           <div id="transcript-copy" role="region" aria-label="Farewell transcript" tabindex="0" autofocus></div>
         </dialog>
@@ -168,8 +178,8 @@
             <figure id="note-photo" hidden><figcaption>The yard · 1978</figcaption></figure>
           </div>
           <div class="note-actions">
-            <button class="text-action" id="flip-note" type="button" aria-controls="note-front note-photo" hidden>View photograph</button>
-            <form method="dialog"><button class="text-action" id="dismiss-note" autofocus>Put note down</button></form>
+            <button class="ui-button" id="flip-note" type="button" aria-controls="note-front note-photo" hidden>View photograph</button>
+            <button class="ui-button" id="dismiss-note" type="button" autofocus>‹ Back</button>
           </div>
         </dialog>
       </section>

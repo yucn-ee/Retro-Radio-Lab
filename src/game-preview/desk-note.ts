@@ -3,19 +3,28 @@ import photograph from "./bobo-1978.webp";
 import { getElement } from "./dom";
 import { moonlightFrequencyKhz } from "./story";
 
-export function mountDeskNote(onRead: () => void, returnToWorkshop: () => void) {
+export function mountDeskNote(onRead: () => void) {
   const reader = getElement<HTMLDialogElement>("note-reader");
   const front = getElement("note-front");
-  const back = getElement("note-photo");
+  const photo = getElement("note-photo");
   const flip = getElement<HTMLButtonElement>("flip-note");
-  const recall = getElement("recall-note");
-  let openedFromReceiver = false;
+  const back = getElement<HTMLButtonElement>("dismiss-note");
+  const title = getElement("note-title");
   getElement("note-frequency").textContent = `— ${moonlightFrequencyKhz} AM`;
 
   function showPhotograph(show: boolean) {
-    front.hidden = show;
-    back.hidden = !show;
-    flip.textContent = show ? "Read note" : "View photograph";
+    front.hidden = flip.hidden = show;
+    photo.hidden = !show;
+    title.textContent = show ? "Granddad’s photograph" : "Granddad’s note";
+    back.textContent = show ? "‹ Note" : "‹ Back";
+  }
+
+  function goBack() {
+    if (photo.hidden) reader.close();
+    else {
+      showPhotograph(false);
+      flip.focus({ preventScroll: true });
+    }
   }
 
   const image = document.createElement("img");
@@ -23,21 +32,25 @@ export function mountDeskNote(onRead: () => void, returnToWorkshop: () => void) 
   image.decoding = "async";
   image.src = photograph;
   image.alt = "A kitten curled near Granddad’s receiver in the yard.";
-  back.prepend(image);
-  flip.hidden = false;
-  flip.addEventListener("click", () => showPhotograph(back.hidden));
+  photo.prepend(image);
 
-  function open(event: MouseEvent) {
-    openedFromReceiver = event.currentTarget === recall;
+  flip.addEventListener("click", () => {
+    showPhotograph(true);
+    back.focus({ preventScroll: true });
+  });
+  back.addEventListener("click", goBack);
+  reader.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    goBack();
+  });
+
+  function open() {
     showPhotograph(false);
     reader.showModal();
     onRead();
   }
 
   getElement("desk-note").addEventListener("click", open);
-  recall.addEventListener("click", open);
-  onBackdropClick(reader, () => {
-    reader.close();
-    if (openedFromReceiver) returnToWorkshop();
-  });
+  getElement("recall-note").addEventListener("click", open);
+  onBackdropClick(reader, goBack);
 }

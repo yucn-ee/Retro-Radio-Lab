@@ -62,7 +62,7 @@ const workshopView = mountWorkshop(radio.cancelGestures);
 mountDeskNote(() => {
   if (session && !session.noteRead) session = { ...session, noteRead: true };
   renderGuidance();
-}, workshopView.returnToWorkshop);
+});
 
 noteReader.addEventListener("close", scheduleClue);
 document.addEventListener("visibilitychange", scheduleClue);
