@@ -60,14 +60,15 @@ const workshopView = mountWorkshop(radio.cancelGestures);
 mountDeskNote(() => {
   if (session && !session.noteRead) session = { ...session, noteRead: true };
   renderGuidance();
-});
+}, workshopView.returnToWorkshop);
 
 noteReader.addEventListener("close", scheduleClue);
 document.addEventListener("visibilitychange", scheduleClue);
-powerSwitch.addEventListener("click", () => {
+powerSwitch.addEventListener("click", (event) => {
   if (!session) return;
   if (session.mode === "story" && session.chapter === "intro") {
     advanceChapter();
+    if (event.detail === 0) radio.focusDial();
     return;
   }
   radio.cancelGestures();
@@ -156,11 +157,5 @@ function advanceChapter() {
   const powered = chapter === "tune" || (chapter !== "intro" && session.powered);
   session = { ...session, chapter, powered, radio: settings, noteRead: chapter !== "intro" && session.noteRead };
   renderScene(session);
-  if (chapter === "tune") {
-    radio.focusDial();
-  } else if (chapter === "bobo") {
-    bobo.focus();
-  } else {
-    narrative.focusChapter();
-  }
+  if (chapter !== "tune" && chapter !== "bobo") narrative.focusChapter();
 }

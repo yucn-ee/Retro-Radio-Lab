@@ -106,7 +106,7 @@ export function mountIllustrations() {
   setHotspot("inspect-radio", [552, 429, 576, 302], false);
   setHotspot("desk-note", [267, 755, 404, 127], false);
   // The same workshop coordinates apply to the backdrop, receiver, and Bobo.
-  setHotspot("bobo", [376, 591, 176, 156], false);
+  setHotspot("bobo", [326, 547, 226, 200], false);
   setHotspot("receiver-power", [146, 596, 128, 131]);
   setHotspot("tune-scale", [scaleLeft, 247, scaleRight - scaleLeft, 149]);
   setHotspot("dial", [1059, 495, 259, 262]);

@@ -68,7 +68,6 @@ function mountActor(button: HTMLButtonElement) {
 }
 
 export function mountBobo(onGreetingChange: (greeted: boolean) => void) {
-  const workshop = getElement("workshop");
   const workshopActor = mountActor(getElement("bobo"));
   const receiverActor = mountActor(getElement("bobo-closeup"));
   const actors = [workshopActor, receiverActor];
@@ -114,10 +113,6 @@ export function mountBobo(onGreetingChange: (greeted: boolean) => void) {
           if (greetingTimer === undefined) paint(pose);
         }, delay));
       }
-    },
-    focus() {
-      const actor = workshop.dataset.view === "radio" ? receiverActor : workshopActor;
-      actor.button.focus({ preventScroll: true });
     },
   };
 }

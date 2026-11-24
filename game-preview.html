@@ -34,6 +34,16 @@
           <use href="#workshop-artwork" width="1672" height="941" />
         </svg>
         <header class="scene-header">
+          <section class="objective-note" id="story-narration" aria-labelledby="chapter-title" hidden>
+            <p class="chapter-kicker eyebrow" id="chapter-kicker"></p>
+            <h2 id="chapter-title" tabindex="-1"></h2>
+            <div id="story-controls">
+              <p class="objective-label">Current objective</p>
+              <p class="objective" id="objective-text" role="status"></p>
+              <p class="story-clue" id="story-clue" role="status" tabindex="-1"></p>
+              <button class="text-action clue-action" id="show-clue" type="button" aria-controls="story-clue" hidden>Show a clue</button>
+            </div>
+          </section>
           <nav class="scene-actions" aria-label="Scene navigation">
             <button class="text-action" id="return-workshop" type="button" aria-controls="workshop-scene" hidden>← Workshop</button>
             <button class="text-action" id="recall-note" type="button" aria-haspopup="dialog" hidden>Read note</button>
@@ -58,6 +68,7 @@
           </div>
         </section>
 
+        <div class="radio-background" id="radio-background" aria-hidden="true" hidden></div>
         <section class="radio" id="radio" aria-labelledby="radio-title" data-powered="false" hidden>
           <h2 class="visually-hidden" id="radio-title" tabindex="-1">AM receiver</h2>
           <div class="receiver-frame">
@@ -118,37 +129,40 @@
         </section>
 
         <aside class="narration" aria-label="At the workbench">
-          <div class="narration-inner">
-            <section id="story-narration" aria-labelledby="chapter-title" hidden>
-              <p class="chapter-kicker eyebrow" id="chapter-kicker"></p>
-              <h2 class="narrative-title" id="chapter-title" tabindex="-1"></h2>
-              <div class="story-controls" id="story-controls">
-                <h3 class="eyebrow">Current objective</h3>
-                <p class="objective" id="objective-text" role="status"></p>
-                <p class="story-clue" id="story-clue" role="status" tabindex="-1"></p>
-                <button class="text-action clue-action" id="show-clue" type="button" aria-controls="story-clue" hidden>Show a clue</button>
-              </div>
-              <div class="dialogue" id="dialogue" role="region" aria-label="Dialogue" aria-live="polite" tabindex="0"></div>
-            </section>
+          <div class="dialogue-sheet" id="dialogue-sheet">
+            <div id="dialogue" aria-live="polite"></div>
             <section id="free-narration" aria-labelledby="free-title" hidden>
-              <p class="eyebrow">Free Mode</p>
-              <h2 class="narrative-title" id="free-title">The bench is yours.</h2>
+              <h2 id="free-title">The bench is yours.</h2>
               <p>Sweep the AM band and switch filters whenever you like.</p>
             </section>
-            <div class="bobo-response" id="bobo-response" role="status"></div>
+            <div id="bobo-response" role="status"></div>
+          </div>
+          <div class="dialogue-actions">
+            <button class="text-action" id="dialogue-toggle" type="button" aria-expanded="true" aria-controls="dialogue-sheet">Hide dialogue</button>
+            <button class="text-action" id="transcript-open" type="button" aria-haspopup="dialog" hidden>Read transcript</button>
             <button class="text-action chapter-action" id="chapter-action" type="button" hidden>
               <span id="action-label"></span><span aria-hidden="true"> →</span>
             </button>
           </div>
         </aside>
 
+        <dialog class="transcript-reader" id="transcript-reader" aria-labelledby="transcript-title">
+          <header>
+            <h2 id="transcript-title">The farewell broadcast</h2>
+            <form method="dialog"><button class="text-action" id="transcript-close" type="submit">Close</button></form>
+          </header>
+          <div id="transcript-copy" role="region" aria-label="Farewell transcript" tabindex="0" autofocus></div>
+        </dialog>
+
         <dialog class="note-reader" id="note-reader" aria-labelledby="note-title">
-          <h2 id="note-title">Granddad’s note</h2>
-          <div id="note-front">
-            <p class="note-ink" id="note-clue">Moonlight Radio <span id="note-frequency"></span></p>
-            <p class="eyebrow">1978</p>
+          <div class="note-paper">
+            <h2 id="note-title">Granddad’s note</h2>
+            <div id="note-front">
+              <p class="note-ink" id="note-clue">Moonlight Radio <span id="note-frequency"></span></p>
+              <p class="eyebrow">1978</p>
+            </div>
+            <figure id="note-photo" hidden><figcaption>The yard · 1978</figcaption></figure>
           </div>
-          <figure id="note-photo" hidden><figcaption>The yard · 1978</figcaption></figure>
           <div class="note-actions">
             <button class="text-action" id="flip-note" type="button" aria-controls="note-front note-photo" hidden>View photograph</button>
             <form method="dialog"><button class="text-action" id="dismiss-note" autofocus>Put note down</button></form>

@@ -29,6 +29,8 @@ export function mountNarrative(onAdvance: () => void, onClue: () => void) {
   const kicker = getElement("chapter-kicker");
   const title = getElement("chapter-title");
   const dialogue = getElement("dialogue");
+  const dialogueSheet = getElement("dialogue-sheet");
+  const dialogueToggle = getElement<HTMLButtonElement>("dialogue-toggle");
   const controls = getElement("story-controls");
   const objective = getElement("objective-text");
   const clue = getElement("story-clue");
@@ -36,9 +38,23 @@ export function mountNarrative(onAdvance: () => void, onClue: () => void) {
   const action = getElement<HTMLButtonElement>("chapter-action");
   const actionLabel = getElement("action-label");
   const boboResponse = getElement("bobo-response");
+  const transcript = getElement<HTMLDialogElement>("transcript-reader");
+  const transcriptOpen = getElement<HTMLButtonElement>("transcript-open");
+  const transcriptCopy = getElement("transcript-copy");
+
+  function showDialogue(open: boolean) {
+    dialogueSheet.hidden = !open;
+    dialogueToggle.setAttribute("aria-expanded", String(open));
+    dialogueToggle.textContent = open ? "Hide dialogue" : "Read dialogue";
+  }
 
   action.addEventListener("click", onAdvance);
   showClue.addEventListener("click", onClue);
+  dialogueToggle.addEventListener("click", () => showDialogue(dialogueSheet.hidden));
+  transcriptOpen.addEventListener("click", () => {
+    transcriptCopy.scrollTop = 0;
+    transcript.showModal();
+  });
 
   function renderGuidance(guidance: Guidance | undefined) {
     controls.hidden = !guidance;
@@ -59,14 +75,20 @@ export function mountNarrative(onAdvance: () => void, onClue: () => void) {
       story.hidden = false;
       kicker.textContent = entry.kicker;
       title.textContent = entry.title;
-      dialogue.replaceChildren(...entry.lines.filter(({ speaker }) => speaker !== "bobo").map(renderLine));
+      dialogue.replaceChildren(...entry.lines.filter(({ speaker }) => speaker === "player").map(renderLine));
+      const hostLines = entry.lines.filter(({ speaker }) => speaker === "host");
+      transcriptCopy.replaceChildren(...hostLines.map(renderLine));
+      transcriptOpen.hidden = hostLines.length === 0;
       actionLabel.textContent = entry.action ?? "";
       action.hidden = !entry.action;
+      showDialogue(true);
     },
     renderFree() {
       free.hidden = false;
       story.hidden = true;
-      action.hidden = true;
+      action.hidden = transcriptOpen.hidden = true;
+      dialogue.replaceChildren();
+      showDialogue(false);
     },
     renderGuidance,
     renderBobo(greeted: boolean, chapter?: ChapterId) {
@@ -74,9 +96,10 @@ export function mountNarrative(onAdvance: () => void, onClue: () => void) {
       const reaction = chapter === "ending" ? "Bobo twitches an ear and stays curled up." : "Bobo lifts a paw and smiles.";
       const text = greeted ? reaction : idle?.text;
       boboResponse.replaceChildren(...(text ? [renderLine({ speaker: "bobo", text })] : []));
+      if (greeted) showDialogue(true);
     },
     focusChapter() {
-      title.focus();
+      title.focus({ preventScroll: true });
     },
   };
 }
