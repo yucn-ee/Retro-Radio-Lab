@@ -1,0 +1,49 @@
+name: Deploy Illustrated UI to GitHub Pages
+
+on:
+  push:
+    branches:
+      - codex/illustrated-ui
+
+permissions:
+  contents: read
+
+concurrency:
+  group: illustrated-ui-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/codex/illustrated-ui'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build the game at the Pages project URL
+        run: |
+          npm run build -- --mode pages
+          cp dist/game-preview.html dist/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    if: github.ref == 'refs/heads/codex/illustrated-ui'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
