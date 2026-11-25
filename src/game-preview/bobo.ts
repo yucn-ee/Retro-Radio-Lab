@@ -67,10 +67,8 @@ function mountActor(button: HTMLButtonElement) {
   };
 }
 
-export function mountBobo(onGreetingChange: (greeted: boolean) => void) {
-  const workshopActor = mountActor(getElement("bobo"));
-  const receiverActor = mountActor(getElement("bobo-closeup"));
-  const actors = [workshopActor, receiverActor];
+export function mountBobo(onGreetingChange: (greeted: boolean) => void, actorIds = ["bobo", "bobo-closeup"]) {
+  const actors = actorIds.map((id) => mountActor(getElement(id)));
   const sceneTimers: number[] = [];
   let basePose: Pose | undefined;
   let greetingTimer: number | undefined;

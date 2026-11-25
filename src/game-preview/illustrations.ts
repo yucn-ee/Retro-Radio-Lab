@@ -66,7 +66,7 @@ function rotate(element: SVGGElement, degrees: number, [x, y]: readonly [number,
   element.setAttribute("transform", `rotate(${degrees} ${x} ${y})`);
 }
 
-export function mountIllustrations() {
+export function mountIllustrations({ positionSceneObjects = true } = {}) {
   const workshopArt = document.querySelector<SVGImageElement>("#workshop-art");
   if (!workshopArt) throw new Error("Game preview is missing #workshop-art");
   const mobileWorkshop = window.matchMedia("(max-width: 620px)");
@@ -111,11 +111,12 @@ export function mountIllustrations() {
   const tuned = sprite(artwork, tunedOnUrl, [1263, 1245], [475, 487, 305, 302], [609, 637, 39, 39]);
   tuned.id = "art-tuned";
 
-  setHotspot("inspect-radio", [552, 429, 576, 302], false);
-  // Both illustrations place the book on the same part of the bench.
-  setHotspot("workshop-notebook", [251, 750, 428, 135], false);
-  // The same workshop coordinates apply to the backdrop, receiver, and Bobo.
-  setHotspot("bobo", [326, 547, 226, 200], false);
+  if (positionSceneObjects) {
+    // Scene objects share the background's design coordinates.
+    setHotspot("inspect-radio", [552, 429, 576, 302], false);
+    setHotspot("workshop-notebook", [251, 750, 428, 135], false);
+    setHotspot("bobo", [326, 547, 226, 200], false);
+  }
   setHotspot("receiver-power", [146, 596, 128, 131]);
   setHotspot("tune-scale", [scaleLeft, 247, scaleRight - scaleLeft, 149]);
   setHotspot("dial", [1059, 495, 259, 262]);

@@ -1,121 +1,215 @@
 {
-  "schemaVersion": 1,
-  "coordinates": "Normalized x, y, width, height from each face's top-left. Rotary pivots are local to the control bounds.",
+  "scene": {
+    "size": [1672, 941],
+    "layouts": {
+      "a": {
+        "antenna": [0.0322967, 0.5164718, 0.1238038, 0.2784272],
+        "receiver": [0.1411483, 0.4283241, 0.3708134, 0.3708257],
+        "analyzer": [0.5215311, 0.3353029, 0.4210526, 0.463847],
+        "bobo": [0.4180622, 0.8012752, 0.0867225, 0.1365813],
+        "notebook": [0.1501196, 0.7970244, 0.2559809, 0.1434644]
+      },
+      "b": {
+        "antenna": [0.0520335, 0.4952179, 0.1238038, 0.2784272],
+        "receiver": [0.166866, 0.4368257, 0.3708134, 0.3708257],
+        "analyzer": [0.5299043, 0.2981084, 0.4210526, 0.463847],
+        "bobo": [0.5532297, 0.7885228, 0.090311, 0.1422327],
+        "notebook": [0.1501196, 0.7970244, 0.2559809, 0.1434644]
+      }
+    }
+  },
   "panels": {
     "antenna": {
       "standard": {
-        "size": [920, 239],
+        "size": [207, 262],
         "parts": {
-          "loop": [0.035, 0.055, 0.49, 0.89],
-          "orientation": [0.535, 0.035, 0.225, 0.93],
-          "reception": [0.775, 0.15, 0.195, 0.70]
-        }
-      }
-    },
-    "receiver": {
-      "standard": {
-        "size": [920, 454],
-        "parts": {
-          "speaker": [0.033, 0.065, 0.247, 0.323],
-          "frequency-dial": [0.308, 0.065, 0.66, 0.323],
-          "power": [0.029, 0.553, 0.13, 0.305],
-          "signal-meter": [0.177, 0.485, 0.145, 0.355],
-          "tuned": [0.177, 0.855, 0.145, 0.10],
-          "bandwidth": [0.33, 0.557, 0.377, 0.31],
-          "tuning": [0.714, 0.445, 0.142, 0.52],
-          "volume": [0.865, 0.445, 0.11, 0.52]
+          "loop": [0, 0, 1, 0.675],
+          "orientation": [0.11, 0.694, 0.75, 0.222],
+          "reception": [0.08, 0.92, 0.8, 0.065]
         }
       }
     },
     "analyzer": {
       "standard": {
-        "size": [1100, 436],
+        "size": [1000, 620],
         "parts": {
-          "crt": [0.027, 0.058, 0.732, 0.884],
-          "power": [0.787, 0.069, 0.183, 0.155],
-          "compare": [0.787, 0.273, 0.183, 0.155],
-          "hold": [0.787, 0.477, 0.183, 0.155],
-          "mode": [0.787, 0.681, 0.183, 0.248]
+          "name": [0.055, 0.035, 0.88, 0.075],
+          "crt": [0.047, 0.123, 0.9, 0.535],
+          "power": [0.047, 0.695, 0.151, 0.108],
+          "compare": [0.216, 0.695, 0.151, 0.108],
+          "hold": [0.385, 0.695, 0.151, 0.108],
+          "mode": [0.568, 0.665, 0.379, 0.134],
+          "service": [0.047, 0.846, 0.9, 0.114]
         }
       },
       "compact": {
-        "size": [720, 640],
+        "size": [720, 700],
         "parts": {
-          "crt": [0.03, 0.029, 0.94, 0.667],
-          "power": [0.03, 0.716, 0.30, 0.144],
-          "compare": [0.35, 0.716, 0.30, 0.144],
-          "hold": [0.67, 0.716, 0.30, 0.144],
-          "mode": [0.03, 0.863, 0.94, 0.130]
-        }
-      }
-    },
-    "service-controls": {
-      "standard": {
-        "size": [1000, 104],
-        "parts": {
-          "detector-rc": [0.025, 0.057, 0.442, 0.886],
-          "audio-lpf": [0.529, 0.057, 0.442, 0.886]
-        }
-      },
-      "compact": {
-        "size": [720, 143],
-        "parts": {
-          "detector-rc": [0.027, 0.055, 0.442, 0.89],
-          "audio-lpf": [0.529, 0.055, 0.442, 0.89]
+          "name": [0.055, 0.028, 0.88, 0.065],
+          "crt": [0.04, 0.103, 0.92, 0.465],
+          "power": [0.04, 0.59, 0.28, 0.124],
+          "compare": [0.36, 0.59, 0.28, 0.124],
+          "hold": [0.68, 0.59, 0.28, 0.124],
+          "mode": [0.04, 0.724, 0.92, 0.11],
+          "service": [0.04, 0.862, 0.92, 0.111]
         }
       }
     }
   },
-  "screen": {
-    "header": [0.036, 0.031, 0.928, 0.151],
-    "canvas": [0.00, 0.186, 1.00, 0.651],
-    "legend": [0.036, 0.842, 0.928, 0.127],
-    "plot": [0.136, 0.112, 0.82, 0.667]
+  "service": {
+    "detector-rc": [0.025, 0, 0.45, 1],
+    "audio-lpf": [0.51, 0, 0.46, 1]
   },
-  "bandwidthKeys": {
-    "wide": [0, 0, 0.333333, 1],
-    "medium": [0.333333, 0, 0.333334, 1],
-    "narrow": [0.666667, 0, 0.333333, 1]
+  "screen": {
+    "header": [0.044, 0.045, 0.912, 0.18],
+    "canvas": [0, 0.228, 1, 0.595],
+    "legend": [0.044, 0.833, 0.912, 0.12],
+    "plot": [0.124, 0.125, 0.818, 0.615]
   },
   "rotaryFamilies": {
-    "stacked": { "maxWidthFraction": 0.88, "maxHeightFraction": 0.60, "minCssPx": 44, "maxCssPx": 72 },
-    "inline": { "maxWidthFraction": 0.27, "maxHeightFraction": 0.88, "minCssPx": 44, "maxCssPx": 61 }
+    "inline": {
+      "maxWidthFraction": 0.33,
+      "maxHeightFraction": 0.94,
+      "minCssPx": 44,
+      "maxCssPx": 58
+    }
   },
   "rotaries": {
-    "antennaDegrees": { "pivot": [0.5, 0.515], "stopDegrees": 150, "family": "stacked" },
-    "frequencyKhz": { "pivot": [0.5, 0.515], "stopDegrees": 150, "family": "stacked" },
-    "volumePercent": { "pivot": [0.5, 0.515], "stopDegrees": 150, "family": "stacked" },
-    "detectorRcMs": { "pivot": [0.18, 0.50], "stopDegrees": 150, "family": "inline" },
-    "audioLpfHz": { "pivot": [0.18, 0.50], "stopDegrees": 150, "family": "inline" }
+    "antennaDegrees": {
+      "pivot": [0.21, 0.5],
+      "stopDegrees": 150
+    },
+    "detectorRcMs": {
+      "pivot": [0.19, 0.52],
+      "stopDegrees": 150
+    },
+    "audioLpfHz": {
+      "pivot": [0.19, 0.52],
+      "stopDegrees": 150
+    }
   },
   "indicators": {
-    "frequencyTrack": [0.037, 0.463, 0.926, 0.19],
-    "signalMeterViewBox": [0, 0, 120, 74],
-    "signalNeedlePivotInMeter": [0.50, 0.86],
-    "signalNeedleAngles": [-54, 54],
-    "tunedLamp": [0.09, 0.18, 0.13, 0.64],
-    "loopPivotInViewBox": [116, 52],
-    "loopViewBox": [0, 0, 240, 116]
+    "analyzerPowerLamp": [0.1, 0.42, 0.075, 0.16],
+    "loopPivotInViewBox": [120, 81],
+    "loopViewBox": [0, 0, 240, 182]
+  },
+  "reused": {
+    "workshop": {
+      "desktop": "workshop_bg2.png",
+      "handset": "workshop_bg.png",
+      "size": [1672, 941]
+    },
+    "receiver": {
+      "artwork": "radio_static.png",
+      "size": [1670, 942],
+      "viewBox": [0, 0, 1672, 941],
+      "registrationSource": "src/game-preview/illustrations.ts",
+      "layers": [
+        "frequency_pointer.png",
+        "tuning_knob_marker.png",
+        "volume_knob_marker.png",
+        "signal_meter_needle.png",
+        "filter_seleted.png",
+        "power_pressed.png",
+        "tuned_on.png"
+      ]
+    },
+    "bobo": {
+      "directory": "src/game-preview/assets/bobo/optimized",
+      "registrationSource": "src/game-preview/bobo.ts"
+    }
   },
   "artLayers": [
-    { "z": 0, "file": "bench-loop-base.png", "part": "antenna", "transparent": true, "purpose": "Antenna plate, mount, compass and fixed marks" },
-    { "z": 0, "file": "bench-receiver-base.png", "part": "receiver", "transparent": true, "purpose": "Fixed receiver cabinet, speaker grille, frequency scale and printed marks" },
-    { "z": 0, "file": "bench-analyzer-base.png", "part": "analyzer.standard", "transparent": true, "purpose": "Desktop and tablet analyzer case" },
-    { "z": 0, "file": "bench-analyzer-compact-base.png", "part": "analyzer.compact", "transparent": true, "purpose": "Handset analyzer case" },
-    { "z": 0, "file": "bench-service-base.png", "part": "service-controls.standard", "transparent": true, "purpose": "Desktop and tablet service plate" },
-    { "z": 0, "file": "bench-service-compact-base.png", "part": "service-controls.compact", "transparent": true, "purpose": "Handset service plate" },
-    { "z": 1, "file": "bench-crt-glass.png", "part": "analyzer.crt", "transparent": true, "purpose": "Optional screen backing tint, scaled to the CRT opening" },
-    { "z": 2, "file": null, "part": "analyzer.crt", "transparent": true, "purpose": "Canvas and DOM content, clipped to the screen opening" },
-    { "z": 3, "file": "bench-crt-bezel.png", "part": "analyzer.crt", "transparent": true, "purpose": "Optional rim with a fully transparent screen interior" },
-    { "z": 4, "file": "bench-loop-rotor.png", "part": "antenna.loop", "transparent": true, "purpose": "Rotating loop and direction arrow, anchored to the loop pivot" },
-    { "z": 4, "file": "bench-dial-needle.png", "part": "receiver.frequency-dial", "transparent": true, "purpose": "Sliding frequency cursor" },
-    { "z": 4, "file": "bench-signal-needle.png", "part": "receiver.signal-meter", "transparent": true, "purpose": "Rotating signal needle around the meter pivot" },
-    { "z": 4, "file": "bench-tuned-lamp-off.png", "part": "receiver.tuned", "transparent": true, "purpose": "Unlit tuned indicator lamp" },
-    { "z": 4, "file": "bench-tuned-lamp-on.png", "part": "receiver.tuned", "transparent": true, "purpose": "Lit tuned indicator lamp, using the same bounds as the off lamp" },
-    { "z": 4, "file": "bench-knob-cap.png", "part": "rotaries", "transparent": true, "purpose": "Reusable knob face with no direction mark" },
-    { "z": 5, "file": "bench-knob-marker.png", "part": "rotaries", "transparent": true, "purpose": "Separate rotating direction mark registered to the knob face" },
-    { "z": 5, "file": "bench-key-up.png", "part": "instrument buttons", "transparent": true, "purpose": "Default switch cap without text" },
-    { "z": 5, "file": "bench-key-pressed.png", "part": "instrument buttons", "transparent": true, "purpose": "Selected switch cap without text, using the same bounds as the default cap" },
-    { "z": 6, "file": null, "part": "all interactive controls", "transparent": true, "purpose": "HTML labels, readouts, focus and hit surfaces" }
+    {
+      "z": 0,
+      "file": "bench-loop-mount.png",
+      "part": "antenna",
+      "transparent": true,
+      "purpose": "Antenna foot, stem and base, registered to the entire antenna slot"
+    },
+    {
+      "z": 0,
+      "file": "bench-analyzer-base.png",
+      "part": "analyzer.standard",
+      "transparent": true,
+      "purpose": "Single case including the lower receiver service bay"
+    },
+    {
+      "z": 0,
+      "file": "bench-analyzer-compact-base.png",
+      "part": "analyzer.compact",
+      "transparent": true,
+      "purpose": "Single handset case with the same controls"
+    },
+    {
+      "z": 1,
+      "file": "bench-crt-glass.png",
+      "part": "analyzer.crt",
+      "transparent": true,
+      "purpose": "Optional screen backing tint, scaled to the CRT opening"
+    },
+    {
+      "z": 2,
+      "file": null,
+      "part": "analyzer.crt",
+      "transparent": true,
+      "purpose": "Canvas plots, measurements and axes"
+    },
+    {
+      "z": 3,
+      "file": "bench-crt-bezel.png",
+      "part": "analyzer.crt",
+      "transparent": true,
+      "purpose": "Optional rim with a fully transparent screen interior"
+    },
+    {
+      "z": 4,
+      "file": "bench-knob-cap.png",
+      "part": "rotaries",
+      "transparent": true,
+      "purpose": "Reusable knob face with no direction mark"
+    },
+    {
+      "z": 4,
+      "file": "bench-loop-rotor.png",
+      "part": "antenna.loop",
+      "transparent": true,
+      "purpose": "Pivoted loop and direction indicator"
+    },
+    {
+      "z": 5,
+      "file": "bench-knob-marker.png",
+      "part": "rotaries",
+      "transparent": true,
+      "purpose": "Separate rotating direction mark registered to the knob face"
+    },
+    {
+      "z": 5,
+      "file": "bench-key-up.png",
+      "part": "instrument buttons",
+      "transparent": true,
+      "purpose": "Default switch cap without text"
+    },
+    {
+      "z": 5,
+      "file": "bench-key-pressed.png",
+      "part": "instrument buttons",
+      "transparent": true,
+      "purpose": "Selected switch cap without text, using the same bounds as the default cap"
+    },
+    {
+      "z": 5,
+      "file": "bench-power-lamp.png",
+      "part": "analyzer.power",
+      "transparent": true,
+      "purpose": "Powered indicator within the power key"
+    },
+    {
+      "z": 6,
+      "file": null,
+      "part": "all interactive controls",
+      "transparent": true,
+      "purpose": "HTML labels, live values, focus and hit surfaces"
+    }
   ]
 }

@@ -1,5 +1,5 @@
 import { getElement } from "../game-preview/dom";
-import { applyAssetLayout } from "./asset-layout";
+import { applyAssetLayout, type DeskLayout } from "./asset-layout";
 import { mountNotebook } from "./notebook";
 
 const viewNames = ["radio", "analyzer", "notebook"] as const;
@@ -12,11 +12,18 @@ export function mountBenchViews(onLayoutChange: () => void) {
   const tabs = viewNames.map((name) => getElement<HTMLButtonElement>(`tab-${name}`));
   const panels = viewNames.map((name) => getElement(`${name}-panel`));
   const notebookButton = getElement<HTMLButtonElement>("notebook-open");
+  const debug = getElement<HTMLDetailsElement>("bench-debug");
+  const caseNote = getElement<HTMLDialogElement>("note-reader");
+  const noteShortcut = getElement("recall-note");
+  const caseNoteButton = getElement("case-note-open");
+  const layoutInputs = document.querySelectorAll<HTMLInputElement>('input[name="desk-layout"]');
   const dialog = getElement<HTMLDialogElement>("notebook-dialog");
   const notebook = mountNotebook();
-  const compact = window.matchMedia("(max-width: 999px)");
+  const compact = window.matchMedia("(max-width: 1199px)");
   const compactFace = window.matchMedia("(max-width: 680px)");
   let active: ViewName = "radio";
+  let deskLayout: DeskLayout = new URL(location.href).searchParams.get("layout") === "b" ? "b" : "a";
+  let switchingNotebook = false;
 
   function selectTab(name: ViewName, focusTab = false) {
     active = name;
@@ -31,7 +38,7 @@ export function mountBenchViews(onLayoutChange: () => void) {
 
   function layoutFaces() {
     bench.toggleAttribute("data-compact-face", compactFace.matches);
-    applyAssetLayout(compactFace.matches);
+    applyAssetLayout(compactFace.matches, deskLayout);
     onLayoutChange();
   }
 
@@ -91,9 +98,37 @@ export function mountBenchViews(onLayoutChange: () => void) {
   });
 
   notebookButton.addEventListener("click", () => {
+    caseNote.close();
     if (compact.matches) selectTab("notebook");
     else dialog.showModal();
     notebook.heading.focus();
+  });
+  caseNoteButton.addEventListener("click", () => {
+    switchingNotebook = dialog.open;
+    if (switchingNotebook) dialog.close();
+    noteShortcut.click();
+  });
+  dialog.addEventListener("close", () => {
+    if (switchingNotebook) {
+      switchingNotebook = false;
+    } else if (!compact.matches && !caseNote.open) {
+      noteShortcut.focus({ preventScroll: true });
+    }
+  });
+  for (const input of layoutInputs) {
+    input.checked = input.value === deskLayout;
+    input.addEventListener("change", () => {
+      deskLayout = input.value === "b" ? "b" : "a";
+      const url = new URL(location.href);
+      url.searchParams.set("layout", deskLayout);
+      history.replaceState(null, "", url);
+      layoutFaces();
+    });
+  }
+  debug.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !debug.open) return;
+    debug.open = false;
+    debug.querySelector("summary")?.focus();
   });
   compact.addEventListener("change", layout);
   compactFace.addEventListener("change", layoutFaces);

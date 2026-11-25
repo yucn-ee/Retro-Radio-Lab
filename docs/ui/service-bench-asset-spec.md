@@ -1,117 +1,66 @@
-# Vintage Service Analyzer / Service Bench wireframe
+# Vintage Service Analyzer workbench art handoff
 
-Start Vite with `npm run dev` and open `/service-bench.html`. The Workshop link opens the existing `game-preview.html`. The standard local build emits both pages. A Pages-mode build continues to emit the game entry. This branch is for local prototype review.
+Open `/service-bench.html` from Vite. The **Debug** menu previews **A · Side by side** and **B · Staggered**. The URLs can also use `?layout=a` and `?layout=b`. Switching composition keeps the same receiver, analyzer, notebook and task state.
 
-The integration baseline is `integration/rrl-mvp` at `bf94174`. The wireframe uses CSS equipment faces, simple SVG geometry for the loop and meter, and Canvas 2D for the instrument plots.
+The existing workshop painting, illustrated receiver, Bobo, notebook and UI styles supply the scene. The antenna and analyzer are the two equipment placeholders. The analyzer uses one cabinet with a separate service bay on its face. The CRT uses the existing mock frames and stays silent. The fixture progress mark is hidden in both Wait tasks, in line with the [Gameplay Flow](../game-design/gameplay-flow.md).
 
-## Scope differences
+## Coordinate system and composition
 
-| Existing design | Treatment in this independent preview |
-| --- | --- |
-| [Gameplay Flow](../game-design/gameplay-flow.md) and the [Integration Contract](../game-design/integration-contract.md) define four stages, seven beats and no visible timer or progress bar during Wait. | Nine selectable developer snapshots subdivide Static and Wait for equipment review. The repair progress marker identifies the selected snapshot. The existing game retains its own progression and timing. Bobo’s text describes reactions, consistent with the story direction that Bobo does not speak. |
-| [Audio Cue Sheet](../game-design/audio-cue-sheet.md) specifies offline renders on the 48 kHz scaled plan, a 5000 Hz DSP band-pass for the MVP path, with the game’s filter buttons affecting its playback mix. | The bench is silent and uses fictional display shapes. WIDE / MED / NARROW can be evaluated as interface choices here. The game, playback mix, scaled simulation and official passband stay as implemented. |
-| The [M1 receiver handoff](../handoff.md) exposes band-pass parameters and fixed detector stages. The game preview has a separate on-screen dial and strength feedback. | Angle, SNR, Detector RC and Audio LPF values are bench-only. Example tuning has no story threshold. No real RF measurement, antenna model, calibration or audio filtering is reported by the bench. |
+[asset-layout.json](../../src/service-bench/asset-layout.json) is the machine-readable layout used by the scene. Each `[x, y, w, h]` rectangle is normalized to the top-left origin of its named parent. Multiply x and w by the parent width, and y and h by the parent height. Sketches and exports may use the 1× sizes below or uniform whole-frame multiples. Leave transparent registration margins in place.
 
-## Source of truth
+The widescreen desk uses the **1672 × 941** workshop artwork as the shared projection for both layouts. These are the design-pixel rectangles within that artwork, rounded to the nearest pixel. They retain their anchors under a uniform scale.
 
-Use [asset-layout.json](../../src/service-bench/asset-layout.json) for machine-readable frame sizes, normalized bounds, rotary pivots, indicator travel and layer metadata. The browser uses these rectangles to place the same DOM controls and Canvas shown in the prototype.
-
-- A rectangle `[x, y, w, h]` uses a top-left origin and fractions of the named parent. Convert to design pixels by multiplying x and w by the parent width, and y and h by the parent height.
-- Knob pivots are local to the control rectangle. For a knob at `[x, y, w, h]` with pivot `[px, py]`, its face-normalized center is `[x + w * px, y + h * py]`. Scale the cap, its marker and its hit target together around that center.
-- The antenna and receiver use one face each. The analyzer and service controls use their compact faces at 680 CSS px wide or less. Above 999 CSS px, Radio and Analyzer sit side by side. At 999 CSS px and below, use the Radio, Analyzer and Notebook tabs. The 768 px tablet uses the standard equipment faces inside those tabs.
-- Faces preserve the source aspect ratio. Scale each entire face uniformly, including its overlay rectangles. Do not crop or stretch a face to fill a column. The notebook and auxiliary buttons are responsive HTML. Keep live labels, text, state and focus independent of art.
-- Keep at least 44 CSS px for clickable/touchable knob faces and switch targets at the validated handset width. Individual artwork pieces may have a smaller painted outline inside that footprint.
-
-## Device faces
-
-| Face | Recommended 1× canvas | Aspect ratio | Fixed within the plate |
-| --- | --- | --- | --- |
-| External AM loop | 920 × 239 | 3.849:1 | Base, stem, compass marks, and fixed screws or seams |
-| Receiver | 920 × 454 | 2.026:1 | Cabinet, speaker grille, dial scale and signal meter scale |
-| Analyzer / standard | 1100 × 436 | 2.523:1 | Case, recesses, fasteners and static bezel surround |
-| Analyzer / compact | 720 × 640 | 1.125:1 | Same function with the CRT above a horizontal button row |
-| Receiver service controls / standard | 1000 × 104 | 9.615:1 | Service plate and center division |
-| Receiver service controls / compact | 720 × 143 | 5.035:1 | Taller service plate to accommodate touch targets and value labels |
-
-A transparent 2× export may use exactly double these dimensions. Preserve the whole canvas and its margins. Static printed marks can be painted into a face once approved. Keep frequency, power state, mode, notebook controls, task label, repair progress, tuned state and all live labels available as HTML.
-
-## Control locations
-
-These are the current face-normalized bounds. The JSON controls the on-screen positions.
-
-| Antenna part | x | y | w | h |
-| --- | ---: | ---: | ---: | ---: |
-| Loop graphic and drag surface | .035 | .055 | .490 | .890 |
-| Orientation knob and readout | .535 | .035 | .225 | .930 |
-| Signal and SNR | .775 | .150 | .195 | .700 |
-
-| Receiver part | x | y | w | h |
-| --- | ---: | ---: | ---: | ---: |
-| Speaker grille | .033 | .065 | .247 | .323 |
-| Frequency window | .308 | .065 | .660 | .323 |
-| Power button | .029 | .553 | .130 | .305 |
-| Signal meter | .177 | .485 | .145 | .355 |
-| Tuned indicator group | .177 | .855 | .145 | .100 |
-| Bandwidth bank | .330 | .557 | .377 | .310 |
-| Tuning knob and readout | .714 | .445 | .142 | .520 |
-| Volume knob and readout | .865 | .445 | .110 | .520 |
-
-The three filter keys occupy successive thirds of the key track inside the bandwidth bank. Top-line HTML labels occupy the rest of that bank. Inside the tuned indicator group, the lamp is at `[.09, .18, .13, .64]`. The frequency track is at `[.037, .463, .926, .19]` within the frequency window. Its needle traverses the entire track horizontally with the selected frequency.
-
-| Analyzer part | Standard [x, y, w, h] | Compact [x, y, w, h] |
+| Object | A, side by side | B, staggered |
 | --- | --- | --- |
-| CRT opening | [.027, .058, .732, .884] | [.030, .029, .940, .667] |
-| Power | [.787, .069, .183, .155] | [.030, .716, .300, .144] |
-| Compare | [.787, .273, .183, .155] | [.350, .716, .300, .144] |
-| Hold | [.787, .477, .183, .155] | [.670, .716, .300, .144] |
-| Mode select with label | [.787, .681, .183, .248] | [.030, .863, .940, .130] |
+| Loop antenna | [54, 486, 207, 262] | [87, 466, 207, 262] |
+| Illustrated receiver | [236, 403, 620, 349] | [279, 411, 620, 349] |
+| Analyzer | [872, 316, 704, 436] | [886, 281, 704, 436] |
+| Bobo slot | [699, 754, 145, 129] | [925, 742, 151, 134] |
+| Painted notebook hotspot | [251, 750, 428, 135] | [251, 750, 428, 135] |
 
-| Service part | Standard [x, y, w, h] | Compact [x, y, w, h] |
-| --- | --- | --- |
-| Detector RC knob and readout | [.025, .057, .442, .886] | [.027, .055, .442, .890] |
-| Audio LPF cutoff knob and readout | [.529, .057, .442, .886] | [.529, .055, .442, .890] |
+A shares a 752 design-pixel baseline for the two cabinets. In B, the analyzer baseline is 43 design pixels behind the receiver baseline and the receiver face is in front. The cases share a small area at their outer edges. Their hit areas stay clear. The painted book's polygon and Bobo sit below the controls. The cream-paper objective, dialogue and Debug controls are independent of this projection.
 
-The compact Analyzer tuning step buttons and bandwidth picker are HTML shortcuts below the face. They write the same receiver settings as the radio controls. The footer reserves Bobo’s position away from equipment hit targets.
+At **1199 CSS px and below**, the equipment is laid out in **Radio, Analyzer and Notebook** tabs. The receiver and antenna stack in the Radio tab. The active cabinet scales uniformly to its own width. The rest of the artwork is a proportionally cropped room backdrop, with a **Notebook** button and a Notebook tab providing access to the original clue reader. At **680 CSS px and below**, use the compact analyzer face. The workshop background follows the existing game's handset image selection at 620 CSS px. Keep at least 44 CSS px for handset knob faces, switches and shortcut targets. The painted filter keys retain their precise registration, with full-size touch shortcuts directly below the radio.
 
-## CRT screen and moving parts
+## Single analyzer cabinet
 
-At native size, the standard CRT opening begins at **(29.7, 25.288)** and measures **805.2 × 385.424** design px. The compact opening begins at **(21.6, 18.56)** and measures **676.8 × 426.88** design px. Within each CRT opening, the readout header is `[.036, .031, .928, .151]`, Canvas is `[0, .186, 1, .651]` and the trace legend is `[.036, .842, .928, .127]`. Inside Canvas, axes and traces use the plot `[.136, .112, .820, .667]`. The Canvas backing store follows the slot in CSS pixels multiplied by device pixel ratio. Clip traces, markers and passband shading to the plot and leave labels outside that clip. The bezel opening must stay clear of the entire screen, including labels and legend.
-
-| Moving part | Pivot within its own bounds | Travel | Export guidance |
+| Profile | Recommended 1× face | CRT normalized [x, y, w, h] | CRT design pixels [x, y, w, h] |
 | --- | --- | --- | --- |
-| Orientation, Tuning and Volume | [.50, .515] within their control boxes | −150° to +150° | A 192 × 192 transparent cap and same-size marker; diameter follows the stacked rotary family in JSON. |
-| Detector RC and Audio LPF cutoff | [.18, .50] within their control boxes | −150° to +150° | Reuse the 192 × 192 cap and marker; diameter follows the inline rotary family. |
-| Loop rotor | (116, 52) in the 240 × 116 drawing, normalized [.483333, .448276] | −150° to +150° | Preserve the ring’s anchor on the mount. Export a transparent 480 × 232 layer or a matching vector drawing. |
-| Signal needle | (60, 63.64) in the 120 × 74 drawing, normalized [.50, .86] | −54° to +54° | Preserve the meter pivot and transparency to the edge of the full gauge viewport. |
-| Frequency needle | Centered on its x origin | x from 0 to 1 of the track | Keep a narrow, transparent gauge cursor; center the line on the anchor. |
+| Standard | 1000 × 620, 50:31 | [.047, .123, .900, .535] | [47, 76.26, 900, 331.70] |
+| Compact | 720 × 700, 36:35 | [.040, .103, .920, .465] | [28.8, 72.1, 662.4, 325.5] |
 
-Zero angle points up. Positive rotation is clockwise. Use the same image registration for selected and default button caps. A 144 × 96 transparent export is sufficient for a reused cap if the plate supplies its recess and the cap art can scale to its slot. The tuned lamp states can use matching 64 × 64 transparent art, with their visible footprint registered in the same rectangle.
+| Bank or control | Standard [x, y, w, h] | Compact [x, y, w, h] |
+| --- | --- | --- |
+| Instrument name | [.055, .035, .880, .075] | [.055, .028, .880, .065] |
+| Power and state lamp | [.047, .695, .151, .108] | [.040, .590, .280, .124] |
+| Compare | [.216, .695, .151, .108] | [.360, .590, .280, .124] |
+| Hold | [.385, .695, .151, .108] | [.680, .590, .280, .124] |
+| Mode Select label and selector | [.568, .665, .379, .134] | [.040, .724, .920, .110] |
+| Lower service bay | [.047, .846, .900, .114] | [.040, .862, .920, .111] |
 
-## Layer order and filenames
+Detector RC has the bounds `[.025, 0, .450, 1]` in the lower bay and Audio LPF has `[.510, 0, .460, 1]`. Both knob pivots are `[.19, .52]` within their respective control bounds. Keep the service bay recess and engraved bank heading on the case art. Keep the cap marker, focus target, numeric value and state overlays separate. The power lamp occupies `[.10, .42, .075, .16]` within the power key. The key and lamp remain within the same control rectangle.
 
-The table is bottom to top. Transparent PNGs use untrimmed registration edges or provide their exact pivot as metadata. A transparent interior in the CRT bezel must not cover text or plot marks.
+The CRT header is `[.044, .045, .912, .18]` in the opening. The Canvas fills `[0, .228, 1, .595]` and the legend occupies `[.044, .833, .912, .12]`. Inside Canvas, the plot rectangle is `[.124, .125, .818, .615]`. Clip trace strokes, comparison tint and tuning markers to this inner plot. Keep the axis labels inside Canvas and the CRT opening free of art that obscures legibility. Backing-store dimensions follow the screen's CSS size and device pixel ratio.
 
-| Order | Suggested files | Treatment |
-| ---: | --- | --- |
-| 0 | `bench-loop-base.png`, `bench-receiver-base.png`, `bench-analyzer-base.png`, `bench-analyzer-compact-base.png`, `bench-service-base.png`, `bench-service-compact-base.png` | Fixed plate and printed details. Transparent outside each silhouette. |
-| 1 | `bench-crt-glass.png` | Optional glass backing tint inside the screen. Transparent outside its footprint. |
-| 2 | Canvas and DOM | Display, axes, live labels, standby and legend. Dynamic. |
-| 3 | `bench-crt-bezel.png` | Optional clear-center rim, with the opening matched to its profile. Transparent center and outer edge. |
-| 4 | `bench-loop-rotor.png`, `bench-dial-needle.png`, `bench-signal-needle.png`, `bench-tuned-lamp-off.png`, `bench-tuned-lamp-on.png`, `bench-knob-cap.png` | Independent transparent overlays. Position using the current state and the corresponding anchors. |
-| 5 | `bench-knob-marker.png`, `bench-key-up.png`, `bench-key-pressed.png` | Transparent directional and switch-state overlays. Use the same geometry across states. |
-| 6 | HTML labels, values, focus and hit targets | Topmost and interactive. Art beneath these layers should not intercept pointer input. |
+## Antenna, receiver and Bobo
 
-## Data adapter boundary
+- **Antenna** uses a 207 × 262 face. The loop group is `[0, 0, 1, .675]`, the direction control is `[.11, .694, .75, .222]` and readings use `[.08, .92, .80, .065]`. Use the loop's pivot at `(120, 81)` in its 240 × 182 source viewBox, or `[.5, .445055]` in that drawing. The orientation cap pivot is `[.21, .50]` in its control. The foot, stem and base have fixed positions.
+- **New rotary caps** can use 192 × 192 transparent canvases. The cap and its marker share a center. The assembled knobs use −150° through +150°, with zero pointing up and clockwise motion positive. Keep the rotation center inside the associated input target independently of the label.
+- **AM receiver** uses the original 1670 × 942 `radio_static.png` fitted uniformly to the game's 1672 × 941 viewBox. All original PNG overlays, crop boxes, hotspot positions and pivots are used directly by [illustrations.ts](../../src/game-preview/illustrations.ts). The dial travels from x=819 to x=1433 in the receiver artwork. The native tuning pivot is (1188.5, 626), volume is (1460.5, 657), and signal is (468.4, 739). The receiver uses the game's ±150° tuning, ±74° volume, and ±44° signal arcs with the original marker calibration. Its selected filter, pressed power and Tuned images use the measured native boxes in the same module.
+- **Bobo** uses the game's registered sprite set and 176 × 156 pose slot. Scale the whole slot and retain the sprite anchors and transparent crop margins via [bobo.ts](../../src/game-preview/bobo.ts). Render the sprite in front of the furniture and outside equipment and notebook hit targets.
 
-[measurements.ts](../../src/service-bench/measurements.ts) describes a data source that provides reception readings and display-ready frames. Frames have explicitly labeled x/y domains, linear series, optional per-trace x ranges, a passband and markers. Return a stable snapshot per frame so Hold can retain it while input changes. Compare controls the visibility of the reference series. Mode changes, task changes and analyzer power changes clear Hold. Radio settings and the live readouts continue to update while a frame is held.
+## Exports and stacking
 
-The existing `ReceiverStateData` carries `bpfCenterHz`, `bpfBandwidthHz`, `bpfSections` and `outputGain`. The offline receiver exposes BPF, rectifier, detector LPF and HPF taps, and the existing spectrum view reads generated RF data on the scaled plan. Those outputs are candidates for a future adapter once game-to-simulation mapping and sampled reference semantics are agreed. Live RF metrics, angle response, adjustable detector RC, independent audio LPF, comparison samples and audio playback are outside the current bench integration. The bench imports only the existing UI dial values and rotary gesture behavior from the game preview. Its mock module is outside the DSP tree.
+At scene level, render the existing room first, then antenna, analyzer, receiver and the unobstructed notebook hotspot and Bobo. Keep dialogue and the objective in their own foreground layers. For each device, the following order is bottom to top. File names are proposals for later illustration work.
 
+| Order | Files | Export and usage |
+| --- | --- | --- |
+| 0 | `bench-loop-mount.png`, `bench-analyzer-base.png`, `bench-analyzer-compact-base.png` | Transparent outside each silhouette. Include fixed seams, bevels, feet and the analyzer service bay. |
+| 1 | `bench-crt-glass.png` | Optional backing tint. Transparent outside the CRT footprint. |
+| 2 | Canvas and DOM | CRT header, readouts, axes, traces, markers and legend. |
+| 3 | `bench-crt-bezel.png` | Optional bezel with fully transparent screen opening and outer edge. |
+| 4 | `bench-loop-rotor.png`, `bench-knob-cap.png` | Transparent rotating loop and fixed knob cap. Register the loop to the full 240 × 182 viewBox or a uniform multiple. |
+| 5 | `bench-knob-marker.png`, `bench-key-up.png`, `bench-key-pressed.png`, `bench-power-lamp.png` | Transparent overlays. Align active and default states to the same rectangle. A 144 × 96 button export and 64 × 64 lamp export are adequate at 1×. |
+| 6 | HTML labels, values, focus and hit targets | Interactive layer. The artwork below it does not intercept pointer input. |
 
-## Layout and interaction findings
-
-- The 1366 × 768 view fits both instrument columns and the footer after reducing vertical spacing. The measured CRT opening is about 582 × 279 CSS px there and 685 × 328 CSS px at 1920 × 1080.
-- A 768 × 1024 tablet uses tabs with the standard instrument faces. The handset face was too tall for this tablet when used across its full width.
-- At 390 × 844, the CRT opening is about 342 × 216 CSS px. The radio and analyzer use vertical scrolling. The two service knobs are below the initial Analyzer viewport, within scrolling distance of the CRT. Compact tuning shortcuts step the same dial by 10 kHz and the bandwidth picker updates the same bank on the Radio tab.
-- Task selection loads its sample configuration and clears Hold. View and Notebook navigation retain settings. Showing a held trace alongside live receiver readouts keeps the effects of an adjustment visible without changing the reference display.
-- Time/division and frequency span use the frame's predefined axes for this prototype.
+The standard Vite build includes this local preview. The Pages-mode build selects the existing game. Measurement frames and their explicitly labeled domains continue to use the existing [measurement interface](../../src/service-bench/measurements.ts). The 1080 AM clue in Granddad's notebook belongs to the original story. Analyzer fixtures use the bench adapter's demonstration carrier.

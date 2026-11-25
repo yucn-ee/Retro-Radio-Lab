@@ -2,9 +2,9 @@ import { assetLayout } from "./asset-layout";
 import type { MeasurementFrame } from "./measurements";
 
 const colors = {
-  current: "#c4efaa",
-  reference: "#ffc487",
-  guide: "#7ed6c7",
+  current: "#c8d3b7",
+  reference: "#eab992",
+  guide: "#a6bacc",
 } as const;
 
 function axisNumber(value: number) {
@@ -43,9 +43,9 @@ export function mountScope(canvas: HTMLCanvasElement) {
     const xScale = (value: number) => left + w * (value - xAxis.min) / (xAxis.max - xAxis.min);
     const yScale = (value: number) => bottom - h * (value - yAxis.min) / (yAxis.max - yAxis.min);
 
-    context.strokeStyle = "#355448";
+    context.strokeStyle = "#58536a";
     context.lineWidth = 1;
-    context.fillStyle = "#b4c7b9";
+    context.fillStyle = "#d4c2cb";
     context.font = `${width < 395 ? 10 : 11}px ui-monospace, monospace`;
     context.textBaseline = "middle";
     const intervals = 4;
@@ -80,9 +80,9 @@ export function mountScope(canvas: HTMLCanvasElement) {
     if (passband) {
       const x = xScale(passband[0]);
       const passWidth = xScale(passband[1]) - x;
-      context.fillStyle = "#c4efaa22";
+      context.fillStyle = "#c8d3b722";
       context.fillRect(x, top, passWidth, h);
-      context.strokeStyle = "#c4efaa78";
+      context.strokeStyle = "#c8d3b778";
       context.strokeRect(x, top, passWidth, h);
     }
     for (const marker of markers ?? []) {

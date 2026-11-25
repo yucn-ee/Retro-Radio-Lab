@@ -5,20 +5,18 @@ import { rotaryLimits, type RotaryParameter } from "./bench-state";
 import type { BenchReceiver } from "./measurements";
 
 const labels = {
-  frequencyKhz: { name: "Tuning", format: (value: number) => `${value} kHz` },
-  volumePercent: { name: "Volume", format: (value: number) => `${value}%` },
   antennaDegrees: { name: "Orientation", format: (value: number) => `${value}°` },
   detectorRcMs: { name: "Detector RC", format: (value: number) => `${value.toFixed(1)} ms` },
-  audioLpfHz: { name: "Audio LPF cutoff", format: (value: number) => `${value} Hz` },
+  audioLpfHz: { name: "Audio LPF", format: (value: number) => `${value} Hz` },
 } as const;
 
 export function mountBenchRotaries(setValue: (parameter: RotaryParameter, value: number) => boolean) {
   const bindings = Array.from(document.querySelectorAll<HTMLElement>("[data-rotary]"), (host) => {
-    const parameter = host.dataset.rotary as RotaryParameter;
+    const parameter = host.dataset.rotary as keyof typeof labels;
     const { name, format } = labels[parameter];
-    const { pivot, stopDegrees, family } = assetLayout.rotaries[parameter];
+    const { pivot, stopDegrees } = assetLayout.rotaries[parameter];
     const { minCssPx, maxCssPx, maxWidthFraction, maxHeightFraction } =
-      assetLayout.rotaryFamilies[family as keyof typeof assetLayout.rotaryFamilies];
+      assetLayout.rotaryFamilies.inline;
     const { min, max, step } = rotaryLimits[parameter];
     host.style.setProperty("--pivot-x", `${100 * pivot[0]}%`);
     host.style.setProperty("--pivot-y", `${100 * pivot[1]}%`);
