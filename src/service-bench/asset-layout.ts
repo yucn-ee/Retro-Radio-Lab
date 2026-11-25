@@ -1,7 +1,6 @@
 import assetLayout from "./asset-layout.json";
 
 type Rect = readonly number[];
-export type DeskLayout = keyof typeof assetLayout.scene.layouts;
 
 interface PanelVariant {
   readonly size: readonly number[];
@@ -27,8 +26,8 @@ function placeChildren(parent: HTMLElement, parts: Readonly<Record<string, Rect>
 
 const panels: Record<string, { standard: PanelVariant; compact?: PanelVariant }> = assetLayout.panels;
 
-export function applyAssetLayout(compact: boolean, layout: DeskLayout) {
-  const composition: Readonly<Record<string, Rect>> = assetLayout.scene.layouts[layout];
+export function applyAssetLayout(compact: boolean) {
+  const composition: Readonly<Record<string, Rect>> = assetLayout.scene.parts;
   for (const element of document.querySelectorAll<HTMLElement>("[data-scene-part]")) {
     const [x, y, width, height] = composition[element.dataset.scenePart!];
     element.style.setProperty("--scene-x", `${x * 100}%`);

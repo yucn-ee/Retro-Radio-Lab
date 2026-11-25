@@ -46,7 +46,7 @@ export function mountScope(canvas: HTMLCanvasElement) {
     context.strokeStyle = "#58536a";
     context.lineWidth = 1;
     context.fillStyle = "#d4c2cb";
-    context.font = `${width < 395 ? 10 : 11}px ui-monospace, monospace`;
+    context.font = `${width < 395 ? 11 : 12}px ui-monospace, monospace`;
     context.textBaseline = "middle";
     const intervals = 4;
 

@@ -5,7 +5,7 @@ import { rotaryLimits, type RotaryParameter } from "./bench-state";
 import type { BenchReceiver } from "./measurements";
 
 const labels = {
-  antennaDegrees: { name: "Orientation", format: (value: number) => `${value}°` },
+  antennaDegrees: { name: "Angle", format: (value: number) => `${value}°` },
   detectorRcMs: { name: "Detector RC", format: (value: number) => `${value.toFixed(1)} ms` },
   audioLpfHz: { name: "Audio LPF", format: (value: number) => `${value} Hz` },
 } as const;

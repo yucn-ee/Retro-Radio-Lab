@@ -1,5 +1,5 @@
 import { getElement } from "../game-preview/dom";
-import { applyAssetLayout, type DeskLayout } from "./asset-layout";
+import { applyAssetLayout } from "./asset-layout";
 import { mountNotebook } from "./notebook";
 
 const viewNames = ["radio", "analyzer", "notebook"] as const;
@@ -16,13 +16,11 @@ export function mountBenchViews(onLayoutChange: () => void) {
   const caseNote = getElement<HTMLDialogElement>("note-reader");
   const noteShortcut = getElement("recall-note");
   const caseNoteButton = getElement("case-note-open");
-  const layoutInputs = document.querySelectorAll<HTMLInputElement>('input[name="desk-layout"]');
   const dialog = getElement<HTMLDialogElement>("notebook-dialog");
   const notebook = mountNotebook();
   const compact = window.matchMedia("(max-width: 1199px)");
   const compactFace = window.matchMedia("(max-width: 680px)");
   let active: ViewName = "radio";
-  let deskLayout: DeskLayout = new URL(location.href).searchParams.get("layout") === "b" ? "b" : "a";
   let switchingNotebook = false;
 
   function selectTab(name: ViewName, focusTab = false) {
@@ -38,7 +36,7 @@ export function mountBenchViews(onLayoutChange: () => void) {
 
   function layoutFaces() {
     bench.toggleAttribute("data-compact-face", compactFace.matches);
-    applyAssetLayout(compactFace.matches, deskLayout);
+    applyAssetLayout(compactFace.matches);
     onLayoutChange();
   }
 
@@ -115,16 +113,6 @@ export function mountBenchViews(onLayoutChange: () => void) {
       noteShortcut.focus({ preventScroll: true });
     }
   });
-  for (const input of layoutInputs) {
-    input.checked = input.value === deskLayout;
-    input.addEventListener("change", () => {
-      deskLayout = input.value === "b" ? "b" : "a";
-      const url = new URL(location.href);
-      url.searchParams.set("layout", deskLayout);
-      history.replaceState(null, "", url);
-      layoutFaces();
-    });
-  }
   debug.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !debug.open) return;
     debug.open = false;
