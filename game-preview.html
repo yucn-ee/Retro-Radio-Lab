@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#15110e" />
+    <title>Ghosts in the Frequency · Retro Radio Lab</title>
+  </head>
+  <body>
+    <main id="game-preview">
+      <section class="mode-menu" id="mode-menu" aria-labelledby="menu-title">
+        <div class="menu-content">
+          <p class="game-brand">Retro Radio Lab</p>
+          <h1 id="menu-title">Ghosts in the <span>Frequency</span></h1>
+          <div class="mode-options">
+            <button class="mode-option" id="story-mode" type="button" aria-controls="workshop">
+              <span><strong>Story Mode</strong><small>Follow a late-night broadcast and meet Bobo.</small></span>
+              <span class="mode-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="mode-option" id="free-mode" type="button" aria-controls="workshop">
+              <span><strong>Free Mode</strong><small>Explore the AM dial and filters at your own pace.</small></span>
+              <span class="mode-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="workshop" id="workshop" aria-labelledby="workshop-title" hidden>
+        <div class="room" aria-hidden="true">
+          <div class="room-camera">
+            <div class="room-scene">
+              <div class="window-rain"></div>
+              <div class="lamp-light"></div>
+              <div class="lamp-dip"></div>
+            </div>
+          </div>
+        </div>
+        <header class="scene-header">
+          <div class="scene-caption">
+            <h1 id="workshop-title" tabindex="-1">Grandfather’s workshop</h1>
+            <p>2026 <span aria-hidden="true">·</span> 11:47 PM</p>
+          </div>
+          <div class="scene-actions">
+            <button class="scene-action" id="recall-note" type="button" aria-haspopup="dialog" hidden>Read note</button>
+            <button class="scene-action" id="return-workshop" type="button" aria-controls="workshop" hidden><span aria-hidden="true">←</span> Workshop</button>
+            <button class="scene-action" id="back-to-modes" type="button">Modes</button>
+          </div>
+        </header>
+
+        <div class="desk">
+          <div class="desk-instruments">
+            <button class="desk-note" id="desk-note" type="button" aria-label="Read Granddad’s note" aria-haspopup="dialog">
+              <span class="note-fold" aria-hidden="true"></span>
+              <span class="prop-caption" aria-hidden="true">Read note</span>
+            </button>
+            <button class="bobo" id="bobo" type="button" hidden aria-pressed="false">
+              <span class="bobo-figure" aria-hidden="true"><span class="bobo-art"></span></span>
+              <span class="bobo-label">Greet Bobo</span>
+            </button>
+
+            <section class="radio" id="radio" aria-labelledby="radio-title" data-powered="false">
+              <div class="radio-panel" id="radio-panel" inert>
+                <div class="radio-heading">
+                  <h2 id="radio-title" tabindex="-1">AM Receiver</h2>
+                  <div class="power-status">
+                    <i aria-hidden="true"></i><span id="power-status">Standby</span>
+                    <button class="receiver-switch" id="receiver-power" type="button" hidden>Power on</button>
+                  </div>
+                </div>
+
+                <div class="radio-face">
+                  <div class="speaker" aria-hidden="true">
+                    <span class="speaker-emblem">AM</span>
+                  </div>
+
+                  <div class="console">
+                    <div class="tuner">
+                      <span class="broadcast-glow" aria-hidden="true"></span>
+                      <div class="tuner-readout">
+                        <span>AM <span class="tuner-band">· Broadcast band</span></span>
+                        <div class="frequency-readout">
+                          <output id="frequency-value" for="frequency" aria-live="off">—</output>
+                          <span>kHz</span>
+                        </div>
+                      </div>
+                      <div class="frequency-scale" id="frequency-scale">
+                        <div class="scale-labels" id="scale-labels" aria-hidden="true"></div>
+                        <div class="scale-ticks" aria-hidden="true"></div>
+                        <span class="scale-needle" aria-hidden="true"></span>
+                        <button id="tune-scale" type="button" tabindex="-1" disabled aria-label="Set frequency on the scale"></button>
+                      </div>
+                      <div class="tuner-reception">
+                        <div class="signal-meter" id="signal-meter" role="meter" aria-label="Simulated signal strength" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                          <span aria-hidden="true">Signal</span>
+                          <span class="signal-track" aria-hidden="true"><span class="signal-fill"></span></span>
+                        </div>
+                        <span class="tuned-indicator">
+                          <i aria-hidden="true"></i><span id="tuned-label" aria-hidden="true">Tuned</span>
+                          <button class="receiver-switch" id="read-farewell" type="button" hidden>Read farewell</button>
+                        </span>
+                        <span class="visually-hidden" id="tuning-status" role="status"></span>
+                      </div>
+                    </div>
+
+                    <div class="radio-controls">
+                      <fieldset class="filter" id="bandwidths" disabled>
+                        <legend>Filter bandwidth</legend>
+                        <div class="filter-switch" id="filter-switch">
+                          <span class="filter-slot" aria-hidden="true"></span>
+                          <span class="filter-lever" id="filter-lever" aria-hidden="true"></span>
+                          <label><input type="radio" name="bandwidth" value="wide" aria-label="Wide, 10 kHz" checked /><span>Wide</span></label>
+                          <label><input type="radio" name="bandwidth" value="medium" aria-label="Mid, 6 kHz" /><span>Mid</span></label>
+                          <label><input type="radio" name="bandwidth" value="narrow" aria-label="Narrow, 3 kHz" /><span>Narrow</span></label>
+                        </div>
+                        <span class="filter-readout" id="filter-value">10 kHz</span>
+                      </fieldset>
+
+                      <div class="fine-tuning">
+                        <button id="tune-down" class="tune-step" type="button" aria-label="Decrease frequency" disabled>−</button>
+                        <div class="dial-group">
+                          <div class="dial" id="dial">
+                            <span class="dial-cap" aria-hidden="true"><i></i></span>
+                            <input id="frequency" type="range" disabled aria-label="Tuning frequency" aria-describedby="tune-help" />
+                          </div>
+                          <span class="dial-label">Tuning</span>
+                        </div>
+                        <button id="tune-up" class="tune-step" type="button" aria-label="Increase frequency" disabled>+</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <p class="visually-hidden" id="tune-help">Drag the center right or up, or turn the rim clockwise, to raise the frequency. Use the arrow keys or − and + to fine-tune.</p>
+              </div>
+              <button class="inspect-radio" id="inspect-radio" type="button" aria-label="Inspect the receiver" aria-controls="radio-panel">
+                <span class="prop-caption" aria-hidden="true">Inspect receiver</span>
+              </button>
+            </section>
+            <p class="dial-hint" id="dial-hint" hidden>Turn the rim or drag the center to tune.</p>
+          </div>
+        </div>
+
+        <aside class="narration" aria-label="At the workbench">
+          <section id="story-narration" aria-labelledby="chapter-title" hidden>
+            <p class="chapter-kicker" id="chapter-kicker"></p>
+            <h2 class="narrative-title" id="chapter-title" tabindex="-1"></h2>
+            <div class="story-controls" id="story-controls">
+              <h3 class="objective-label">Current objective</h3>
+              <p class="objective" id="objective-text" role="status"></p>
+              <p class="story-clue" id="story-clue" role="status" tabindex="-1"></p>
+              <button class="clue-action" id="show-clue" type="button" aria-controls="story-clue" hidden>Show a clue</button>
+            </div>
+            <div class="dialogue" id="dialogue" aria-live="polite"></div>
+          </section>
+
+          <section id="free-narration" aria-labelledby="free-title" hidden>
+            <p class="chapter-kicker">Free Mode</p>
+            <h2 class="narrative-title" id="free-title">The bench is yours.</h2>
+            <p class="free-copy">Sweep the AM band and switch filters whenever you like.</p>
+          </section>
+
+          <div class="bobo-response" id="bobo-response" role="status"></div>
+          <button class="chapter-action" id="chapter-action" type="button" hidden>
+            <span id="action-label"></span><span aria-hidden="true">→</span>
+          </button>
+        </aside>
+
+        <dialog class="note-reader" id="note-reader" aria-labelledby="note-title">
+          <h2 class="visually-hidden" id="note-title">Granddad’s note</h2>
+          <div class="note-paper" id="note-front">
+            <p class="note-ink" id="note-clue"><span>Moonlight Radio</span> <span id="note-frequency"></span></p>
+            <span class="note-date">1978</span>
+          </div>
+          <figure class="note-photo" id="note-photo" hidden>
+            <figcaption>The yard · 1978</figcaption>
+          </figure>
+          <div class="note-actions">
+            <button class="scene-action" id="flip-note" type="button" aria-controls="note-front note-photo" hidden>View photograph</button>
+            <form method="dialog"><button class="scene-action" id="dismiss-note" autofocus>Put note down</button></form>
+          </div>
+        </dialog>
+      </section>
+    </main>
+    <script type="module" src="/src/game-preview/main.ts"></script>
+  </body>
+</html>
