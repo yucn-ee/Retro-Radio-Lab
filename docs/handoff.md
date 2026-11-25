@@ -126,6 +126,7 @@ Run from the project root. Use `npm.cmd`, not `npm`.
 
 ## Next task
 
+- Feature `receiver-mvp-dsp` (`.kiro/specs/receiver-mvp-dsp/`; requirements and design approved, tasks not yet written): the Doc_Set update of Requirement 19 is drafted (`docs/game-design/integration-contract.md` first, then project rules, brief, story, gameplay flow, audio cue sheet) and awaits developer confirmation. Technical review: `docs/receiver-mvp-technical-review.md`. No `src/receiver/` code exists yet. Open issues are listed in `integration-contract.md` section 14.
 - Milestone 1 is complete. Optional: Task 15 (later hardening). Next phase: integration with the `codex/game-prototype` game interface (see "Milestone 1 final handoff"). Wait for the developer's go-ahead.
 
 ## Open items / risks

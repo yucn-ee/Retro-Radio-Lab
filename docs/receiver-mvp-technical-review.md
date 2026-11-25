@@ -1,0 +1,324 @@
+# Receiver MVP DSP — Technical Review
+
+This document satisfies Requirement 1 of `receiver-mvp-dsp` and carries the measurement tables required by Requirements 4, 5, 6, 10, 11, 17 and 18. All numeric feasibility work in this document was computed with a non-shipped Node script set under `scripts/feasibility/` (plain double-precision TypeScript/JS, importing `src/dsp/sos.ts` directly; no new dependency; not part of the Vite build and not imported by `src/`). Numbers measured inside a real browser (Chrome, `OfflineAudioContext`, `IIRFilterNode.getFrequencyResponse`) are marked **(pending Chrome measurement)** and are not invented here, per the environment rules.
+
+## 1. Branch, commit and automated results (Req 1.1)
+
+- Branch: `feat/receiver-mvp-dsp`, based on `origin/integration/rrl-mvp` at `bf94174` ("Merge origin/codex/workshop-prologue into integration/rrl-mvp").
+- `npm.cmd run typecheck`: exit 0 (`tsc --noEmit`, no output).
+- `npm.cmd test` (`vitest --run`): exit 0. 23 test files, 361 tests passed, duration 28.01 s.
+- `npm.cmd run build` (`vite build`): exit 0. 63 modules transformed; `dist/index.html`, `dist/game-preview.html` and the bundled Codex art/fonts/game-preview assets were emitted.
+- Source tree: 77 files under `src/` (counted with `Get-ChildItem src -Recurse -File`). `tests/unit/` holds 25 spec files.
+- Node v26.13.1. Python 3.12.7 (MSYS2 UCRT build) is present but `numpy`/`scipy` are **not installed** (`ModuleNotFoundError: No module named 'numpy'`), confirming the handoff note. No Python reference was produced in this phase; all feasibility numbers below are pure double-precision TypeScript/JS, computed with the same `designButterworthBandpass`/`designButterworthLowpass`/`designButterworthHighpass`/`sosResponse` functions that ship in `src/dsp/sos.ts`, so they are internally consistent with the Milestone 1 implementation (not an independent third-party cross-check; that remains open, same as Milestone 1's Req 11).
+
+## 2. Milestone 1 exported signatures, read from source (Req 1.2)
+
+| Module | Exports (as read) |
+|---|---|
+| `src/config/frequencyPlan.ts` | `FS=48000`, `NYQUIST_HZ`, `CARRIER_A_HZ=8000`, `CARRIER_B_HZ=16000`, `TONE_A_HZ=1000`, `TONE_B_HZ=1400`, `CARRIER_AMPLITUDE=0.25`, `MOD_INDEX=0.8`, `BASEBAND_LIMIT_HZ=2000`, `ANALYSIS_WINDOW_START=4800`, `ANALYSIS_WINDOW_END=28799`, `ANALYSIS_WINDOW_LENGTH`, `BPF_DEFAULT_BANDWIDTH_HZ=5000`, `interface Station`, `STATIONS`, `sidebandsHz(station)`, `bpfEdgesHz(centerHz, bandwidthHz?)`, `isBelowNyquist(hz, fs?)`, `assertBelowNyquist(label, hz, fs?)` |
+| `src/state/receiverState.ts` | `interface ReceiverStateData { bpfCenterHz, bpfBandwidthHz, bpfSections, outputGain }`, `interface ReceiverState { get, set, subscribe }`, `RECEIVER_STATE_DEFAULTS`, `createReceiverState(init?)` |
+| `src/audio/offline.ts` | `class StageError extends Error`, `class ConfigError extends Error`, `assertFinite(stage, buf)`, `interface RenderConfig { lengthSamples, numberOfChannels? }`, `type OfflineContextLike = OfflineAudioContext`, `interface RenderOptions { createContext? }`, `renderOffline(stage, config, build, options?)` |
+| `src/audio/synthesis.ts` | `TONE_RENDER_SAMPLES=FS`, `type Modulator = {kind:"tone",hz} \| {kind:"buffer",buffer}`, `interface StationConfig { id, enabled, carrierHz, carrierPhaseRad, carrierAmplitude, modIndex, modulator }`, `defaultStations(overrides?)`, `validateStation(s)` (throws `ConfigError`), `buildStationGraph(ctx, s)`, `renderSynthesis(stations, lengthSamples)` (async) |
+| `src/audio/receiver.ts` | `DETECTOR_LPF_HZ=2500`, `DETECTOR_LPF_ORDER=4`, `DETECTOR_HPF_HZ=20`, `DETECTOR_HPF_ORDER=2`, `RECTIFIER_CURVE=[1,0,1]`, `interface ReceiverTaps { bpf, rectifier, lpf, hpf, sampleRate:48000 }`, `bpfSosFor(state)`, `interface BandpassChain`, `buildSosChain(ctx, sos)`, `buildBandpassChain(ctx, sos)`, `renderBandpass(...)`, `renderReceiver(rf, state, options?)` (async; 4-channel tap buffer via `ChannelMergerNode(4)`), `TARGET_PEAK_DBFS=-3`, `TARGET_PEAK`, `SETTLE_SECONDS=0.1`, `SILENCE_FLOOR=1e-12`, `normalizeDetectorOutput(hpf, fs)` |
+| `src/audio/speech.ts` | `SPEECH_CLIP_URL`, `SPEECH_LEAD_S=0.1`, `SPEECH_TAIL_S=0.1`, `SPEECH_HPF_HZ=80`/`ORDER=2`, `SPEECH_LPF_HZ=1700`/`ORDER=8`, `REFERENCE_PLAYBACK_GAIN`, `SPEECH_CLIP_MISSING_MESSAGE`, `class SpeechClipMissingError extends StageError`, `interface ClipResponseLike`, `type ClipFetch`, `loadSpeechClip(...)` (async), `peakAbs`, `peakNormalize`, `downmixToMono`, `speechLengthSamples`, `referencePlaybackSamples`, `interface DecodedClipLike`, `interface SpeechPrefilterOptions extends RenderOptions`, `interface SpeechPrefilterResult`, `renderSpeechPrefilter(...)` (async), `interface SpeechRunOptions extends RenderOptions`, `interface SpeechRunResult`, `runSpeechRun(modulator, "A"\|"B")` (async) |
+| `src/dsp/sos.ts` | `type Sos = Array<[b0,b1,b2,a1,a2]>`, `butterworthQs(order)`, `designButterworthLowpass(fs, fcHz, order)`, `designButterworthHighpass(fs, fcHz, order)`, `maxPoleRadius(sos)`, `designButterworthBandpass(fs, f1Hz, f2Hz, sections)`, `sosResponse(sos, fs, freqsHz)` |
+| `src/dsp/fft.ts` | `fftHann(x, n)` |
+| `src/dsp/dft.ts` | `dftBins(x, start, len, bins)` |
+| `src/verify/*` | `bpfCheck.ts: summarizeBpf`; `coreTests.ts: MetricResult, CoreTest2Result, CoreTestReport, ReportConfig, ..., runCoreTests(state, options?)` (async, full list in Milestone 1 handoff); `metrics.ts: measureSinad, measureThd, measureNre, classifySelectivity, classifyOverall, dirFromPowers, measureDir, toneAmplitude, acrFromAmplitudes, measureAcr` (async); `receiverCheck.ts: summarizeTaps, summarizeNormalized`; `synthesisCheck.ts: summarizeSynthesis` |
+| `src/ui/*` | `spectrumView.ts: frequencyToX, dbfsToY, frequencyTicks, passbandRect, drawSpectrum`; `resultsTable.ts: reportToRows, formatNumber, renderRows`; `tuningInput.ts: parseCenterInput` |
+
+No module named in the Introduction is missing; no signature differs from the Milestone 1 handoff (Req 1.6 — no action needed).
+
+## 3. `src/game-preview` isolation from the DSP (Req 1.3)
+
+`grep_search` for `dsp/|audio/|state/|AudioContext|\.\./(config|verify)` across `src/game-preview/*.ts` returned **no matches**. Confirmed separately: `radio-settings.ts` has no imports at all (it is a standalone fictional-value module). `src/game-preview/main.ts` wires `radio.ts`, `bobo.ts`, `workshop.ts`, `dial-gesture.ts`, etc., none of which reference `src/dsp`, `src/audio`, `src/state` or construct `AudioContext`/`OfflineAudioContext`. The game creates no audio context today; this is current and unchanged by this review.
+
+## 4. Game_Dial and fictional bandwidths (Req 1.4)
+
+From `src/game-preview/radio-settings.ts`:
+
+```ts
+export const dial = { min: 600, max: 1600, step: 10 } as const;
+export const bandwidths = { wide: 10, medium: 6, narrow: 3 } as const;
+export const defaultRadioSettings = { frequencyKhz: 820, bandwidth: "wide", volumePercent: 50 };
+```
+
+Dial range 600–1600 kHz, step 10 kHz, 101 positions. `bandwidths` values (10/6/3) are unitless fictional display numbers only; they are not Hz and not read by any DSP code.
+
+## 5. Doc_Set conflicts with code or with this feature (Req 1.5)
+
+| Document | Line(s) | Statement | Conflict |
+|---|---|---|---|
+| `docs/game-design/audio-cue-sheet.md` | 12 | "The game's dial (540-1600, step 10) ... are fictional values" | Says **540**, not 600. The code (`radio-settings.ts`) and `integration-contract.md`/`gameplay-flow.md` use 600. Needs correction in Req 19 documentation batch. |
+| `docs/game-design/integration-contract.md` | 102 | "WIDE / MED / NARROW ... Not mapped. The DSP band-pass stays at 5000 Hz." | True today; this feature changes it (Req 5). Must be rewritten, not merely "conflicting." |
+| `docs/project-brief.md` | 44, 50 | "fixed 5000 Hz bandwidth, and adjustable bandwidth is future work"; "WIDE / MED / NARROW buttons change the playback mix, not the DSP band-pass" | Same — accurate for Milestone 1, intentionally superseded by this feature; flagged for the Req 19 update. |
+| `.kiro/steering/project-rules.md` | 52 | DSP correctness rule 6: "While WIDE / MED / NARROW only change playback mix levels, they must not be described as changing the DSP band-pass bandwidth." | Must be revised once WIDE/MED/NARROW drive the real band-pass (Req 19.4); until the revision lands, this feature's own code must not contradict the still-current rule. |
+| `docs/game-design/audio-cue-sheet.md` | 47 | Whistle leak gain table as a playback mix (WIDE −6 dB / MED −16 dB / NARROW off) | Not a factual conflict, but after Requirement 5 the whistle level will also be determined by the real DIR of each RF_Filter setting (Req 5.6, 5.7); the cue sheet must note that the *mix* value and the *measured* DSP level are now two different, both-real numbers. |
+| `docs/game-design/gameplay-flow.md` | 98–108 | `wait` beat = ~12 s companionship wait only | Must be updated per Requirement 13 to insert Task D then Task E before the companionship wait. |
+
+No other numeric conflict was found; the 48 kHz scaled-plan wording (8000/16000 Hz carriers, 1700 Hz speech limit) is consistent everywhere it appears.
+
+## 6. Dial-to-carrier mapping feasibility (Req 4)
+
+Script: `scripts/feasibility/rf.mjs` section 1.
+
+**Option A — single global linear map**, `centre(d) = 8000 + 800·(d − 1080)` Hz (fixed by the two anchor points 1080→8000, 1090→16000):
+
+| Dial d | Centre (Hz) |
+|---|---|
+| 600 | −376000 (off-band) |
+| 1070 | 0 |
+| 1079 | 7200 |
+| 1080 | 8000 |
+| 1081 | 8800 |
+| 1085 | 12000 |
+| 1090 | 16000 |
+| 1095 | 20000 |
+| 1100 | 24000 (= Nyquist, off-band) |
+| 1600 | 424000 (off-band) |
+
+With this map, the on-band dial fraction (centre inside the valid [margin, Nyquist − margin] window for each RF_Filter setting, margin 500 Hz) is **1.4 % – 2.5 %** of the full 600–1600 range (13.75–25 dial-kHz wide out of 1000), confirming Req 4.4: a linear map over the whole dial range leaves nearly all positions off-band (noise only). This is physically expected: 1000 kHz of dial maps to 800 kHz of scaled spectrum at 800 Hz/dial-kHz, while Nyquist is only 24000 Hz.
+
+**Option B — piecewise per-station window**, `s` Hz per dial-kHz inside a half-width-`w` kHz window around each station, off-band elsewhere:
+
+- `s=200, w=5`: A window [1075,1085] → 7000–9000 Hz; B window [1085,1095] → 15000–17000 Hz. Windows touch at d=1085 with a 6000 Hz jump (9000→15000).
+- `s=400, w=5`: A window [1075,1085] → 6000–10000 Hz; B window [1085,1095] → 14000–18000 Hz. Touch at d=1085, 4000 Hz jump (10000→14000).
+
+**Recommendation: Option B**, piecewise local window, `s=400 Hz/dial-kHz`, `w=5` dial-kHz half-window per station, centred on the two stations (1080, 1090), with everything outside both windows reported as off-band noise. Rationale:
+- It gives useful on-band dial travel (10 kHz-wide window per station, i.e. ±5 dial-kHz) instead of the 1.4–2.5 % under Option A, while keeping Req 4.3's "linear inside the on-band window" requirement (the per-station map is linear within each window).
+- It matches the existing fictional Game_Dial step of 10 kHz: one dial step moves the mapped centre by 4000 Hz, a usable increment relative to the narrowest 3000 Hz RF_Filter bandwidth.
+- The discontinuity at the window boundary (d=1085, exactly between the two stations) is not a player-reachable "tuned" position for either station and is reported as off-band noise right up to each window edge, so the player never perceives it as a jump within a station's reception; it only matters for a schematic full-band view.
+- **Data_Tag**: the Local_Spectrum_View (real FFT of the actual render, the mapped centre, and the RF_Filter passband overlay) is tagged `measured`. A full-band Station_Search_View spanning 600–1600 kHz with station markers at 1080/1090 is schematic (it cannot show real spectra for the 98 %+ of the dial with no scaled-DSP equivalent) and must be tagged `illustrative` end-to-end if built; Requirement 4.7/4.8 already requires this decision to be recorded. This review recommends building the Station_Search_View as a static illustrative strip (markers only, no live data) rather than skipping it, so the player always has *some* global orientation, but every value in it is `illustrative`.
+
+**Off-band behaviour (Req 4.6):** for any dial value whose mapped centre or whose RF_Filter edges at that centre fall outside (0, 24000) Hz with the stated margin, or any dial value outside both per-station windows, the Tuning_Mapper returns an explicit off-band result (not a thrown error); the receiver renders `Noise_Source` only through the chain (Req 4.10).
+
+## 7. RF bandwidth candidate set (Req 5)
+
+Script: `scripts/feasibility/rf.mjs` section 2, `offset.mjs`. All figures are analytic Butterworth response from `src/dsp/sos.ts`, cross-checked by a numerical DIR simulation (composite two-station synthesis → BPF → Milestone 1 detector, 6 carrier-phase pairs).
+
+| Setting | BW (Hz) | Sections | Edges at A (8000 Hz) | Edges at B (16000 Hz) | Retention @ ±1000 Hz (dB) | ACR carrier (dB) | DIR min..max over 6 phase pairs (dB) |
+|---|---|---|---|---|---|---|---|
+| NARROW | 3000 | 4 | 6500–9500 | 14500–17500 | −0.10 / −0.22 | 61.44 | 85.0 .. 138.9 |
+| MEDIUM | 5000 | 4 | 5500–10500 | 13500–18500 | −0.00 / −0.01 | 43.50 | 59.0 .. 139.1 |
+| WIDE | 14000 | 3 | 1000–15000 | 9000–23000 | 0.00 / −0.01 | 5.53 | 9.7 .. 14.5 |
+
+(Full sweep of 10 bandwidth/section combinations is in `.tmp-logs` output of `rf.mjs`; WIDE 12000×3/12000×4 were also evaluated but 14000×3 was chosen — see below.)
+
+**Why WIDE = 14000 Hz / 3 sections, not 5000/4 unchanged or something narrower:** Requirement 5.6 requires WIDE to let the Station B lower sideband (14600 Hz, when tuned to A) through strongly enough that demodulated DIR ≤ 20 dB (provisional) — i.e. WIDE must be *deliberately leaky*. At BW 12000 the simulated DIR already reaches as low as 9.2–12.1 dB with 2 sections (leaky enough) but the ACR analytic value for the chosen 3-section 14000 Hz design is 5.53 dB with DIR 9.7–14.5 dB across all 6 phase pairs — consistently inside the ≤20 dB target with headroom, and its retention at the target carrier ±1000 Hz stays within 0.01 dB (comfortably inside Req 5.4's 3 dB bound). NARROW (3000 Hz/4 sections) and MEDIUM (5000 Hz/4 sections, identical to the Milestone 1 default) both give ACR ≥30 dB with large margin (61.4 dB, 43.5 dB) and DIR well above 30 dB in every phase case (minimum observed 59.0 dB for MEDIUM, 85.0 dB for NARROW), satisfying Req 5.5. **WIDE > MEDIUM > NARROW is satisfied (14000 > 5000 > 3000)** (Req 5.2).
+
+**Demodulated whistle level, WIDE at Station A (Req 5.7):** `toneAmp` on the Milestone-1-style detector output (`m1Detector` in `lib.mjs`, same |x|→2500 Hz LPF→20 Hz HPF chain as `renderReceiver`) was not separately isolated from DIR in this phase; DIR 9.7–14.5 dB directly states the whistle (1400 Hz) is only 9.7–14.5 dB below the 1000 Hz voice tone in the demodulated output, i.e. clearly audible relative to −30 dB-or-quieter "inaudible" judgement. **(Audibility judgement by ear is a Chrome listening-log item, pending Chrome measurement; the numeric level is measured here.)**
+
+**Edge/Nyquist margin table (Req 5.3, 4.14), extremes of the valid centre range (margin 500 Hz to 0 Hz and to Nyquist):**
+
+| Setting | BW | Centre range (valid) | Edges at low extreme | Edges at high extreme | Edges at A (8000) | Edges at B (16000), margin to Nyquist |
+|---|---|---|---|---|---|---|
+| NARROW | 3000 | [2000, 22000] | 500–3500 | 20500–23500 | 6500–9500 | 14500–17500 (6500 Hz) |
+| MEDIUM | 5000 | [3000, 21000] | 500–5500 | 18500–23500 | 5500–10500 | 13500–18500 (5500 Hz) |
+| WIDE | 14000 | [7500, 16500] | 500–14500 | 9500–23500 | 1000–15000 | 9000–23000 (1000 Hz) |
+
+All three settings keep every edge inside (0, 24000) Hz with at least a 500 Hz margin by construction (the valid centre range is defined so edges never go below 500 Hz or above 23500 Hz); WIDE at Station B leaves only 1000 Hz of headroom to Nyquist, the tightest case, and must be flagged if the dial mapping (section 6) ever allows a WIDE-tuned centre closer to B than the nominal 16000 Hz.
+
+**Mis-tuning retention (Req 4.3/4.12 support, from `offset.mjs`):** for NARROW, a 400 Hz filter-centre offset from the Station A carrier already costs 1.86 dB on the near sideband and 800 Hz costs 7.9 dB; MEDIUM tolerates up to 800 Hz offset with ≤0.16 dB cost; WIDE is essentially insensitive (<0.01 dB) to any offset up to 1600 Hz. This quantifies why Task B (frequency tuning accuracy) is meaningful mainly under NARROW/MEDIUM and should use one of those two settings in its Task_Evaluator gating (Req 12.3), not WIDE.
+
+**sos.ts self-consistency:** `maxPoleRadius` is enforced inside `designButterworthBandpass` (throws if ≥1); all three designs above were produced by that function without error, so they are internally stable by construction. **Independent cross-check against `IIRFilterNode.getFrequencyResponse` and a third-party reference (Req 5.11) is a browser-only measurement, pending Chrome measurement** (same gap as Milestone 1 Req 11).
+
+## 8. Antenna model and noise source (Req 8, 9)
+
+Script: `scripts/feasibility/rf.mjs` section 3, `antenna.mjs`.
+
+**Model:** `g(phi, theta) = max(|cos((theta-phi)·pi/180)|, g_floor)`, `g_floor = 0.05` (−26.0 dB null depth).
+
+**Bearing choice:** evaluated separations of 40° (`theta_T=30°, theta_I=70°`) and 20° (`theta_T=30°, theta_I=50°`). At 40° separation, the SIR achievable range over `phi` is [−22.2, +22.2] dB in the simplest symmetric sampling and a finer scan over all `phi` in [0,180) found extremes of [−22.6, +22.6] dB (45.2 dB swing) for a generic `(theta_T, theta_I)` pair with this `g_floor`; Requirement 8.5's "SIR differs by at least 20 dB" and "SNR differs by at least 10 dB between best and worst angle" are both satisfied by a wide margin with either separation. **Recommendation: 40° separation** (`theta_T = 30°, theta_I = 70°`), because it gives a visibly distinct best-angle (φ≈30°, SIR +8 dB in the representative point check) vs a clearly bad angle (φ≈120°, SIR −22 dB) without needing the player to find a knife-edge null, matching the "learnable skill, not a lucky click" intent (gameplay-flow.md design goal).
+
+**Noise:** seeded white Gaussian, seed `12345`, σ = 0.022 (RMS −33.2 dBFS before any filter), measured RMS 0.02205 (matches σ to 4 significant figures, confirms the Box-Muller generator is unbiased at this length). Target station RF power at gain 1 is 0.04125 (−13.85 dB). SNR after each RF_Filter at full antenna gain: NARROW 28.0 dB, MEDIUM 25.8 dB, WIDE 22.2 dB (wider bandwidth passes more noise, as expected). Requirement 9.6's "at least 25 dB at best angle, at most 10 dB at worst angle" is reachable with MEDIUM/NARROW and antenna gain in the 0.643–1.0 range at best angle (SNR 22.0–28.0 dB observed) and gain near `g_floor` at worst angle (SNR −0.2 to +2.0 dB observed, i.e. below 10 dB) — **confirmed achievable with the modelled antenna gains and this noise level; no change needed.**
+
+**Linearity / superposition check:** rendering target-only and noise-only separately through the MEDIUM band-pass and summing equals rendering the combined signal through the same filter to `5.4e-16` max absolute difference (double precision floor) — confirms Req 9.4's 0.5 dB tolerance is met by a very wide margin, because the whole chain up to the detector is linear (Butterworth IIR is linear; summation commutes).
+
+**Bandwidth-proportional noise power (Req 9.5):** measured ratio of NARROW (3000 Hz) to a 12000 Hz reference band is −5.87 dB versus the ideal `10·log10(3000/12000) = −6.02 dB` — within 0.15 dB, well inside the 1.5 dB tolerance.
+
+**Composite RF peak (Req 9.7):** both stations at gain 1 plus noise peaks at 0.831, below the 1.0 rectifier clamp limit; `StageError("bpf")` should still be asserted defensively in code for any configuration (including both stations near maximum antenna gain plus a worst-case noise excursion), per the existing Milestone 1 pattern.
+
+## 9. Task D — RC envelope detector (Req 10)
+
+Script: `scripts/feasibility/detector.mjs` (modes `sweep`, `joint`, `pick`, `final`, `phase2`; logs `.tmp-logs/detector-optb-*.log`). RC recurrence as specified in Req 10.1: `h[n] = x[n]` if `x[n] > h[n-1]·d`, else `h[n-1]·d`, with `d = exp(-1/(tau·fs))` (the capacitor decays during the sample before the diode comparison).
+
+### 9.1 Developer decision (Option B) and what changed
+
+The first version of this section recommended decoupling: RC_Detector only in Service_Mode, Milestone 1 detector for `farewell`. **The developer rejected that.** The design now uses one RC_Detector, at the player's `detectorTauUs`, for the Service_Test_Signal and for all reception from Task D onward, including the Final_Broadcast. The Milestone 1 rectifier detector stays the regression reference and the detector of every beat before Task D (`detectorMode = "ideal"`).
+
+**History note (kept short).** The first sweep judged Ripple_Ratio and Tracking_Error on the *raw* RC output, without delay alignment, and found the 8000 Hz / 450 Hz / 0.5 candidate had no pass region, the widest raw pass region on 16000 Hz / 150 Hz / 0.4 ([842, 2928] µs), and a Final_Broadcast post-LPF Tracking_Error of 0.093–0.157 for tau 70–300 µs. Re-measurement shows that this unaligned Tracking_Error was dominated by the constant group delay of the detector and the 2500 Hz LPF (a pure delay of a few tens of µs gives a large residual against an undelayed reference), not by distortion: the broadcast post-chain TE at tau 152 µs, m 0.8, is 0.117 unaligned and 0.014 aligned. Those numbers are superseded and must not be used. The raw tables are still printed by the `sweep` mode for reference.
+
+### 9.2 Metric definitions used for Option B
+
+| Metric | Computed on | Use |
+|---|---|---|
+| Raw Ripple_Ratio | RC output, carrier-period residual peak-to-peak / mean | **shown only** |
+| Raw Tracking_Error | RC output vs Reference_Envelope, delay-aligned | **shown only** |
+| Detector_Efficiency `eta` | mean(RC output) / A_c (Reference_Envelope mean) | **judged** (small-tau failure) |
+| Post_Chain Tracking_Error | RC output → 2500 Hz LPF (4th) → 20 Hz HPF (2nd), vs Reference_Envelope through the same filters; best lag in ±8 samples refined to 0.1 sample, then DC removal and LS gain | **judged** (large-tau failure) |
+| Broadcast_Safety_Check | the same two judged metrics on the Broadcast_Check_Clip (speech proxy `public/test-audio/speech-test.wav`, 4.95 s, 22050→48000 Hz, 80 Hz HPF + 1700 Hz 8th-order LPF, peak-normalised, carrier 8000 Hz, m = 0.8) | **judged** |
+
+Delay alignment needs fractional refinement: with integer lags only, the Post_Chain Tracking_Error of a 1200 Hz tone jitters by up to ±0.07 between neighbouring tau values (one 48 kHz sample is 9° of phase at 1200 Hz). With 0.1-sample refinement the curves are smooth.
+
+### 9.3 Small tau: does post-chain filtering remove the ripple? Yes, completely
+
+Service_Test_Signal fc 8000 / fm 1200 / m 0.6, carrier phase 0 (`detector-optb-final-1200-06.log`):
+
+| tau (µs) | raw Ripple | raw TE | eta | voice level vs ideal (dB) | Post_Chain TE | residual 8000 Hz after 2500 Hz LPF, rel. tone (dB) |
+|---|---|---|---|---|---|---|
+| 20 | 3.70 | 2.10 | 0.366 | −8.7 | 0.016 | −36.8 |
+| 60 | 1.94 | 1.00 | 0.550 | −5.2 | 0.009 | −43.4 |
+| 100 | 1.32 | 0.65 | 0.641 | −3.9 | 0.007 | −47.4 |
+| 152 | 0.98 | 0.45 | 0.703 | −3.1 | 0.006 | −50.9 |
+| 200 | 0.82 | 0.37 | 0.738 | −2.6 | 0.009 | −53.2 |
+| 250 | 0.71 | 0.33 | 0.771 | −2.3 | 0.031 | −54.7 |
+| 300 | 0.64 | 0.32 | 0.802 | −1.9 | 0.060 | −55.6 |
+| 331 | 0.60 | 0.32 | 0.819 | −1.7 | 0.077 | −56.1 |
+| 365 | 0.57 | 0.32 | 0.838 | −1.5 | 0.093 | −56.5 |
+| 400 | 0.54 | 0.32 | 0.857 | −1.3 | 0.109 | −56.8 |
+| 500 | 0.48 | 0.34 | 0.902 | −0.9 | 0.148 | −57.6 |
+| 800 | 0.39 | 0.41 | 1.002 | 0.0 | 0.220 | −58.6 |
+| 1200 | 0.33 | 0.46 | 1.085 | +0.7 | 0.265 | −59.1 |
+
+Findings:
+- **Ripple never fails a post-chain metric.** Post_Chain TE is ≤ 0.016 at every tau from 20 µs up to 200 µs, and the residual carrier after the 2500 Hz LPF is −37 dB or lower relative to the tone (after a Task E Audio_LPF at 1725–2425 Hz it is below −130 dB). A residual-carrier-leak criterion in the audio band is therefore not physically honest: an 8000 Hz residue at −37 dB behind a 2500 Hz LPF is not a problem a listener hears, and the Task E filter removes it entirely.
+- **Physically honest small-tau criterion: Detector_Efficiency.** A small tau lets the capacitor discharge between carrier peaks, so the detector delivers a smaller fraction of the envelope (eta 0.37 at 20 µs, 0.64 at 100 µs). Detector-stage hiss added after the detector does not scale with eta, so the voice-to-hiss ratio drops by `20·log10(eta)`. Threshold: **eta ≥ 0.708 (≤ 3 dB loss)**. This is a design threshold on a smoothly rising curve, not a sharp physical cliff, and is stated as such.
+- **Consequence for the hiss path.** `normalizeDetectorOutput` rescales its input to a −3 dBFS peak and would cancel eta. The Hiss_Source is therefore injected after the Detector_Chain and **before** `normalizeDetectorOutput`, at a fixed absolute level relative to the Reference_Envelope audio amplitude, so that eta really changes the voice-to-hiss ratio (Req 11.5).
+- **Honest size of the effect.** The 3 dB loss is clearly audible while the hiss is unfiltered (hiss at voice − 18 dB becomes voice − 15 dB at eta 0.708, voice − 9.3 dB at eta 0.366). After Task E removes ≥ 20 dB of hiss, the same efficiency loss matters much less. The Notebook must say that too small a tau mainly gives "a weak, hissy signal", not "a ripple you can hear".
+
+### 9.4 Large tau: diagonal clipping fails the post-chain metric
+
+Post_Chain TE on the service tone crosses 0.08 between 331 and 348 µs and reaches 0.15 at 500 µs, 0.27 at 1200 µs. The analytic clipping onset `sqrt(1−m²)/(m·2π·fm)` = 177 µs is where clipping *starts* at the steepest point of the tone; the measured 0.08 crossing (≈ 1.9 × that) is where it has grown to 8 % residual after the chain. Both regimes are visible on the Service_Analyzer raw trace: dense carrier sawtooth at small tau, straight falling chords at large tau.
+
+### 9.5 Final broadcast through the same RC detector
+
+Post_Chain TE of the Broadcast_Check_Clip (m 0.8 is the Milestone 1 index), carrier phase 0:
+
+| tau (µs) | m 0.8, 2500 only | m 0.8, LPF 1725 | m 0.8, LPF 2000 | m 0.8, LPF 2425 | m 0.5, 2500 only |
+|---|---|---|---|---|---|
+| 20 | 0.051 | 0.003 | 0.003 | 0.003 | 0.080 |
+| 100 | 0.017 | 0.008 | 0.008 | 0.008 | 0.026 |
+| 152 | 0.014 | 0.009 | 0.010 | 0.010 | 0.018 |
+| 200 | 0.020 | 0.017 | 0.017 | 0.018 | 0.015 |
+| 250 | 0.038 | 0.034 | 0.035 | 0.037 | 0.013 |
+| 300 | 0.064 | 0.059 | 0.061 | 0.063 | 0.012 |
+| 331 | 0.081 | 0.075 | 0.078 | 0.080 | 0.013 |
+| 348 | 0.091 | 0.085 | 0.088 | 0.090 | 0.015 |
+| 365 | 0.100 | 0.094 | 0.097 | 0.099 | 0.016 |
+| 400 | 0.120 | 0.112 | 0.116 | 0.119 | 0.024 |
+| 500 | 0.172 | 0.164 | 0.168 | 0.171 | 0.059 |
+| 800 | 0.308 | 0.300 | 0.305 | 0.307 | 0.176 |
+
+The Final_Broadcast keeps m = 0.8 (no change to Milestone 1). Its broadcast-safe upper edge at the threshold 0.10 is 355–377 µs depending on carrier phase and Audio_LPF cutoff. Lowering m to 0.5 would move it to ≈ 600 µs, but is not needed. At small tau the broadcast is limited by eta, which is the same detector property as for the service tone (eta does not depend on the message).
+
+### 9.6 Choice of Service_Test_Signal (8000 Hz carrier)
+
+Requirement: its own pass interval (Post_Chain TE ≤ 0.08 and eta ≥ 0.708) must end **inside** the broadcast-safe interval, and close to its upper edge. Upper edges, carrier phase 0 (`detector-optb-joint-frac.log`, eta ≥ 0.70 on a 1.05 grid):
+
+| fm (Hz) | m 0.4 | m 0.5 | m 0.6 |
+|---|---|---|---|
+| 200 | 1917 | 1917 | 1656 |
+| 300 | 1739 | 1362 | 1121 |
+| 450 | 1177 | 922 | 722 |
+| 600 | 878 | 688 | 566 |
+| 800 | 688 | 539 | 422 |
+| 1000 | 566 | 444 | 365 |
+| 1200 | 513 | 402 | **331** |
+
+Broadcast-safe upper edge (m 0.8, TE ≤ 0.10, 2500 Hz chain only): 355–362 µs over the four carrier phases (§9.7). **The suggested low-frequency candidates (fm 100–300 Hz, m 0.3–0.5) all fail the "inside" condition by a factor of 3–5.** A slow tone tolerates a far larger tau than speech, because clipping depends on the steepest envelope slope, and speech has content up to 1700 Hz. Only a tone near the top of the voice band with a moderate-to-high index reproduces the slope of the broadcast.
+
+**Chosen: fc = 8000 Hz, fm = 1200 Hz, m = 0.6.** Rejected: 1000 Hz / 0.6 (upper edge 377–392 µs, above the broadcast edge 355–362 µs at phases 0°–15°); 1200 Hz / 0.5 (402–450 µs, above); 300 Hz / 0.5 (696 µs at T 0.08).
+
+### 9.7 Joint pass region and robustness to carrier phase
+
+Edges with the final thresholds (service Post_Chain TE ≤ 0.08, broadcast Post_Chain TE ≤ 0.10, eta ≥ 0.708 for both), tau grid 100–700 µs ratio 1.02 (`detector-optb-phase2-final.log`). The 8000 Hz carrier has six samples per period on the 48 kHz grid, so the carrier phase changes where the samples sit relative to the peaks:
+
+| Carrier phase | Service 1200/0.6 | Broadcast m 0.8, 2500 only | Broadcast, LPF 1725 | Broadcast, LPF 2425 | Joint (service ∩ all broadcast) |
+|---|---|---|---|---|---|
+| 0° | [158, 335] | [158, 362] | [158, 377] | [158, 362] | **[158, 335]** |
+| 15° | [155, 335] | [155, 362] | [155, 377] | [155, 362] | **[155, 335]** |
+| 30° | [129, 341] | [135, 362] | [135, 369] | [135, 362] | **[135, 341]** |
+| 45° | [124, 348] | [124, 355] | [124, 369] | [124, 355] | **[124, 348]** |
+
+- **Joint Pass_Region at the game's carrier phase (0°, Milestone 1 default `carrierPhaseRad = 0`): [158, 335] µs**, about 180 µs wide (ratio 2.1). The region common to all four phases is [158, 335] µs.
+- In every phase case the service upper edge is 7–27 µs below the broadcast upper edge (the service tone is slightly stricter, as intended), so a Task D pass implies a broadcast within the 0.10 threshold. The Broadcast_Safety_Check is still evaluated explicitly (Req 12.5) because the margin is small.
+- The lower edge comes from eta and is the same for both signals.
+- Every Task E Audio_LPF cutoff in the Task E pass region (1725–2425 Hz) keeps or raises the broadcast upper edge (362 → 362–377 µs). A Task E choice inside its own pass region therefore never breaks a Task D pass in these measurements. The Task E evaluator still re-checks the broadcast (Req 11.13), so a cutoff outside these measurements cannot slip through.
+- Suggested `detectorTauUs` range [20, 2000] µs, default 1000 µs (Post_Chain TE ≈ 0.25, clearly clipped, so Task D starts NOT_YET).
+
+### 9.8 Open items for this section
+
+- The Broadcast_Check_Clip is the 4.95 s Milestone 1 test clip. The real 35 s Final_Broadcast must be re-measured once its file exists; if its upper edge is lower than 335 µs, the service tone must be re-chosen (next candidate: 1200 Hz / 0.65).
+- The eta threshold 0.708 (3 dB) is a design choice; the developer may prefer 2 dB (eta ≥ 0.794, lower edge ≈ 290 µs at phase 0), which would shrink the joint region to about [290, 335] µs. 3 dB keeps a region about twice as wide in tau.
+- Noise, antenna gain and RF_Filter shape were not included in these sweeps (clean single station). RF_Filter retention at ±1000 Hz is ≤ 0.22 dB for every setting (§7); at the ±1200 Hz service sidebands it was not measured and is expected below 1 dB for NARROW. The pass region with the real RF_Filter, noise and antenna gain must be re-measured in the Node tests of the implementation.
+- Independent SciPy cross-check of the recurrence is still open (no numpy/scipy on this machine).
+
+**Finiteness and bound (Req 10.19):** the recurrence `h[n] = max(x[n], h[n-1]·d)` with `0 < d < 1` is bounded by `max(|x[0..n]|)` for any finite input, so the output is finite and bounded by the input peak. No sweep above produced a non-finite value.
+
+## 10. Task E — audio low-pass against hiss (Req 11)
+
+Script: `scripts/feasibility/hiss.mjs`.
+
+**Hiss_Source:** seeded white Gaussian (seed 777) shaped by a 4th-order 3000 Hz high-pass cascaded with a 4th-order 10000 Hz low-pass (−3 dB band 3000–10000 Hz, 14000 Hz margin to Nyquist). Determinism confirmed: same seed/parameters reproduce an identical buffer (exact equality over 480000 samples). RMS set to voice RMS − 18 dB (voice RMS measured at 0.0975, −20.2 dBFS, from the same speech proxy used in section 9, normalised to a −3 dBFS peak as `normalizeDetectorOutput` does); hiss RMS = 0.0123 (−38.2 dBFS). Injected after the detector stage and before the Audio_LPF, per Req 11.5.
+
+**Audio_LPF pass region (orders 4, 6, 8; thresholds ≥20 dB hiss reduction, ≤3 dB voice loss at both 1000 Hz and 1700 Hz):**
+
+| Order | Pass region (Hz) | Loss @1700 at fc=1700 (dB) | Hiss reduction @ fc=1700 (dB) |
+|---|---|---|---|
+| 4 | [1725, 2175] | 3.01 | 27.2 |
+| 6 | [1725, 2350] | 3.01 | 31.5 |
+| 8 | [1725, 2425] | 3.01 | 33.3 |
+
+All three orders give a non-empty, usable pass region around 1.7–2.2/2.4 kHz. **Recommendation: 8th-order Butterworth** (reuses the existing `designButterworthLowpass(fs, fc, 8)` function already used for the Milestone 1 speech pre-filter), cutoff range exposed to the player as `audioLpfCutoffHz ∈ [1200, 6000]` Hz so both the "too dull" (below ~1700 Hz, loss climbs past 9 dB) and the "insufficient reduction" (above ~2500 Hz, reduction falls under 20 dB) failure modes in Req 11.8 are reachable, with the measured Pass_Region **[1725, 2425] Hz**. Confirmed thresholds: **20 dB hiss-power reduction, 3 dB voice-band loss at 1000 Hz and 1700 Hz** — the provisional candidates in the requirements document hold without change (Req 11.9).
+
+**Hiss injection point under Option B (Req 11.5):** `normalizeDetectorOutput` rescales its input to a −3 dBFS peak, which would cancel the Detector_Efficiency of §9.3. The Hiss_Source is therefore injected after the Detector_Chain and before `normalizeDetectorOutput`, with its RMS fixed at −18 dB relative to the voice RMS that the *ideal* envelope (eta = 1) would give at that point. The measurements above are unchanged at eta = 1; at lower eta the voice-to-hiss ratio falls by `20·log10(eta)`. The Task E Pass_Region [1725, 2425] Hz is defined by hiss reduction and voice loss ratios, which do not depend on eta.
+
+**Independence from the RC_Detector (Req 11.2):** by construction the Audio_LPF is applied strictly after the detector stage in the signal chain and is a separate `sos.ts` design call with its own parameter; no shared state or intermediate value couples `audioLpfCutoffHz` to `detectorTauUs` in this design, so the independence requirement holds structurally once implemented as specified (not separately simulated here beyond the structural argument, consistent with how Property 11 below is written as a design/implementation constraint tested by unit test, not by a numeric sweep).
+
+**Analytic vs `IIRFilterNode.getFrequencyResponse` cross-check (Req 11.11): browser-only, pending Chrome measurement.**
+
+## 11. Long-audio and render-timing feasibility (Req 6, 18)
+
+Script: `scripts/feasibility/hiss.mjs` timing section. **`OfflineAudioContext` does not exist in Node**, so no Web Audio render time could be measured here; this confirms the requirement's own fallback instruction (specify the procedure, mark pending) rather than inventing a number.
+
+**What was measured (pure TypeScript, not Web Audio, informative only for relative cost):** for a 35 s / 1,680,000-sample buffer at 48 kHz:
+
+| Operation | Time (ms, Node, this machine) |
+|---|---|
+| Seeded white-noise generation | 62 |
+| AM synthesis written directly as a TS loop (not via Web Audio nodes) | 50 |
+| RC detector (sample-by-sample recurrence) | 6 |
+| 8th-order Butterworth low-pass (SOS cascade) | 23 |
+| Hiss generation (white noise + 2 filter stages) | 98 |
+| One 4-section band-pass SOS cascade | 23 |
+| Float32 buffer size for 35 s mono | 6.72 MB |
+
+These numbers only bound the *pure-math* cost per stage; they exclude `OfflineAudioContext` graph construction/scheduling overhead and node-count scaling, which dominate Web Audio render time in practice (per the Milestone 1 handoff's own 1–5 s range for ~1 s renders with ~7 IIR nodes). **The actual `farewell` Final_Broadcast render time (35 s of audio through the full calibrated chain: antenna gain, noise, band-pass, detector, Audio_LPF) must be measured in Chrome before implementation locks in the "≤10 s → inline render" vs "pre-render with loading state" branch of Requirement 6.11/6.12. This review cannot and does not supply that number.**
+
+**Procedure specified for the pending Chrome measurement** (to be run from the existing Milestone 1 test page or a small addition to it, by the developer, once Task D/E code exists):
+1. Build the full receive chain (antenna gain → noise sum → RF_Filter → RC_Detector at the final calibrated `tau` → Audio_LPF at the final calibrated cutoff) as one `OfflineAudioContext` graph, length = Final_Broadcast duration + lead/tail (per Milestone 1's 0.1 s settle convention).
+2. Time `await ctx.startRendering()` with `performance.now()` before/after, in Chrome, on the developer's reference machine, and record peak memory via DevTools if available.
+3. Record the result in this document's §11 and in `docs/handoff.md`; if >10 s, implement the pre-render-with-loading-state path (Req 6.12/6.13); otherwise render on beat entry.
+
+## 12. Update_Policy design feasibility (Req 18)
+
+No Web Audio-specific number could be measured in Node (same limitation as §11). The design (see `design.md` §9) specifies: commit-only triggers (drag release / button press / task-parameter commit), a debounce interval (value to be fixed by the pending Chrome measurement of interactive-preview render time, starting candidate 150 ms, inside the "evaluate by measurement" instruction of Req 18.4), a monotonic `renderGeneration` counter with stale-result discard (Req 18.5/18.6), and at-most-one queued pending render (Req 18.7). These are implementable and testable as pure-logic properties independent of actual render latency (see design.md Properties 14–15), so the architecture does not block on the pending Chrome number; only the debounce constant and the 1 s/1.5 s render-time budget check (Req 18.8/18.9) need the Chrome measurement.
+
+## 13. Provisional thresholds carried forward (Req 17.8)
+
+| Requirement | Threshold | Status after this review |
+|---|---|---|
+| 5.5 | NARROW ACR ≥30 dB, DIR ≥30 dB | Confirmed with large margin (61.4 dB ACR, DIR ≥85 dB) at BW=3000 Hz/4 sections. |
+| 5.6 | WIDE DIR ≤20 dB at tuned A | Confirmed (9.7–14.5 dB) at BW=14000 Hz/3 sections. |
+| 8.5 | SIR swing ≥20 dB, SNR swing ≥10 dB | Confirmed (SIR swing up to 45 dB, SNR swing >25 dB) with bearings 30°/70°, g_floor=0.05. |
+| 9.6 | Best-angle SNR ≥25 dB, worst-angle SNR ≤10 dB | Confirmed reachable (SNR range −3.8 to 28.0 dB across settings/gains). |
+| 10.10–10.12 (Option B) | Service Post_Chain TE ≤ 0.08; eta ≥ 0.708; broadcast Post_Chain TE ≤ 0.10 and eta ≥ 0.708 | **Set from measurement** (§9.3–9.7). Service_Test_Signal fc 8000 / fm 1200 / m 0.6. Joint Pass_Region **[158, 335] µs** at carrier phase 0 (common to phases 0°–45°). Raw ripple/TE are display-only. The earlier raw 0.08/0.08 and 0.15 thresholds are withdrawn. |
+| 11.13 | Task E re-checks the Broadcast_Safety_Check with the chosen cutoff | Measured: cutoffs 1725–2425 Hz keep or raise the broadcast upper edge (362 → 362–377 µs), so no Task D pass is broken inside the Task E pass region. |
+| 11.7 | Hiss reduction ≥20 dB, voice loss ≤3 dB at 1000/1700 Hz | Confirmed with 8th-order Butterworth, Pass_Region [1725, 2425] Hz. |
+| 5.11, 11.11 | Analytic vs `IIRFilterNode.getFrequencyResponse` within 0.1 dB | **Pending Chrome measurement.** |
+| 18.8/18.9 | Interactive render ≤1 s, flag if median >1500 ms | **Pending Chrome measurement.** |
+| 6.11/6.12 | Final_Broadcast render time vs 10 s pre-render threshold | **Pending Chrome measurement**, procedure specified in §11. |
+
+## 14. Non-shipped feasibility scripts (for reference)
+
+`scripts/feasibility/lib.mjs`, `rf.mjs`, `antenna.mjs`, `detector.mjs`, `hiss.mjs`, `offset.mjs`. All are plain Node ESM, import `src/dsp/sos.ts` directly (Node's type-stripping import works for this file because it has no non-erasable TypeScript syntax beyond type annotations), use no new dependency, and are not referenced by any file under `src/`. They may be deleted or kept as a reference for the implementation phase; they are not test files and are not run by `npm.cmd test`.

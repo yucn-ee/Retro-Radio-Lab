@@ -48,6 +48,8 @@ The binding changes once, in the ending. After Bobo has heard the full good nigh
 
 How the sound reaches the radio (honest framing): Granddad's selectivity rig feeds his tape into a bench test oscillator on channel 1 (1080 on the dial) and an alignment whistle on channel 2 (1090). The player is receiving Granddad's tape through the restored receiver, not 1978 radio waves. This matches the DSP: two AM stations, one carrying speech, one carrying a 1400 Hz tone.
 
+Service mode framing: the same rig has a SERVICE position that feeds the receiver a steady test tone instead of the tape, so Granddad could set the detector by a known signal. It is a mode of the existing receiver, not a separate device. The player uses the rig's service position for Task D (see `gameplay-flow.md`). The Service Analyzer is Granddad's bench scope; what it shows is computed from the receiver.
+
 ## 4. Key changes from the prototype
 
 1. The host does not know Bobo. Granddad's letter and the host's personal reply are removed.
@@ -56,6 +58,7 @@ How the sound reaches the radio (honest framing): Granddad's selectivity rig fee
 4. Granddad's rig explains why the radio receives the tape.
 5. The backstory arrives in small found pieces, using the existing desk note and photo plus one cassette case shown in the same note reader.
 6. The ending is shown through the mechanic: the player switches the radio off and Bobo is still there.
+7. Five engineering tasks (A to E) are played inside the existing beats (`static`, `storm`, `wait`) as Granddad's bench work. They add lines and one rig label, not story facts, beats or characters.
 
 ## 5. Story beats (seven beats on existing systems)
 
@@ -71,7 +74,7 @@ The seven beats are story states, not seven systems. Each beat reuses the radio,
 | 5 | `farewell` | One more good night | Ending | The Nov. 4 sign-off | 1:00 |
 | 6 | `ending` | A place to stay | Ending | Switch off; Bobo stays | 0:45 |
 
-Total about 7 minutes; a fast player about 5.
+Total about 7 minutes; a fast player about 5. The five engineering tasks sit inside these beats: Tasks A and B in `static`, Task C in `storm`, Tasks D and E at the start of `wait` (followed by the hidden companionship wait). `farewell` has no engineering operation. Their lines are in the script below, marked "Task".
 
 Speaker labels: NARRATION (italic, no name), YOU (player inner voice, label "You"), BOBO (reaction text, label "Bobo"), HOST (caption, label "Moonlight Radio"), OBJECT (item text, shown in the narration area or the note reader). Bobo never speaks words.
 
@@ -122,7 +125,16 @@ When re-tuned (once):
 Tuning to 1090 (optional, once):
 - YOU: Just a whistle. Some kind of test tone, right next door.
 
-Completion: station tuned at 1080 for 2 s with Bobo visible.
+Task A (antenna), shown while tuned and the signal is weak or noisy (once):
+- YOU: Hiss all over it. Granddad's loop antenna turns. Maybe it hears better from one side.
+
+Task A passed (once):
+- YOU: There. The voice stands up out of the hiss.
+
+Task B (tuning), shown while the dial is off the station (once):
+- YOU: The bench scope shows where the carrier sits. Line the filter up with it.
+
+Completion: Tasks A and B passed, and station tuned at 1080 for 2 s with Bobo visible.
 
 ### 2. `listener` - A little listener
 
@@ -181,23 +193,41 @@ At the cut (tape click, then rain and static):
 - YOU: The storm took the station off the air. Right before the good night.
 - BOBO (surprised): Bobo doesn't move.
 
-If the tape reached the cut without NARROW selected during the last sentence (once):
+If the tape reached the cut while Task C is not passed (each time):
 - YOU: Again. I missed the end.
-(The tape rewinds and plays once more.)
+(The tape rewinds and can be played again, as often as needed.)
+
+Task C passed (any filter setting that keeps the voice and removes the whistle):
+- YOU: The whistle is gone and she's still there.
 
 Cassette case (opens in the existing note reader after the cut):
 - OBJECT (front, label): "NOV 3 / NOV 4, 1978."
 - OBJECT (back, note): "Nov. 4. The storm took the station off the air last night. Found the kitten by the radio this morning. Too late. Brought the radio home. It won't play. - W."
 - YOU: It never heard the end.
 
-Completion: the Nov. 3 recording reached the cut with NARROW selected during its last sentence, and the cassette case back has been read.
+Completion: Task C passed, the Nov. 3 recording reached the cut, and the cassette case back has been read.
 
 ### 4. `wait` - Stay tuned
 
-The tape keeps running: rain fades to blank tape hiss. There is no on-screen timer, counter or progress bar.
+The tape keeps running: rain fades to blank tape hiss. There is no on-screen timer, counter or progress bar during the companionship wait.
 
 On entry:
 - YOU: That's where it ends.
+- OBJECT (rig, service position label): "SERVICE. Steady test tone in place of the tape. Set the detector by it, then trim the hiss."
+
+Task D (detector time constant), at the analyzer, service position:
+- YOU: The raw trace is all ripple. Granddad's note says the filter after it cleans that up. What matters is whether the shape survives.
+- (Too large) YOU: The falling edges are cut into straight lines. That would smear her voice.
+- (Too small) YOU: Clean shape, but the level is weak. The hiss will win.
+- (Passed) YOU: That's the one. The shape holds and the level is good.
+
+Task E (audio filter), after Task D:
+- YOU: Now the hiss up high. Cut it, but not so far that she goes dull.
+- (Too dull) YOU: She sounds like she's under a blanket.
+- (Too much hiss) YOU: Still hissing.
+- (Passed) YOU: Clear enough. The tape should sound like this.
+
+After Task E the analyzer closes and the player returns to the radio. The companionship wait follows.
 
 Bobo stays at the speaker (pose: waiting). Lines appear only from Bobo and the tape:
 - If the player moves the dial away (timer pauses): BOBO: Bobo's ears turn toward the dial, then back to you.
@@ -205,11 +235,11 @@ Bobo stays at the speaker (pose: waiting). Lines appear only from Bobo and the t
 - After about 5 s of tuned listening: YOU: ...You think there's more?
 - After about 9 s: NARRATION: Under the hiss, a click. The deck is recording again.
 
-Completion: about 12 s of accumulated tuned listening on 1080, power on (any filter). The player is never told the number.
+Completion: Tasks D and E passed, then about 12 s of accumulated tuned listening on 1080, power on. The timer starts only after both tasks have passed. The player is never told the number.
 
 ### 5. `farewell` - One more good night
 
-The Nov. 4 sign-off plays through the receiver:
+The Nov. 4 sign-off plays through the receiver, rendered with the settings the player calibrated in `static`, `storm` and `wait` (no engineering operation in this beat):
 - HOST: "Good evening. Or good morning, depending on where you are. This is Moonlight Radio, ten-eighty."
 - HOST: "Last night the storm took us off the air before I could finish."
 - HOST: "I kept thinking about whoever was still listening when we went quiet."
@@ -247,7 +277,7 @@ Action button: "Play again".
 
 ### Optional extras (cut first if time is short)
 
-- Dial end stickers: 540 "Low end drifts. Be patient. - W." / 1600 "Nothing up here worth staying up for."
+- Dial end stickers: 600 "Low end drifts. Be patient. - W." / 1600 "Nothing up here worth staying up for."
 
 ## 7. Bobo expression mapping (existing assets)
 
@@ -273,3 +303,24 @@ Eight Bobo images exist in `src/game-preview/assets/bobo/` on `codex/game-protot
 - Before the ending, Bobo never appears while the radio is off or not receiving a station.
 - Do not say AM radio is gone, and do not say the radio is picking up 1978 signals from the air.
 - Every audio line has a caption (see `audio-cue-sheet.md`).
+
+## 9. Picture-book illustrations (cutscene spec)
+
+At most six original illustrations, a later batch (P2). The existing workshop and Bobo art stays as is. This section is a spec only; no art is produced by the receiver feature. The host is voice only and appears in no illustration. Backstory, dates and the recording source of Granddad's tape are unchanged (sections 2 and 3).
+
+| # | Illustration | Beat where it appears | Caption key | File name convention |
+|---|---|---|---|---|
+| 1 | Salvage-yard kitten asleep beside the old portable radio | `listener`, after the photograph is viewed (the "nobody's cat" moment) | `cap.ill1` | `story-ill-1-yard-kitten` |
+| 2 | The kitten listening to the good-night broadcast under the stars | `listener`, after naming, before "Play the tape" | `cap.ill2` | `story-ill-2-stars-listening` |
+| 3 | Storm night, the kitten waiting by the radio | `storm`, on "Play the tape"; reused at the cut | `cap.ill3`, `cap.ill3.cut` | `story-ill-3-storm-waiting` |
+| 4 | Morning after the rain, the kitten as a ghost by the radio | `storm`, after the cassette case back is read | `cap.ill4` | `story-ill-4-morning-ghost` |
+| 5 | Granddad's recording workbench (may be an old photo in the notebook) | `wait`, with the record click at about 9 s of companionship wait, or as a notebook photo | `cap.ill5` | `story-ill-5-workbench` |
+| 6 | Bobo sleeping safely in today's workshop | `ending`, on power off | `cap.ill6` | `story-ill-6-home` |
+
+Rules:
+
+- **Storm cut-off:** no extra illustration. Illustration 3 stays on screen; at the cut the director plays `sfx.tape.click`, dims the lighting (CSS only) and switches the caption to `cap.ill3.cut` ("The voice stops mid-word. Only rain."). No new art, no animation beyond the lighting change.
+- Illustrations never block a task; they appear between interactions and can be skipped with one key press. Every one has a caption; with `prefers-reduced-motion` they cut instead of fading.
+- `farewell` shows no illustration: the player is listening to the good night at the radio.
+- Illustration 6 pairs with the existing Bobo asleep pose (-6); it does not replace the interactive ending.
+- If time is short, cut order: 5 first (notebook photo only), then 2, then 4.
