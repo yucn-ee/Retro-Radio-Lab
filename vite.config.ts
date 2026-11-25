@@ -7,7 +7,7 @@ export default defineConfig(({ mode }) => {
     base: pages ? "/rrl/" : "/",
     build: {
       rolldownOptions: {
-        input: pages ? "game-preview.html" : ["index.html", "game-preview.html"],
+        input: pages ? "game-preview.html" : ["index.html", "game-preview.html", "service-bench.html"],
       },
     },
   };

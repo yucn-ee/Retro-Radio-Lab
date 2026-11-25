@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "coordinates": "Normalized x, y, width, height from each face's top-left. Rotary pivots are local to the control bounds.",
+  "panels": {
+    "antenna": {
+      "standard": {
+        "size": [920, 239],
+        "parts": {
+          "loop": [0.035, 0.055, 0.49, 0.89],
+          "orientation": [0.535, 0.035, 0.225, 0.93],
+          "reception": [0.775, 0.15, 0.195, 0.70]
+        }
+      }
+    },
+    "receiver": {
+      "standard": {
+        "size": [920, 454],
+        "parts": {
+          "speaker": [0.033, 0.065, 0.247, 0.323],
+          "frequency-dial": [0.308, 0.065, 0.66, 0.323],
+          "power": [0.029, 0.553, 0.13, 0.305],
+          "signal-meter": [0.177, 0.485, 0.145, 0.355],
+          "tuned": [0.177, 0.855, 0.145, 0.10],
+          "bandwidth": [0.33, 0.557, 0.377, 0.31],
+          "tuning": [0.714, 0.445, 0.142, 0.52],
+          "volume": [0.865, 0.445, 0.11, 0.52]
+        }
+      }
+    },
+    "analyzer": {
+      "standard": {
+        "size": [1100, 436],
+        "parts": {
+          "crt": [0.027, 0.058, 0.732, 0.884],
+          "power": [0.787, 0.069, 0.183, 0.155],
+          "compare": [0.787, 0.273, 0.183, 0.155],
+          "hold": [0.787, 0.477, 0.183, 0.155],
+          "mode": [0.787, 0.681, 0.183, 0.248]
+        }
+      },
+      "compact": {
+        "size": [720, 640],
+        "parts": {
+          "crt": [0.03, 0.029, 0.94, 0.667],
+          "power": [0.03, 0.716, 0.30, 0.144],
+          "compare": [0.35, 0.716, 0.30, 0.144],
+          "hold": [0.67, 0.716, 0.30, 0.144],
+          "mode": [0.03, 0.863, 0.94, 0.130]
+        }
+      }
+    },
+    "service-controls": {
+      "standard": {
+        "size": [1000, 104],
+        "parts": {
+          "detector-rc": [0.025, 0.057, 0.442, 0.886],
+          "audio-lpf": [0.529, 0.057, 0.442, 0.886]
+        }
+      },
+      "compact": {
+        "size": [720, 143],
+        "parts": {
+          "detector-rc": [0.027, 0.055, 0.442, 0.89],
+          "audio-lpf": [0.529, 0.055, 0.442, 0.89]
+        }
+      }
+    }
+  },
+  "screen": {
+    "header": [0.036, 0.031, 0.928, 0.151],
+    "canvas": [0.00, 0.186, 1.00, 0.651],
+    "legend": [0.036, 0.842, 0.928, 0.127],
+    "plot": [0.136, 0.112, 0.82, 0.667]
+  },
+  "bandwidthKeys": {
+    "wide": [0, 0, 0.333333, 1],
+    "medium": [0.333333, 0, 0.333334, 1],
+    "narrow": [0.666667, 0, 0.333333, 1]
+  },
+  "rotaryFamilies": {
+    "stacked": { "maxWidthFraction": 0.88, "maxHeightFraction": 0.60, "minCssPx": 44, "maxCssPx": 72 },
+    "inline": { "maxWidthFraction": 0.27, "maxHeightFraction": 0.88, "minCssPx": 44, "maxCssPx": 61 }
+  },
+  "rotaries": {
+    "antennaDegrees": { "pivot": [0.5, 0.515], "stopDegrees": 150, "family": "stacked" },
+    "frequencyKhz": { "pivot": [0.5, 0.515], "stopDegrees": 150, "family": "stacked" },
+    "volumePercent": { "pivot": [0.5, 0.515], "stopDegrees": 150, "family": "stacked" },
+    "detectorRcMs": { "pivot": [0.18, 0.50], "stopDegrees": 150, "family": "inline" },
+    "audioLpfHz": { "pivot": [0.18, 0.50], "stopDegrees": 150, "family": "inline" }
+  },
+  "indicators": {
+    "frequencyTrack": [0.037, 0.463, 0.926, 0.19],
+    "signalMeterViewBox": [0, 0, 120, 74],
+    "signalNeedlePivotInMeter": [0.50, 0.86],
+    "signalNeedleAngles": [-54, 54],
+    "tunedLamp": [0.09, 0.18, 0.13, 0.64],
+    "loopPivotInViewBox": [116, 52],
+    "loopViewBox": [0, 0, 240, 116]
+  },
+  "artLayers": [
+    { "z": 0, "file": "bench-loop-base.png", "part": "antenna", "transparent": true, "purpose": "Antenna plate, mount, compass and fixed marks" },
+    { "z": 0, "file": "bench-receiver-base.png", "part": "receiver", "transparent": true, "purpose": "Fixed receiver cabinet, speaker grille, frequency scale and printed marks" },
+    { "z": 0, "file": "bench-analyzer-base.png", "part": "analyzer.standard", "transparent": true, "purpose": "Desktop and tablet analyzer case" },
+    { "z": 0, "file": "bench-analyzer-compact-base.png", "part": "analyzer.compact", "transparent": true, "purpose": "Handset analyzer case" },
+    { "z": 0, "file": "bench-service-base.png", "part": "service-controls.standard", "transparent": true, "purpose": "Desktop and tablet service plate" },
+    { "z": 0, "file": "bench-service-compact-base.png", "part": "service-controls.compact", "transparent": true, "purpose": "Handset service plate" },
+    { "z": 1, "file": "bench-crt-glass.png", "part": "analyzer.crt", "transparent": true, "purpose": "Optional screen backing tint, scaled to the CRT opening" },
+    { "z": 2, "file": null, "part": "analyzer.crt", "transparent": true, "purpose": "Canvas and DOM content, clipped to the screen opening" },
+    { "z": 3, "file": "bench-crt-bezel.png", "part": "analyzer.crt", "transparent": true, "purpose": "Optional rim with a fully transparent screen interior" },
+    { "z": 4, "file": "bench-loop-rotor.png", "part": "antenna.loop", "transparent": true, "purpose": "Rotating loop and direction arrow, anchored to the loop pivot" },
+    { "z": 4, "file": "bench-dial-needle.png", "part": "receiver.frequency-dial", "transparent": true, "purpose": "Sliding frequency cursor" },
+    { "z": 4, "file": "bench-signal-needle.png", "part": "receiver.signal-meter", "transparent": true, "purpose": "Rotating signal needle around the meter pivot" },
+    { "z": 4, "file": "bench-tuned-lamp-off.png", "part": "receiver.tuned", "transparent": true, "purpose": "Unlit tuned indicator lamp" },
+    { "z": 4, "file": "bench-tuned-lamp-on.png", "part": "receiver.tuned", "transparent": true, "purpose": "Lit tuned indicator lamp, using the same bounds as the off lamp" },
+    { "z": 4, "file": "bench-knob-cap.png", "part": "rotaries", "transparent": true, "purpose": "Reusable knob face with no direction mark" },
+    { "z": 5, "file": "bench-knob-marker.png", "part": "rotaries", "transparent": true, "purpose": "Separate rotating direction mark registered to the knob face" },
+    { "z": 5, "file": "bench-key-up.png", "part": "instrument buttons", "transparent": true, "purpose": "Default switch cap without text" },
+    { "z": 5, "file": "bench-key-pressed.png", "part": "instrument buttons", "transparent": true, "purpose": "Selected switch cap without text, using the same bounds as the default cap" },
+    { "z": 6, "file": null, "part": "all interactive controls", "transparent": true, "purpose": "HTML labels, readouts, focus and hit surfaces" }
+  ]
+}

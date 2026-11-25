@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#efebdf" />
+    <title>Service Bench Prototype · Retro Radio Lab</title>
+  </head>
+  <body>
+    <main class="bench" id="service-bench">
+      <header class="bench-header">
+        <a class="workshop-link" href="./game-preview.html"><span aria-hidden="true">←</span> Workshop</a>
+        <div class="bench-title">
+          <p>Retro Radio Lab</p>
+          <h1>Service Bench</h1>
+        </div>
+        <div class="bench-header-actions">
+          <span class="mock-label" id="mock-label">Mock data</span>
+          <button class="button notebook-open" id="notebook-open" type="button" data-control="notebook" aria-haspopup="dialog">Notebook</button>
+        </div>
+      </header>
+
+      <section class="work-order" aria-labelledby="task-chapter">
+        <div>
+          <p class="eyebrow" id="task-chapter"></p>
+          <h2 id="task-objective"></h2>
+          <p class="work-order-hint"><span>Suggested</span> <strong id="task-suggestion"></strong></p>
+        </div>
+        <div class="task-preview">
+          <label for="task-select">Developer task preview</label>
+          <select id="task-select" aria-describedby="task-help"></select>
+          <p id="task-help">Selection loads sample settings.</p>
+        </div>
+      </section>
+
+      <div class="bench-tabs" role="tablist" aria-label="Bench equipment" hidden>
+        <button id="tab-radio" type="button" role="tab" aria-controls="radio-panel">Radio</button>
+        <button id="tab-analyzer" type="button" role="tab" aria-controls="analyzer-panel">Analyzer</button>
+        <button id="tab-notebook" type="button" role="tab" aria-controls="notebook-panel">Notebook</button>
+      </div>
+
+      <div class="equipment">
+        <div class="equipment-column" id="radio-panel">
+          <section class="device" aria-labelledby="antenna-title">
+            <header class="device-title">
+              <h2 id="antenna-title">AM Loop Antenna</h2>
+              <span>External · RF in</span>
+            </header>
+            <div class="face antenna-face" data-asset-panel="antenna">
+              <div class="loop-graphic" id="loop-graphic" data-asset-part="loop" aria-hidden="true">
+                <svg viewBox="0 0 240 116" fill="none">
+                  <path d="M49 52h134M116 6v92" stroke="#a2a293" stroke-dasharray="3 5"/>
+                  <circle cx="116" cy="52" r="44" stroke="#a2a293" stroke-dasharray="2 5"/>
+                  <ellipse cx="116" cy="100" rx="52" ry="7" fill="#dfded1" stroke="#878d78"/>
+                  <path d="M116 73v24m-17 0h34" stroke="#586959" stroke-width="2"/>
+                  <g id="loop-rotor">
+                    <ellipse cx="116" cy="52" rx="49" ry="21" stroke="#344e40" stroke-width="2.5"/>
+                    <ellipse cx="116" cy="52" rx="42" ry="15" stroke="#7d8e76" stroke-width="1.5"/>
+                    <path d="M116 52V17m-6 7 6-8 6 8" stroke="#a86929" stroke-width="2"/>
+                    <circle cx="116" cy="52" r="3" fill="#344e40"/>
+                  </g>
+                </svg>
+              </div>
+              <div class="rotary" data-asset-part="orientation" data-rotary="antennaDegrees" data-control="antenna"></div>
+              <dl class="antenna-readings" data-asset-part="reception" aria-label="Mock antenna readings">
+                <div><dt>Signal</dt><dd id="antenna-signal"></dd></div>
+                <div><dt>Mock SNR</dt><dd id="antenna-snr"></dd></div>
+              </dl>
+            </div>
+          </section>
+
+          <section class="device" aria-labelledby="receiver-title">
+            <header class="device-title">
+              <h2 id="receiver-title">AM Receiver</h2>
+              <span>600–1600 kHz dial</span>
+            </header>
+            <div class="face receiver-face" data-asset-panel="receiver">
+              <div class="speaker-grille" data-asset-part="speaker" aria-hidden="true"><span>RRL / AM</span></div>
+              <button class="frequency-dial" id="frequency-dial" type="button" data-asset-part="frequency-dial"
+                aria-label="AM frequency dial" title="Click the scale to tune. Use the arrow keys for small changes.">
+                <span class="dial-heading"><span>AM Frequency</span><output id="dial-frequency" aria-live="off"></output></span>
+                <span class="dial-track" aria-hidden="true"><span id="dial-needle"></span></span>
+                <span class="dial-numbers" aria-hidden="true"><span>600</span><span>850</span><span>1100</span><span>1350</span><span>1600</span></span>
+              </button>
+              <button class="instrument-button receiver-power" id="radio-power" type="button" data-asset-part="power" data-control="radio-power" aria-pressed="false" aria-label="Receiver power">Power</button>
+              <div class="signal-gauge" data-asset-part="signal-meter" aria-hidden="true">
+                <span>Signal</span>
+                <svg viewBox="0 0 120 74" fill="none">
+                  <path d="M20 47a46 46 0 0 1 80 0" stroke="#969885" stroke-width="2"/>
+                  <path d="m25 41 4 3M40 29l2 5m18-10v6m20-1-2 5m17 7-4 3" stroke="#616b58" stroke-width="1.7"/>
+                  <g id="signal-needle"><path d="M60 63.64V27" stroke="#97612c" stroke-width="2"/></g>
+                  <circle cx="60" cy="63.64" r="3.5" fill="#47564a"/>
+                </svg>
+              </div>
+              <div class="tuned-indicator" id="tuned-indicator" data-asset-part="tuned" data-tuned="false" role="img" aria-label="Mock tuning indicator">
+                <span class="led" aria-hidden="true"></span><span id="tuned-label">Tuned</span>
+              </div>
+              <label class="visually-hidden" for="receiver-meter">Mock receiver signal</label>
+              <meter class="visually-hidden" id="receiver-meter" min="0" max="100" value="0"></meter>
+              <div class="bandwidth-bank" data-asset-part="bandwidth" data-control="bandwidth">
+                <span id="bandwidth-label">Bandwidth</span>
+                <div class="bandwidth-keys" id="bandwidth-keys" role="group" aria-labelledby="bandwidth-label">
+                  <button class="instrument-button" type="button" data-asset-part="wide" data-bandwidth="wide" aria-pressed="false">Wide</button>
+                  <button class="instrument-button" type="button" data-asset-part="medium" data-bandwidth="medium" aria-pressed="false">Med</button>
+                  <button class="instrument-button" type="button" data-asset-part="narrow" data-bandwidth="narrow" aria-pressed="false">Narrow</button>
+                </div>
+              </div>
+              <div class="rotary" data-asset-part="tuning" data-rotary="frequencyKhz" data-control="tuning"></div>
+              <div class="rotary" data-asset-part="volume" data-rotary="volumePercent"></div>
+            </div>
+            <p class="device-note" id="rotary-help">Drag a knob to turn it. Focus a knob to use the arrow keys.</p>
+          </section>
+        </div>
+
+        <div class="equipment-column" id="analyzer-panel">
+          <section class="device analyzer-device" aria-labelledby="analyzer-title">
+            <header class="device-title">
+              <h2 id="analyzer-title">Vintage Service Analyzer</h2>
+              <span>CRT · Single channel display</span>
+            </header>
+            <div class="face analyzer-face" data-asset-panel="analyzer">
+              <section class="crt" id="crt" data-asset-part="crt" aria-labelledby="crt-mode">
+                <div class="crt-header" data-asset-part="header">
+                  <div>
+                    <span class="crt-source" id="crt-source">Mock data</span>
+                    <h3 id="crt-mode"></h3>
+                  </div>
+                  <div class="crt-reading">
+                    <span id="crt-state"></span>
+                    <span id="crt-metrics"></span>
+                  </div>
+                </div>
+                <canvas id="crt-canvas" data-asset-part="canvas" role="img" aria-label="Mock analyzer plot"></canvas>
+                <p class="crt-message" id="crt-message" hidden></p>
+                <div class="crt-legend" id="crt-legend" data-asset-part="legend" aria-label="Trace legend"></div>
+              </section>
+              <button class="instrument-button" id="analyzer-power" type="button" data-asset-part="power" aria-pressed="false" aria-label="Analyzer power">Power</button>
+              <button class="instrument-button" id="compare" type="button" data-asset-part="compare" data-control="compare" aria-pressed="false">Compare</button>
+              <button class="instrument-button" id="hold" type="button" data-asset-part="hold" data-control="hold" aria-pressed="false">Hold</button>
+              <label class="mode-control" data-asset-part="mode">
+                <span>Mode select</span>
+                <select id="mode-select"></select>
+              </label>
+            </div>
+          </section>
+
+          <section class="tuning-shortcuts device" aria-label="Receiver shortcuts" hidden>
+            <div class="step-tuning" data-control="tuning">
+              <button class="button" id="tune-down" type="button" aria-label="Tune down by 10 kHz">−</button>
+              <output id="shortcut-frequency" aria-label="Receiver frequency"></output>
+              <button class="button" id="tune-up" type="button" aria-label="Tune up by 10 kHz">+</button>
+            </div>
+            <label data-control="bandwidth">
+              <span>Bandwidth</span>
+              <select id="shortcut-bandwidth"></select>
+            </label>
+          </section>
+
+          <section class="device service-controls" aria-labelledby="service-controls-title">
+            <header class="device-title">
+              <h2 id="service-controls-title">Receiver Service Controls</h2>
+              <span>Mock adjustments</span>
+            </header>
+            <div class="face service-face" data-asset-panel="service-controls">
+              <div class="rotary rotary-inline" data-asset-part="detector-rc" data-rotary="detectorRcMs" data-control="detector-rc"></div>
+              <div class="rotary rotary-inline" data-asset-part="audio-lpf" data-rotary="audioLpfHz" data-control="audio-lpf"></div>
+            </div>
+          </section>
+        </div>
+
+        <section class="notebook-panel" id="notebook-panel" hidden></section>
+      </div>
+
+      <section class="bench-footer" aria-label="Task preview notes">
+        <div class="bobo-block">
+          <span class="bobo-position" id="bobo-position" data-present="false" aria-hidden="true">B</span>
+          <div><p class="eyebrow">Bobo position</p><p id="bobo-presence"></p></div>
+        </div>
+        <div class="feedback">
+          <p class="eyebrow">Bench notes</p>
+          <p id="bobo-reaction"></p>
+          <p class="feedback-readout" id="operation-feedback"></p>
+        </div>
+        <div class="repair">
+          <label class="eyebrow" for="repair-progress">Receiver repair progress</label>
+          <progress id="repair-progress" value="0" max="8"></progress>
+          <span id="repair-label"></span>
+        </div>
+      </section>
+
+      <dialog class="notebook-dialog" id="notebook-dialog" aria-labelledby="notebook-dialog-label">
+        <div class="notebook-reader" id="notebook-reader">
+          <header class="notebook-heading">
+            <p id="notebook-dialog-label">Granddad’s Notebook</p>
+            <form method="dialog"><button class="button" type="submit">Close</button></form>
+          </header>
+          <div class="notebook-body">
+            <nav class="notebook-topics" id="notebook-topics" aria-label="Notebook topics"></nav>
+            <div class="notebook-page">
+              <label class="topic-picker">Topic <select id="notebook-topic"></select></label>
+              <h2 id="notebook-title" tabindex="-1"></h2>
+              <p id="notebook-principle"></p>
+              <section class="notebook-tip">
+                <h3>At the bench</h3>
+                <p id="notebook-tip"></p>
+              </section>
+              <details id="notebook-details">
+                <summary>Engineer’s note</summary>
+                <p id="notebook-advanced"></p>
+              </details>
+              <nav class="page-nav" aria-label="Notebook pages">
+                <button class="button" id="notebook-previous" type="button">← Previous</button>
+                <output id="notebook-page-number" aria-label="Current notebook page"></output>
+                <button class="button" id="notebook-next" type="button">Next →</button>
+              </nav>
+            </div>
+          </div>
+        </div>
+      </dialog>
+    </main>
+    <script type="module" src="/src/service-bench/main.ts"></script>
+  </body>
+</html>
