@@ -46,6 +46,7 @@ export function applyAssetLayout(compact: boolean) {
   placeChildren(document.querySelector<HTMLElement>("#crt")!, assetLayout.screen);
   placeChildren(document.querySelector<HTMLElement>(".service-strip")!, assetLayout.service);
   place(document.querySelector<HTMLElement>(".power-lamp")!, assetLayout.indicators.analyzerPowerLamp);
+  place(document.querySelector<HTMLElement>(".bench-bobo-hit")!, assetLayout.scene.boboHit);
 }
 
 export { assetLayout };

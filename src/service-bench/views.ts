@@ -5,7 +5,7 @@ import { mountNotebook } from "./notebook";
 const viewNames = ["radio", "analyzer", "notebook"] as const;
 type ViewName = typeof viewNames[number];
 
-export function mountBenchViews(onLayoutChange: () => void) {
+export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void) {
   const bench = getElement("service-bench");
   const tabList = bench.querySelector<HTMLElement>(".bench-tabs")!;
   const shortcuts = bench.querySelector<HTMLElement>(".tuning-shortcuts")!;
@@ -37,7 +37,7 @@ export function mountBenchViews(onLayoutChange: () => void) {
   function layoutFaces() {
     bench.toggleAttribute("data-compact-face", compactFace.matches);
     applyAssetLayout(compactFace.matches);
-    onLayoutChange();
+    onLayoutChange(compactFace.matches);
   }
 
   function layout() {
@@ -45,6 +45,7 @@ export function mountBenchViews(onLayoutChange: () => void) {
     const previousFocus = document.activeElement;
     bench.toggleAttribute("data-compact", compact.matches);
     tabList.hidden = shortcuts.hidden = !compact.matches;
+    noteShortcut.hidden = compact.matches;
     const notebookPanel = panels[viewNames.indexOf("notebook")];
 
     if (compact.matches) {
@@ -62,6 +63,7 @@ export function mountBenchViews(onLayoutChange: () => void) {
       });
       selectTab(active);
       if (wasNotebookOpen) notebook.heading.focus();
+      else if (previousFocus === noteShortcut) tabs[viewNames.indexOf("notebook")].focus();
     } else {
       const readingNotebook = notebookPanel.contains(previousFocus);
       dialog.append(notebook.reader);

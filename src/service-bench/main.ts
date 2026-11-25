@@ -21,6 +21,7 @@ let state = loadTask("antenna", mockCarrierKhz);
 
 const taskSelect = getElement<HTMLSelectElement>("task-select");
 const chapter = getElement("task-chapter");
+const fullObjective = getElement("task-objective-full");
 const reaction = getElement("bobo-reaction");
 const speaker = getElement("bench-speaker");
 const repair = getElement("repair");
@@ -93,12 +94,25 @@ function finishGestures() {
   radio.cancelGestures();
 }
 const highlighted = [...document.querySelectorAll<HTMLElement>("[data-control]")];
+let handset = false;
+
+function renderObjective() {
+  const task = benchTasks[state.taskId];
+  fullObjective.textContent = task.objective;
+  fullObjective.hidden = !handset;
+  objective.render({
+    objective: handset ? task.shortObjective : task.objective,
+    target: "note",
+    clue: task.suggestion,
+    canReveal: false,
+  });
+}
 
 function renderTask() {
   const task = benchTasks[state.taskId];
   taskSelect.value = state.taskId;
   chapter.textContent = task.chapter;
-  objective.render({ objective: task.objective, target: "note", clue: task.suggestion, canReveal: false });
+  renderObjective();
   reaction.textContent = task.bobo;
   speaker.textContent = task.present ? "Bobo" : "Inner voice";
   speaker.closest(".narration")!.setAttribute("data-speaker", task.present ? "bobo" : "inner");
@@ -138,8 +152,8 @@ function render() {
   tuneUp.disabled = !receiver.powered || receiver.frequencyKhz >= dial.max;
   shortcutFrequency.value = currentFrequency;
   loop.setAttribute("transform", `rotate(${receiver.antennaDegrees}, ${loopX}, ${loopY})`);
-  loopSignal.textContent = `SIG ${liveReading.strengthPercent}%`;
-  loopSnr.textContent = `SNR ${snrText}`;
+  loopSignal.textContent = `${liveReading.strengthPercent}%`;
+  loopSnr.textContent = snrText;
   rotaries.paint(receiver);
 
   const frame = !analyzer.powered ? null : (
@@ -210,7 +224,9 @@ frequencyDial.addEventListener("keydown", (event) => {
 });
 
 renderTask();
-mountBenchViews(() => {
+mountBenchViews((compactFace) => {
+  handset = compactFace;
+  renderObjective();
   finishGestures();
   render();
 });

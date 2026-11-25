@@ -33,45 +33,54 @@ export function mountScope(canvas: HTMLCanvasElement) {
 
     if (frame === null) return;
     const { xAxis, yAxis, passband, traces, markers } = frame;
+    const { narrowCssPx, wideCssPx, breakpointCssPx } = assetLayout.scopeAxisFont;
+    const fontSize = width < breakpointCssPx ? narrowCssPx : wideCssPx;
+    context.font = `${fontSize}px ui-monospace, monospace`;
+    const tickLabels = (min: number, max: number) =>
+      Array.from({ length: 5 }, (_, index) => axisNumber(min + index * (max - min) / 4));
+    const xTicks = tickLabels(xAxis.min, xAxis.max);
+    const yTicks = tickLabels(yAxis.max, yAxis.min);
+    const widestYTick = Math.max(...yTicks.map((label) => context.measureText(label).width));
+    const endXTick = context.measureText(xTicks[xTicks.length - 1]).width;
     const [xInset, yInset, xSize, ySize] = assetLayout.screen.plot;
-    const left = xInset * width;
-    const top = yInset * height;
-    const w = xSize * width;
-    const h = ySize * height;
-    const bottom = top + h;
-    const right = left + w;
+    // Keep larger tick labels within the screen, even on a narrow handset.
+    const left = Math.max(xInset * width, widestYTick + 10);
+    const right = Math.min((xInset + xSize) * width, width - endXTick / 2 - 4);
+    const top = Math.max(yInset * height, fontSize * 1.1 + 2);
+    const bottom = Math.min((yInset + ySize) * height, height - fontSize * 2 - 2);
+    const w = right - left;
+    const h = bottom - top;
+    if (w <= 0 || h <= 0) return;
     const xScale = (value: number) => left + w * (value - xAxis.min) / (xAxis.max - xAxis.min);
     const yScale = (value: number) => bottom - h * (value - yAxis.min) / (yAxis.max - yAxis.min);
 
     context.strokeStyle = "#58536a";
     context.lineWidth = 1;
     context.fillStyle = "#d4c2cb";
-    context.font = `${width < 395 ? 11 : 12}px ui-monospace, monospace`;
     context.textBaseline = "middle";
-    const intervals = 4;
 
-    for (let i = 0; i <= 4; i += 1) {
-      const y = top + i * h / 4;
+    yTicks.forEach((label, index) => {
+      const y = top + index * h / (yTicks.length - 1);
       context.beginPath();
       context.moveTo(left, y);
       context.lineTo(right, y);
       context.stroke();
       context.textAlign = "right";
-      context.fillText(axisNumber(yAxis.max - i * (yAxis.max - yAxis.min) / 4), left - 6, y);
-    }
-    for (let i = 0; i <= intervals; i += 1) {
-      const x = left + i * w / intervals;
+      context.fillText(label, left - 6, y);
+    });
+    xTicks.forEach((label, index) => {
+      const x = left + index * w / (xTicks.length - 1);
       context.beginPath();
       context.moveTo(x, top);
       context.lineTo(x, bottom);
       context.stroke();
       context.textAlign = "center";
-      context.fillText(axisNumber(xAxis.min + i * (xAxis.max - xAxis.min) / intervals), x, bottom + 10);
-    }
+      context.fillText(label, x, bottom + fontSize * .82);
+    });
     context.textAlign = "left";
-    context.fillText(yAxis.label, left, Math.max(5, top - 6));
+    context.fillText(yAxis.label, left, top - fontSize * .73);
     context.textAlign = "right";
-    context.fillText(xAxis.label, right, height - 6);
+    context.fillText(xAxis.label, right, height - fontSize * .55);
 
     context.save();
     context.beginPath();

@@ -26,14 +26,15 @@
                 <p id="objective-text" role="status" aria-atomic="true"></p>
               </div>
             </div>
-            <button class="objective-action" id="objective-clues-toggle" type="button" aria-label="Suggested controls"
-              title="Suggested controls" aria-expanded="false" aria-controls="objective-detail" hidden>?</button>
+            <button class="objective-action" id="objective-clues-toggle" type="button" aria-label="Task details"
+              title="Task details" aria-expanded="false" aria-controls="objective-detail" hidden>?</button>
             <button class="objective-action" id="objective-toggle" type="button" aria-label="Collapse current objective"
               aria-expanded="true" aria-controls="objective-copy">
               <span id="objective-toggle-label" aria-hidden="true">−</span>
             </button>
           </div>
           <div class="objective-detail" id="objective-detail" hidden>
+            <p id="task-objective-full" hidden></p>
             <p class="story-clue" id="story-clue" role="status" tabindex="-1"></p>
             <button id="show-clue" type="button" hidden>Show a clue</button>
           </div>
@@ -81,11 +82,12 @@
                 </g>
               </svg>
             </div>
-            <div class="antenna-base" aria-hidden="true">AM LOOP</div>
+            <div class="antenna-base" data-asset-part="base" aria-hidden="true">AM LOOP</div>
             <div class="rotary rotary-inline" data-asset-part="orientation" data-rotary="antennaDegrees" data-control="antenna"></div>
-            <p class="antenna-readings" data-asset-part="reception" aria-label="Mock antenna readings">
-              <span id="antenna-signal"></span><span id="antenna-snr"></span>
-            </p>
+            <dl class="antenna-readings" data-asset-part="reception" aria-label="Mock antenna readings">
+              <div><dt>Signal strength</dt><dd id="antenna-signal"></dd></div>
+              <div><dt>SNR</dt><dd id="antenna-snr"></dd></div>
+            </dl>
           </section>
 
           <section class="bench-receiver" id="radio" data-scene-part="receiver" aria-labelledby="radio-title">
@@ -171,7 +173,9 @@
           <span class="notebook-hit" aria-hidden="true"></span>
           <span class="workshop-label" aria-hidden="true">Read Granddad’s notebook</span>
         </button>
-        <button class="bobo-character" id="bobo" data-scene-part="bobo" aria-label="Greet Bobo" type="button" hidden></button>
+        <button class="bobo-character" id="bobo" data-scene-part="bobo" aria-label="Greet Bobo" type="button" hidden>
+          <span class="bench-bobo-hit" aria-hidden="true"></span>
+        </button>
       </div>
 
       <footer class="bench-footer">

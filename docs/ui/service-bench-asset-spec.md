@@ -1,12 +1,12 @@
-# Vintage Service Analyzer workbench art handoff
+# Vintage Service Analyzer / final workbench art handoff
 
-Open `/service-bench.html` from Vite. The selected composition is **A · Side by side**. The **Debug** menu continues to preview engineering tasks.
+Open `/service-bench.html` from Vite. The frozen composition is **A · Side by side**. Use these measurements for final art. The **Debug** menu continues to preview engineering tasks.
 
 The existing workshop painting, illustrated receiver, Bobo, notebook and UI styles supply the scene. The antenna and analyzer are the two equipment placeholders. The analyzer uses one cabinet with a separate service bay on its face. The CRT uses the existing mock frames and stays silent. The fixture progress mark is hidden in both Wait tasks, in line with the [Gameplay Flow](../game-design/gameplay-flow.md).
 
 ## Coordinate system and composition
 
-[asset-layout.json](../../src/service-bench/asset-layout.json) is the machine-readable layout used by the scene. Each `[x, y, w, h]` rectangle is normalized to the top-left origin of its named parent. Multiply x and w by the parent width, and y and h by the parent height. Sketches and exports may use the 1× sizes below or uniform whole-frame multiples. Leave transparent registration margins in place.
+[asset-layout.json](../../src/service-bench/asset-layout.json) is the machine-readable layout used by the scene. Each `[x, y, w, h]` rectangle is normalized to the top-left origin of its named parent. Multiply x and w by the parent width, and y and h by the parent height. Sketches and exports may use the 1× sizes below or uniform whole-frame multiples. Leave transparent registration margins in place. The front views label both the native device canvases and their parts in native pixels. [Standard analyzer](diagrams/service-analyzer-front.svg) · [Compact analyzer](diagrams/service-analyzer-compact-front.svg) · [Loop antenna](diagrams/loop-antenna-front.svg)
 
 ### Painted tabletop cleanup handoff
 
@@ -30,12 +30,12 @@ The widescreen desk uses the **1672 × 941** workshop projection. The following 
 | Loop antenna | [55, 570, 182, 230] | 88% |
 | Illustrated receiver | [262, 453, 558, 314] | 90% |
 | Analyzer | [884, 346, 655, 406] | 93% |
-| Bobo slot | [730, 704, 203, 180] | 140% |
+| Bobo slot | [718, 683, 228, 202] | 157% |
 | Painted notebook hotspot | [251, 750, 428, 135] | 100% |
 
-The receiver's **painted feet** and the analyzer's lower edge meet the table around design y=752. Account for the receiver artwork's transparent bottom margin when aligning contacts. The antenna stands nearer the front of the table with its base at y=800. The cabinets have a 64 design-pixel gap, and the antenna and radio footprints have 25 design pixels between them. Bobo's slot stays in front of this gap, with its anchor near the front edge of the worktop. Keep the book polygon and all instrument hit targets open. The cream-paper objective, dialogue and Debug controls use independent UI layers.
+The receiver's **painted feet** and the analyzer's lower edge meet the table around design y=752. Account for the receiver artwork's transparent bottom margin when aligning contacts. The antenna stands nearer the front of the table with its base at y=800. The cabinets have a 64 design-pixel gap, and the antenna and radio footprints have 25 design pixels between them. Bobo's slot stays in front of this gap, with its lower anchor at design y=885. Its pointer zone is `[.11, .16, .74, .84]` within the slot. The sprite's transparent margins can extend above the pointer zone without taking input from nearby controls. Keep the book polygon and all instrument hit targets open. The cream-paper objective, dialogue and Debug controls use independent UI layers.
 
-At **1199 CSS px and below**, the equipment uses **Radio, Analyzer and Notebook** tabs. The receiver occupies 90% and the analyzer 93% of the tab's available width. The external loop rests at the upper left of the radio cabinet in the Radio tab. This keeps the stacked controls within reach. Bobo has a separate space below each device view, above the larger dialogue. At **680 CSS px and below**, use the compact analyzer face. The workshop background uses the game's handset image selection at 620 CSS px. Keep at least 44 CSS px for handset knob faces, switches and shortcut targets. The painted filter keys use their original registration, with full-size touch shortcuts below the radio.
+At **1199 CSS px and below**, the equipment uses **Radio, Analyzer and Notebook** tabs. The receiver occupies 90% and the analyzer 93% of the tab's available width. The external loop rests at the upper left of the radio cabinet in the Radio tab. This keeps the stacked controls within reach. Bobo has a separate space below each device view, above the larger dialogue. The tabs provide the notebook entry on compact layouts. On phones, keep the 160 CSS px header reservation to anchor the bench when tasks change. The short objective appears in the HUD and its details show the full directions and suggested control. At **680 CSS px and below**, use the compact analyzer face. The workshop background uses the game's handset image selection at 620 CSS px. Keep at least 44 CSS px for handset knob faces, switches and shortcut targets. The painted filter keys use their original registration, with full-size touch shortcuts below the radio.
 
 ## Single analyzer cabinet
 
@@ -55,11 +55,19 @@ At **1199 CSS px and below**, the equipment uses **Radio, Analyzer and Notebook*
 
 Detector RC has the bounds `[.025, 0, .450, 1]` in the lower bay and Audio LPF has `[.510, 0, .460, 1]`. Both knob pivots are `[.19, .52]` within their respective control bounds. Keep the service bay recess and engraved bank heading on the case art. Keep the cap marker, focus target, numeric value and state overlays separate. The power lamp occupies `[.10, .42, .075, .16]` within the power key. The key and lamp remain within the same control rectangle.
 
-The CRT header is `[.044, .045, .912, .18]` in the opening. The Canvas fills `[0, .228, 1, .595]` and the legend occupies `[.044, .833, .912, .12]`. Inside Canvas, the plot rectangle is `[.124, .125, .818, .615]`. Clip trace strokes, comparison tint and tuning markers to this inner plot. Keep the axis labels inside Canvas and the CRT opening free of art that obscures legibility. Backing-store dimensions follow the screen's CSS size and device pixel ratio. Canvas uses 11 CSS-pixel tick labels below 395 CSS px of screen width and 12 px otherwise. These labels scale independently from the illustrated cabinet.
+The CRT header is `[.040, .039, .920, .145]` in the opening. Canvas fills `[0, .184, 1, .690]` and the legend occupies `[.040, .875, .920, .115]`. Inside Canvas, the nominal trace rectangle is `[.120, .140, .825, .640]`. Measured tick labels can widen the gutters on narrow displays. Clip trace strokes, comparison tint and tuning markers to the measured plot. Keep the CRT opening free of art that obscures the axes or traces. The axis font is 12 CSS px below 395 CSS px of canvas width and 14 CSS px otherwise. At 360 CSS px of viewport width or less, the legend uses shorter swatches and tighter gaps to keep the trace names visible. Backing-store dimensions follow the screen's CSS size and device pixel ratio.
+
+### Mode select decision
+
+The final front reserves one selector in the existing Mode Select rectangle. The native select exposes all five named modes for touch and keyboard. Annotated artwork should leave its face open.
+
+- A five-button bank needs at least 236 CSS px for five 44 px touch targets and four 4 px gaps. The compact face has about 313 px of total mode width at 390 px viewport width. It could fit numbered or short labels across the full row. The desktop mode zone is about 203 px at 1366 px viewport width, so a shared single-row bank would need new space or another row.
+- A five-detent rotary can share the same mode state and a 44–58 px cap. Its cap could fit in the current row, but five distinct labels, a readable pointer arc and space to grip or tap it would require more vertical room or moving the labels. The compact mode zone is about 36 CSS px of allocated height.
+- The dropdown remains in the frozen layout. Its face is a dynamic layer and is drawn over the cabinet. Any physical alternative can be evaluated separately if the final cabinet geometry changes.
 
 ## Antenna, receiver and Bobo
 
-- **Antenna** uses a 207 × 262 face. The loop group is `[0, 0, 1, .675]`, the direction control is `[.11, .694, .75, .222]` and readings use `[.08, .92, .80, .065]`. Use the loop's pivot at `(120, 81)` in its 240 × 182 source viewBox, or `[.5, .445055]` in that drawing. The orientation cap pivot is `[.21, .50]` in its control. The foot, stem and base have fixed positions.
+- **Antenna** uses a 207 × 262 face. The loop group is `[0, 0, 1, .60]`, the base is `[.05, .52, .89, .48]`, the direction control is `[.11, .625, .80, .165]` and the two labeled reading cells share `[.065, .855, .87, .135]`. Angle, Signal strength and SNR values stay dynamic. Use the loop's pivot at `(120, 81)` in its 240 × 182 source viewBox, or `[.5, .445055]` in that drawing. The orientation cap pivot is `[.21, .50]` in its control. The foot, stem and base have fixed positions.
 - **New rotary caps** can use 192 × 192 transparent canvases. The cap and its marker share a center. The assembled knobs use −150° through +150°, with zero pointing up and clockwise motion positive. Keep the rotation center inside the associated input target independently of the label.
 - **AM receiver** uses the original 1670 × 942 `radio_static.png` fitted uniformly to the game's 1672 × 941 viewBox. All original PNG overlays, crop boxes, hotspot positions and pivots are used directly by [illustrations.ts](../../src/game-preview/illustrations.ts). The dial travels from x=819 to x=1433 in the receiver artwork. The native tuning pivot is (1188.5, 626), volume is (1460.5, 657), and signal is (468.4, 739). The receiver uses the game's ±150° tuning, ±74° volume, and ±44° signal arcs with the original marker calibration. Its selected filter, pressed power and Tuned images use the measured native boxes in the same module.
 - **Bobo** uses the game's registered sprite set and 176 × 156 pose slot. Scale the whole slot and retain the sprite anchors and transparent crop margins via [bobo.ts](../../src/game-preview/bobo.ts). Render the sprite in front of the furniture and outside equipment and notebook hit targets.
