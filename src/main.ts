@@ -22,6 +22,7 @@ import { summarizeSynthesis } from "./verify/synthesisCheck";
 import { drawSpectrum } from "./ui/spectrumView";
 import { renderRows, reportToRows } from "./ui/resultsTable";
 import { parseCenterInput } from "./ui/tuningInput";
+import { initReceiverCorePanel } from "./ui/receiverCorePanel";
 
 // The one page-level Receiver_State (Req 3.5, 8.7). It is shared by the tuning
 // controls, the spectrum overlay and "Run tests". The temporary check buttons
@@ -795,5 +796,6 @@ renderSpectrumEl?.addEventListener("click", () => {
 
 drawPlaceholder();
 updateReadout();
+initReceiverCorePanel();
 
 setStatus("Ready");

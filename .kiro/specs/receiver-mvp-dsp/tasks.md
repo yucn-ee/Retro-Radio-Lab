@@ -74,62 +74,64 @@ Rules that apply to every task:
   - [x]* 5.3 Write property test and regression for target retention
     - **Property 4: RF_Filter target retention**
     - Also add the Milestone 1 regression: `runCoreTests` still passes with `rfBandwidthSetting = "medium"` at the Station A and B tunings (ACR 43.5 dB within 1 dB).
+    - Scope (developer-approved): Basic_Retention at perfect tuning only (centre on the target carrier, carrier ± 1000 Hz within 3 dB). The 1700 Hz Speech_Fidelity is a separate measure judged by the Task B and Task C evaluators (task 15), not by this property.
     - **Validates: Requirements 5.4, 17.4**
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
-- [ ] 6. [P0] Render scheduler with debounce and renderGeneration stale guard
-  - [ ] 6.1 Create `src/receiver/renderScheduler.ts`
+- [x] 6. [P0] Render scheduler with debounce and renderGeneration stale guard
+  - [x] 6.1 Create `src/receiver/renderScheduler.ts`
     - `createRenderScheduler({ run, debounceMs = 150 })` with monotonic generation, debounce reset on each commit, at most one in-flight plus one pending request (older pending replaced), discard of any result whose generation is not the latest requested, `onResult` subscription. Injectable timer so tests run without real time.
     - Immediate controls stay readable from `ReceiverState.get()` and never wait on the scheduler. No per-animation-frame renders.
     - Acceptance: Node unit tests with a fake `run` that resolves out of order show only the newest result is published; failed run keeps the previous result marked `stale: true` and fires the error callback.
     - _Requirements: 18.1, 18.2, 18.4, 18.5, 18.6, 18.7, 18.10, 3.6_
 
-  - [ ]* 6.2 Write property test for the stale-result guard
+  - [x]* 6.2 Write property test for the stale-result guard
     - **Property 15: Render_Generation stale-result guard**
     - Arbitrary interleavings of requests and resolutions; a resolved older generation never overwrites the published result.
     - **Validates: Requirements 18.5, 18.6, 18.7**
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
-- [ ] 7. [P0] Receive-chain render reusing Milestone 1 (ideal detector mode)
-  - [ ] 7.1 Create `src/receiver/renderPipeline.ts`
+- [x] 7. [P0] Receive-chain render reusing Milestone 1 (ideal detector mode)
+  - [x] 7.1 Create `src/receiver/renderPipeline.ts`
     - Build one commit-triggered render from a `ReceiverStateData` snapshot by calling `renderSynthesis`, `renderReceiver` and `normalizeDetectorOutput` unchanged in signature, using the derived Milestone 1 fields and `detectorMode = "ideal"`. `power = false` renders nothing. `volume` is playback gain only and never changes the render.
     - Off-band tuning renders the Noise_Source only, so the player hears DSP static. Use a minimal seeded noise function now (`generateNoise` in `src/receiver/noiseSource.ts`, seed 12345, sigma 0.022, deterministic); task 12.2 extends this file with SNR helpers.
     - Wrap in `publishRenderResult(state, generation)` returning a `RenderResult` skeleton; fields filled by later tasks stay absent or `null`, never faked.
     - Acceptance: Node tests run the pure parts (derivation, power-off, volume invariance); the browser check is in 8.4.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 4.12, 9.1, 9.2_
 
-  - [ ] 7.2 Create `src/receiver/cues.ts` for station cues using `createPlayer`
+  - [x] 7.2 Create `src/receiver/cues.ts` for station cues using `createPlayer`
     - `rx.whistle.1090` (demodulated 1400 Hz tone from Station B), `rx.station.id` (Station A speech, pre-filtered at 1700 Hz, through the existing speech path), DSP static for off-band, loop buffers with first/last sample discontinuity at most 0.01 of peak, and a source label on every cue (`AM pipeline render`, `pre-generated DSP output`, `pre-recorded audio`, `playback mix`). Lazy `AudioContext` start on user gesture only.
     - Acceptance: Node unit tests for loop-boundary discontinuity and labels; browser audition in task 8.4.
     - _Requirements: 6.5, 6.6, 6.7, 6.8, 6.14_
 
-  - [ ]* 7.3 Write unit tests for the receive chain
+  - [x]* 7.3 Write unit tests for the receive chain
     - Test power-off silence, volume invariance of the render, off-band noise-only result, station A render passes the Milestone 1 core checks, and cue labels.
     - _Requirements: 6.3, 6.4, 6.8, 4.12_
 
-- [ ] 8. [P0] Measured spectra, filter response, Data_Tag and published result
-  - [ ] 8.1 Create `src/receiver/spectra.ts` and complete `publishRenderResult` in `dataInterface.ts`
-    - `rfInputSpectrum` and `rfFilteredSpectrum` by Hann FFT (`src/dsp/fft.ts`) on the composite RF buffer and on the RF_Filter tap with the same settings, axis in scaled Hz, at most 5.86 Hz resolution, floor at most -100 dBFS. `filterResponse` from `sosResponse` of the current state (analytic, also readable on state change). `tuningOffsetHz` from the measured carrier peak minus `bpfCenterHz`, plus the same offset in dial-kHz. `amWaveform`, `referenceEnvelope`, `detectorOutput`, `audioOutput`.
+- [x] 8. [P0] Measured spectra, filter response, Data_Tag and published result
+  - [x] 8.1 Create `src/receiver/spectra.ts` and complete `publishRenderResult` in `dataInterface.ts`
+    - `rfInputSpectrum` and `rfFilteredSpectrum` by Hann FFT (`src/dsp/fft.ts`) on the composite RF buffer and on the RF_Filter tap with the same settings, axis in scaled Hz, at most 5.86 Hz resolution, floor at most -100 dBFS. `filterResponse` from `sosResponse` of the current state (analytic, also readable on state change). `tuningOffsetHz` from the measured carrier peak minus `bpfCenterHz`, plus the same offset in dial-kHz. `amWaveform`, `referenceEnvelope`, `detectorOutput`, `postChainOutput` (the Milestone 1 Detector_Chain output in `"ideal"` mode), `audioOutput`.
+    - First apply the canonical data interface to `src/receiver/dataInterface.ts` (design.md DSP_Data_Interface, Req 3.10): add `SeriesAxis`, `Spectrum`, `FilterResponse`, `ReceptionMetrics`; extend `TaggedSeries<T>` with `unit: string` and `axis: SeriesAxis | null`; change `signalStrengthDb` and `snrDb` from `number` to `TaggedSeries<number> | null`; change `tuningOffsetHz` from `number` to `TaggedSeries<number>` and add `tuningOffsetDialKhz: TaggedSeries<number>`; change `detectorMetrics` to `TaggedSeries<DetectorMetrics> | null`; add `receptionMetrics: TaggedSeries<ReceptionMetrics>`; give every `STATION_SEARCH_VIEW` entry `unit: "dial kHz"` and `axis: null`. Missing values are `null` only, every key always present; P0 required fields and the P1-null fields are listed in the design presence rules.
     - Tag every series `measured` only when computed from this snapshot's render; `STATION_SEARCH_VIEW` stays `illustrative`. NaN or Infinity throws `StageError` naming the stage. Expose `onRenderResult` and `onRenderError`.
     - Acceptance: Node tests that a synthesized station carrier peak in `rfInputSpectrum` equals `20*log10(A_c*antennaGain)` within 0.5 dB (gain 1 until task 12), carrier within 1 Hz of the mapped carrier, and that arrays are finite.
-    - _Requirements: 3.4, 3.5, 3.6, 3.8, 3.9, 4.11, 4.14, 4.15, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7_
+    - _Requirements: 3.4, 3.5, 3.6, 3.8, 3.9, 3.10, 4.11, 4.14, 4.15, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7_
 
-  - [ ]* 8.2 Write property test for FFT frequency-axis correctness
+  - [x]* 8.2 Write property test for FFT frequency-axis correctness
     - **Property 3: FFT frequency-axis correctness**
     - **Validates: Requirements 7.1, 7.2, 7.5**
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
-  - [ ]* 8.3 Write property test for Data_Tag faithfulness
+  - [x]* 8.3 Write property test for Data_Tag faithfulness
     - **Property 16: Data_Tag faithfulness**
     - **Validates: Requirements 3.8, 3.9, 4.8**
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
-  - [ ] 8.4 Extend the Milestone 1 test page (`index.html` and its script under `src/`) with a Receiver_Core section
+  - [x] 8.4 Extend the Milestone 1 test page (`index.html` and its script under `src/`) with a Receiver_Core section
     - Add controls for dial (1 kHz step), RF bandwidth, power, volume and a Render button that calls `publishRenderResult` and draws the local spectrum, filter response and tag labels (axes labelled "Simulated RF (scaled Hz)" and "Dial kHz"). Add buttons to audition `rx.whistle.1090`, `rx.station.id` and DSP static.
     - Do not touch `game-preview.html` or `src/game-preview/*`. Record the manual browser acceptance steps and outcome in `docs/development-log.md` under "Browser acceptance" (not fabricated if not run).
     - _Requirements: 3.5, 4.11, 6.5, 6.6, 7.1, 7.2, 17.7_
 
-- [ ] 9. [P0] Checkpoint - Ensure all tests pass
+- [x] 9. [P0] Checkpoint - Ensure all tests pass
   - Ensure `npm.cmd run typecheck`, `npm.cmd test` and `npm.cmd run build` pass. Confirm `src/receiver/` has no import from `src/game-preview/*`, DOM or `window`. Ask the user if questions arise.
 
 - [ ] 10. [P0] Scheduled verification tasks (do not block P0 development)
@@ -275,7 +277,7 @@ Rules that apply to every task:
 
 - [ ] 15. [P1] Five Task_Evaluators
   - [ ] 15.1 Create `src/receiver/taskEvaluators.ts`
-    - `evaluateTaskA(snrDb)` (SNR at least 20 dB with correct tuning, no dependence on `rfBandwidthSetting`), `evaluateTaskB(tuningOffsetHz, bpfBandwidthHz, retention1700DeltaDb)`, `evaluateTaskC(dirDb, retentionOkAllThree)` (DIR at least 30 dB), `evaluateTaskD` and `evaluateTaskE` per design. Pure functions reading only measured metrics, never a hard-coded knob value. Each `NOT_YET` returns the failing metric key and its shortfall.
+    - `evaluateTaskA(snrDb)` (SNR at least 20 dB with correct tuning, no dependence on `rfBandwidthSetting`), `evaluateTaskB(levelLossDb1000, fidelityDeltaDb)` (level loss at most 3 dB and Speech_Fidelity change at least -3 dB versus perfect tuning; no offset-to-bandwidth condition), `evaluateTaskC(dirDb, fidelity1700Db)` (DIR at least 30 dB and `fidelity1700Db` at least -3 dB; this is the Speech_Fidelity gate, not the Basic_Retention of Property 4), a `null` input gives `NOT_YET` with a `.unavailable` reason key; this task also computes `levelLossDb1000`, `fidelity1700Db` and `fidelityDeltaDb` in `receptionMetrics` (perfect-tuning reference render of the same setting), `evaluateTaskD` and `evaluateTaskE` per design. Pure functions reading only measured metrics, never a hard-coded knob value. Each `NOT_YET` returns the failing metric key and its shortfall.
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.9, 12.10, 12.13_
 
   - [ ] 15.2 Add `withConsecutivePass` to `taskEvaluators.ts`
@@ -283,7 +285,7 @@ Rules that apply to every task:
     - _Requirements: 12.11, 21.5_
 
   - [ ]* 15.3 Write unit tests for Task B offset and the storm scenario
-    - Task B: offset 0 passes for every setting; medium and wide pass at +-1 dial-kHz; narrow passes only at 0 and +1 (measured values from Technical_Review §6a/T5). Storm: antenna at angle 0 with `wide` carried over gives Task C NOT_YET (DIR below 30 dB); `medium` at the same angle passes; `narrow` fails the 1700 Hz retention condition. Record any difference between measured and expected honestly as a trade-off.
+    - Task B: offset 0 passes for every setting; Pass_Region from Technical_Review §6a/T5 at Station A: WIDE k = -5..+4, MEDIUM k = -2..+1, NARROW k = -1..+1 (k in dial-kHz, 400 Hz each); re-measure with the shipped evaluator and record the numbers. Storm: antenna at angle 0 with `wide` carried over gives Task C NOT_YET (DIR below 30 dB); `medium` at the same angle passes; `narrow` fails the Speech_Fidelity gate (`fidelity1700Db` about -6.6 dB). Record any difference between measured and expected honestly as a trade-off.
     - _Requirements: 4.16, 5.9, 21.3, 21.4_
 
   - [ ]* 15.4 Write property test for evaluator threshold boundaries

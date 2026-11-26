@@ -135,6 +135,147 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795664113751
       }
+    ],
+    "6.1 Create `src/receiver/renderScheduler.ts`": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795665807054
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795665940511
+      }
+    ],
+    "6. [P0] Render scheduler with debounce and renderGeneration stale guard": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795665940604
+      }
+    ],
+    "6.2 Write property test for the stale-result guard": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795665946666
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795666149974
+      }
+    ],
+    "7.1 Create `src/receiver/renderPipeline.ts`": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795666156447
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795666441171
+      }
+    ],
+    "7.2 Create `src/receiver/cues.ts` for station cues using `createPlayer`": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795666447612
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795666794067
+      }
+    ],
+    "7. [P0] Receive-chain render reusing Milestone 1 (ideal detector mode)": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795666794157
+      }
+    ],
+    "7.3 Write unit tests for the receive chain": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795666800556
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795667075109
+      }
+    ],
+    "8.1 Create `src/receiver/spectra.ts` and complete `publishRenderResult` in `dataInterface.ts`": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795667080801
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795667468483
+      }
+    ],
+    "8.2 Write property test for FFT frequency-axis correctness": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795667474659
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795667735142
+      }
+    ],
+    "8.3 Write property test for Data_Tag faithfulness": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795667741597
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795667938855
+      }
+    ],
+    "8.4 Extend the Milestone 1 test page (`index.html` and its script under `src/`) with a Receiver_Core section": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795667946273
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795668255988
+      }
+    ],
+    "8. [P0] Measured spectra, filter response, Data_Tag and published result": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795668256062
+      }
+    ],
+    "9. [P0] Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795668261749
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795668422775
+      }
     ]
   }
 }

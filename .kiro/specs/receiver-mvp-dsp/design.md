@@ -217,23 +217,57 @@ export function deriveM1State(s: ReceiverStateData): { bpfCenterHz: number; bpfB
 // src/receiver/dataInterface.ts
 export type DataTag = "measured" | "illustrative";
 
-export interface TaggedSeries<T> { data: T; tag: DataTag; }
+/** Independent axis of a series. `label` is shown to the player, for example "Simulated RF (scaled Hz)". */
+export interface SeriesAxis { label: string; unit: string; }
 
+/** The one wrapper for every exported datum (Req 3.8). `unit` is the unit of the values in `data`
+ *  (for example "dBFS", "dB", "scaled Hz", "amplitude", "dial kHz"). `axis` is the independent axis for
+ *  array-valued data and `null` for a scalar. */
+export interface TaggedSeries<T> { data: T; tag: DataTag; unit: string; axis: SeriesAxis | null; }
+
+export interface Spectrum { freqHz: Float64Array; dbfs: Float64Array; }
+export interface FilterResponse { freqHz: Float64Array; magDb: Float64Array; }
+
+/** Inputs of the Task_Evaluators. The object is always present; every member is `number | null`
+ *  (Missing_Value `null` until the task listed in the presence table first computes it). */
+export interface ReceptionMetrics {
+  /** Task B: demodulated 1000 Hz level at the current tuning below the same setting at perfect tuning, dB (loss, >= 0). */
+  levelLossDb1000: number | null;
+  /** Speech_Fidelity: demodulated 1700 Hz level relative to the demodulated 1000 Hz level, dB (about -0.2 / -0.5 / -6.6 at perfect tuning for WIDE / MEDIUM / NARROW). Task C gate: >= -3. */
+  fidelity1700Db: number | null;
+  /** Task B: `fidelity1700Db` minus the same value at perfect tuning, dB. Task B gate: >= -3. */
+  fidelityDeltaDb: number | null;
+  /** Task C: demodulated interference ratio, dB. */
+  dirDb: number | null;
+  /** Informational reception quality from measured SNR and DIR, dB (Req 4.13). */
+  qualityDb: number | null;
+  /** Informational: demodulated 1400 Hz whistle relative to the voice, dB. */
+  whistleLevelDb: number | null;
+  /** Task E. */
+  hissReductionDb: number | null;
+  voiceLossDb1000: number | null;
+  voiceLossDb1700: number | null;
+}
+
+/** Every field except `renderGeneration` and `stale` is a TaggedSeries or null. A field that is not implemented
+ *  yet or not computed is `null` (never undefined, absent, NaN or a sentinel 0); every key is always present. */
 export interface RenderResult {
   renderGeneration: number;
-  signalStrengthDb: number;              // from antennaModel, measured
-  snrDb: number;                          // from Noise_Source superposition, measured
-  rfInputSpectrum: TaggedSeries<{ freqHz: Float64Array; dbfs: Float64Array }>;
-  rfFilteredSpectrum: TaggedSeries<{ freqHz: Float64Array; dbfs: Float64Array }>;
-  filterResponse: TaggedSeries<{ freqHz: Float64Array; magDb: Float64Array }>; // analytic, on state change, not render
-  amWaveform: TaggedSeries<{ samples: Float32Array; startSample: number; sampleRate: 48000 }>;
+  stale: boolean;                                    // true only on the previous-result-kept-after-failure path
+  signalStrengthDb: TaggedSeries<number> | null;     // dB re maximum antenna gain, <= 0; null until P1 task 12.3
+  snrDb: TaggedSeries<number> | null;                // dB, from Noise_Source superposition; null until P1 task 12.3
+  tuningOffsetHz: TaggedSeries<number>;              // scaled Hz, Req 4.14: measured carrier peak minus bpfCenterHz
+  tuningOffsetDialKhz: TaggedSeries<number>;         // Game_Dial kHz, tuningOffsetHz / 400
+  rfInputSpectrum: TaggedSeries<Spectrum>;           // unit dBFS, axis "Simulated RF (scaled Hz)"
+  rfFilteredSpectrum: TaggedSeries<Spectrum>;
+  filterResponse: TaggedSeries<FilterResponse>;      // unit dB; analytic, on state change, not render
+  amWaveform: TaggedSeries<{ samples: Float32Array; startSample: number; sampleRate: 48000 }>; // axis time, 48 kHz
   referenceEnvelope: TaggedSeries<Float32Array>;
-  detectorOutput: TaggedSeries<Float32Array>;   // RAW RC_Detector (or M1 rectifier) output: shown only
-  postChainOutput: TaggedSeries<Float32Array>;  // after Detector_Chain: the judged trace
-  detectorMetrics: DetectorMetrics | null;      // non-null while detectorMode === "rc"
+  detectorOutput: TaggedSeries<Float32Array>;        // RAW detector output (M1 rectifier or RC): shown only
+  postChainOutput: TaggedSeries<Float32Array>;       // after Detector_Chain: the judged trace
+  detectorMetrics: TaggedSeries<DetectorMetrics> | null; // null while detectorMode === "ideal"
+  receptionMetrics: TaggedSeries<ReceptionMetrics>;  // object always present
   audioOutput: TaggedSeries<AudioBuffer>;
-  tuningOffsetHz: number;                 // Req 4.12: measured carrier peak minus bpfCenterHz
-  stale: boolean;                         // true only on the previous-result-kept-after-failure path
 }
 
 export interface DetectorMetrics {
@@ -249,7 +283,7 @@ export interface DetectorMetrics {
 }
 
 export interface StationSearchEntry { dialKhz: number; label: string; }
-export const STATION_SEARCH_VIEW: ReadonlyArray<TaggedSeries<StationSearchEntry>>; // all tag: "illustrative"
+export const STATION_SEARCH_VIEW: ReadonlyArray<TaggedSeries<StationSearchEntry>>; // all tag: "illustrative", unit "dial kHz", axis null
 
 export function publishRenderResult(state: Readonly<ReceiverStateData>, generation: number): Promise<RenderResult>;
 export function onRenderResult(fn: (r: RenderResult) => void): () => void;
@@ -257,6 +291,10 @@ export function onRenderError(fn: (stage: string, keepingStale: RenderResult | n
 ```
 
 Every `measured` field is produced from an actual render of the snapshot passed to `publishRenderResult` (Req 3.9); `STATION_SEARCH_VIEW` is a fixed, hand-authored list of `{dialKhz, label}` markers (1080 "Moonlight Radio", 1090 "Alignment whistle") tagged `illustrative` end-to-end and is never written by a render (Req 3.8, 4.7–4.8). `filterResponse` updates on state change (synchronous, analytic, via `sosResponse`), not only after a render, since Req 7.3 ties it to "the current Receiver_State" rather than to a render result — it is still included in `RenderResult` for convenience but may also be read standalone.
+
+**Missing-value rule (Req 3.10).** One representation: `null`. A field that is not implemented yet or not computed for a render is `null`, every key is always present, and `undefined`, an absent key, `NaN` and a sentinel 0 are never used. Reasons: `null` survives `JSON.stringify` (`undefined` is dropped, `NaN` becomes `null` silently), it narrows under strict TypeScript with one `=== null` check, it keeps the result shape identical from P0 to P1 so Codex does not change code when a field goes live, and it keeps a measured `0` (for example 0 dB) distinguishable from "not measured" (the earlier contract text "0 before the antenna model" is withdrawn). Arrays inside a non-null series hold only finite values (Req 7.7).
+
+**Presence at P0 and P1.** REQUIRED non-null from P0 (tasks 7.1 and 8.1): `renderGeneration`, `stale`, `tuningOffsetHz`, `tuningOffsetDialKhz`, `rfInputSpectrum`, `rfFilteredSpectrum`, `filterResponse`, `amWaveform`, `referenceEnvelope`, `detectorOutput`, `postChainOutput`, `audioOutput`, and the `receptionMetrics` object itself. `null` until P1: `signalStrengthDb` and `snrDb` (task 12.3), `detectorMetrics` (task 13.4, and only while `detectorMode` is `"rc"`), and the members of `receptionMetrics`: `dirDb`, `whistleLevelDb`, `qualityDb` (task 12.3), `levelLossDb1000`, `fidelity1700Db`, `fidelityDeltaDb` (task 15.1) and `hissReductionDb`, `voiceLossDb1000`, `voiceLossDb1700` (task 14.3). An evaluator that receives a `null` input returns `NOT_YET` with a reason key ending in `.unavailable` and no fabricated metric.
 
 ### Tuning_Mapper (Req 4)
 
@@ -331,7 +369,7 @@ export function signalStrengthDb(angleDeg: number, bearingDeg: number): number {
 }
 ```
 
-Gain is applied as a `GainNode` per station before the two station signals are summed (see signal-flow diagram), leaving `Noise_Source` amplitude untouched by `antennaAngleDeg` (Req 8.4). `antennaGain` is the single function reused by Task A, Task C (retention) and the Final_Broadcast chain — no task gets its own antenna control (Req 8.10).
+Gain is applied as a `GainNode` per station before the two station signals are summed (see signal-flow diagram), leaving `Noise_Source` amplitude untouched by `antennaAngleDeg` (Req 8.4). `antennaGain` is the single function reused by Task A, Task C (DIR) and the Final_Broadcast chain — no task gets its own antenna control (Req 8.10).
 
 ### Noise_Source and Hiss_Source (Req 9, 11)
 
@@ -423,13 +461,20 @@ export interface TaskResult { status: TaskStatus; reasonKey: string; metrics: Re
 /** PASS: snrDb >= 20, with correct tuning. No dependency on rfBandwidthSetting (Req 21.1): the earlier
  *  MED-or-NARROW condition is removed so that passing Task A never pre-empts Task C's interferer problem. */
 export function evaluateTaskA(snrDb: number): TaskResult;
-/** PASS: |tuningOffsetHz| <= 0.05 * bpfBandwidthHz AND retention1700DeltaDb >= -3, where retention1700DeltaDb is the
- *  demodulated 1700 Hz amplitude (relative to 1000 Hz) at the current tuning, minus the same ratio at perfect tuning
- *  (0 dial-kHz offset), under the current rfBandwidthSetting (Req 4.16; Technical_Review §6a/T5). Both conditions
- *  must hold; a tuning close enough in raw Hz but with the fidelity already collapsing (as happens just past the
- *  NARROW passband) still reports NOT_YET. */
-export function evaluateTaskB(tuningOffsetHz: number, bpfBandwidthHz: number, retention1700DeltaDb: number): TaskResult;
-export function evaluateTaskC(dirDb: number, retentionOkAllThree: boolean): TaskResult; // PASS: dirDb >= 30 && retentionOkAllThree; unchanged by Req 21, but now genuinely reachable or not depending on the carried-over antennaAngleDeg/rfBandwidthSetting
+/** PASS: levelLossDb1000 <= 3 AND fidelityDeltaDb >= -3 (Req 4.16; Technical_Review §6a/T5), both measured under the
+ *  current rfBandwidthSetting and relative to the same setting at perfect tuning (reference render of the same snapshot).
+ *  levelLossDb1000 is the demodulated 1000 Hz level loss; fidelityDeltaDb is the change of the demodulated
+ *  1700 Hz-versus-1000 Hz level (Speech_Fidelity) from its perfect-tuning value. There is no offset-to-bandwidth
+ *  ratio: the earlier "offset <= 5% of bpfBandwidthHz" condition is removed (it did not align with the 400 Hz dial-kHz
+ *  grid). The tuning offset is for clue text only. Measured Pass_Region at Station A (T5, k = dial-kHz from perfect
+ *  tuning): WIDE k = -5..+4, MEDIUM k = -2..+1 (-800..+400 Hz), NARROW k = -1..+1 (-400..+400 Hz). Reason keys:
+ *  taskB.levelLoss, taskB.fidelityLoss, taskB.unavailable (a null input). */
+export function evaluateTaskB(levelLossDb1000: number | null, fidelityDeltaDb: number | null): TaskResult;
+/** PASS: dirDb >= 30 AND fidelity1700Db >= -3 (the Speech_Fidelity gate, absolute, at the current tuning; NOT the
+ *  Basic_Retention of Req 5.4). Unchanged by Req 21, but now genuinely reachable or not depending on the carried-over
+ *  antennaAngleDeg/rfBandwidthSetting. At perfect tuning NARROW's fidelity1700Db is about -6.6 dB, so NARROW fails this gate
+ *  (T6). Reason keys: taskC.interference, taskC.fidelityLoss, taskC.unavailable. */
+export function evaluateTaskC(dirDb: number | null, fidelity1700Db: number | null): TaskResult;
 export const TASK_D = { serviceTeMax: 0.08, broadcastTeMax: 0.10, etaMin: 0.708 } as const;
 /** PASS: m.trackingErrorPost <= 0.08 && m.efficiency >= 0.708
  *        && m.broadcastTrackingErrorPost <= 0.10 && m.broadcastEfficiency >= 0.708.
@@ -541,7 +586,7 @@ For any FFT size `N` used by `fftHann`, bin index `k` shall correspond to freque
 
 ### Property 4: RF_Filter target retention
 
-For all three RF_Filter settings and both station tunings (A, B), the filter gain at the target carrier ± 1000 Hz shall be within 3 dB of the gain at the target carrier.
+For all three RF_Filter settings and both station tunings (A, B), with the band-pass centred on the target carrier (perfect tuning only; developer-approved scope), the filter gain at the target carrier ± 1000 Hz shall be within 3 dB of the gain at the target carrier (Basic_Retention). This property is the basic filter specification only. It says nothing about a mistuned carrier (Task B's teaching purpose) or about the 1700 Hz Speech_Fidelity, which the Task B and Task C evaluators judge from the demodulated `receptionMetrics`.
 
 **Validates: Requirements 5.4**
 
@@ -691,8 +736,9 @@ Property-based testing applies to the new pure-logic modules under `src/receiver
 
 - `deriveM1State` maps every `(tuningKhz, rfBandwidthSetting)` combination used by the two stations and by the off-band case to the expected Milestone 1 fields, and `runCoreTests` continues to pass with `rfBandwidthSetting = "medium"` at the Station A/B tunings (Req 17.4 regression).
 - `GAME_DIAL` constant (`{ min: 600, max: 1600, step: 1 }`) equals `src/game-preview/radio-settings.ts`'s `dial` object (value-level equality test, since `src/receiver` does not import `src/game-preview`; Codex updates `radio-settings.ts`'s `step` to 1 separately, per the integration contract action item).
-- Storm scenario regression (Req 21.3/21.4, Technical_Review §6a/T6): with the antenna at angle 0 (a plausible carry-over from passing Task A) and `rfBandwidthSetting = "wide"` carried over unchanged, Task C's measured DIR is below 30 dB (NOT_YET), confirming the interferer is a genuine new problem; with `rfBandwidthSetting = "medium"` at the same angle, Task C passes; with `rfBandwidthSetting = "narrow"` at any antenna angle, the 1700 Hz retention condition of Req 5.4 fails before DIR is even checked, confirming and documenting the NARROW fidelity trade-off rather than treating NARROW as the default right answer.
-- Task B offset regression (Technical_Review §6a/T5): at dial offset 0 every setting passes; MEDIUM and WIDE still pass at ±1 dial-kHz (±400 Hz); NARROW only passes at 0 and +1 dial-kHz given its measured 1700 Hz retention collapse one step to either side.
+- Storm scenario regression (Req 21.3/21.4, Technical_Review §6a/T6): with the antenna at angle 0 (a plausible carry-over from passing Task A) and `rfBandwidthSetting = "wide"` carried over unchanged, Task C's measured DIR is below 30 dB (NOT_YET), confirming the interferer is a genuine new problem; with `rfBandwidthSetting = "medium"` at the same angle, Task C passes; with `rfBandwidthSetting = "narrow"` at any antenna angle, the Speech_Fidelity gate of Req 12.4 (`fidelity1700Db >= -3`, measured about -6.6 dB for NARROW; not the Basic_Retention of Req 5.4) fails regardless of DIR, confirming and documenting the NARROW fidelity trade-off rather than treating NARROW as the default right answer.
+- Task B regression (Technical_Review §6a/T5): at dial offset 0 every setting passes; measured Pass_Region at Station A is WIDE k = -5..+4, MEDIUM k = -2..+1 (-800..+400 Hz) and NARROW k = -1..+1 (-400..+400 Hz), judged only on `levelLossDb1000 <= 3` and `fidelityDeltaDb >= -3`; there is no offset-to-bandwidth condition.
+- Basic_Retention (Property 4) is tested at perfect tuning only; a test that applies it to a mistuned carrier is out of scope by design.
 - Structural: with `detectorMode = "rc"`, Service_Mode, Station A reception and the Final_Broadcast all call `rcDetect` on the `bpf` tap with the same `detectorTauUs`; with `detectorMode = "ideal"` none of them calls `rcDetect`. Changing `detectorTauUs` changes the Final_Broadcast `audioOutput` in `"rc"` mode (Option B regression).
 - Task D measured regression (clean service tone 8000/1200/0.6 and the Broadcast_Check_Clip, carrier phase 0): Tau 200 µs PASS; Tau 100 µs NOT_YET `taskD.tooSmallWeak` (eta 0.64); Tau 400 µs NOT_YET `taskD.tooLargeClipping` (Post_Chain TE 0.11); edges within one grid step of [158, 335] µs. Re-measured with the real RF_Filter (MED) and noise once Tasks A to C settings are in place.
 - Task E with Tau 300 µs and cutoff 2000 Hz: broadcast check PASS; with Tau 400 µs (broadcast TE 0.11–0.12 at every cutoff) the result is NOT_YET `taskE.broadcastDistorted`.
