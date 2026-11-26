@@ -1,5 +1,11 @@
 {
-  "pbtResults": {},
+  "pbtResults": {
+    "3.2 Write property test for Receiver_State validation and round trip": {
+      "status": "failed",
+      "failingExample": "seed 461103817, Counterexample: [{},{},{\"volume\":-0},{}] (shrunk 18 times). Test-generator bug: outsideRange(0,1) uses fc.double({max:0,maxExcluded:true}), which can emit -0; -0 >= 0 is a valid volume, so no RangeError is correct. Generator fixed with a filter; re-run pending (shell unavailable).",
+      "lastRunTimestamp": 1795662151907
+    }
+  },
   "executionHistory": {
     "1. [P0] Install fast-check as a devDependency": [
       {
@@ -18,6 +24,116 @@
         "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795660978420
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795661099768
+      }
+    ],
+    "3.1 Create `src/receiver/state.ts`, `src/receiver/dataInterface.ts` (types only: `DataTag`, `TaggedSeries`, `RenderResult`, `DetectorMetrics`, `TaskResult`, `STATION_SEARCH_VIEW` tagged `illustrative`) and `src/receiver/index.ts`": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795661106160
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795661384982
+      }
+    ],
+    "3. [P0] Receiver_Core types and shared Receiver_State extension": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795661385094
+      }
+    ],
+    "3.2 Write property test for Receiver_State validation and round trip": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795661394694
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795661740402
+      }
+    ],
+    "4.1 Create `src/receiver/tuningMapper.ts`": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795661746297
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795662662577
+      }
+    ],
+    "4. [P0] Tuning_Mapper (1 kHz step, two windows, guard 1085)": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795662662658
+      }
+    ],
+    "4.2 Write property test for tuning mapper linearity and anchors": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795662668104
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795662955732
+      }
+    ],
+    "5.1 Create `src/receiver/rfFilter.ts`": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795662961354
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795663549725
+      }
+    ],
+    "5. [P0] RF filter set with boundary policy": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795663549823
+      }
+    ],
+    "5.2 Write property test for legal filter parameters at all 1001 dial positions x 3 settings": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795663555348
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795663774103
+      }
+    ],
+    "5.3 Write property test and regression for target retention": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795663779635
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795664113751
       }
     ]
   }

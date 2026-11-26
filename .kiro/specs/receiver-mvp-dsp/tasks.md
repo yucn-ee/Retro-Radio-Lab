@@ -24,7 +24,7 @@ Rules that apply to every task:
   - Record the installed version in `docs/development-log.md` (formal implementation section).
   - _Requirements: 17.1, 20.3_
 
-- [-] 2. [P0] Documentation update before implementation (Requirement 19)
+- [x] 2. [P0] Documentation update before implementation (Requirement 19)
   - Update `docs/game-design/integration-contract.md` first: Receiver_State field table, Data_Tag rule, Update_Policy (commit events, `renderGeneration`, stale rule), five task events, `wait` beat change, Option B detector contract, Game_Dial step 1 kHz Codex action item, Req 21 no-silent-reset rule (withdraw open issue O-5). Provide typed, mock-free stubs for Codex.
   - Update `docs/project-brief.md`, `docs/game-design/story-rewrite.md` and `gameplay-flow.md` (Task D then Task E before the companionship wait; `detectorMode` timeline; raw versus judged explanation), and `docs/handoff.md`. Fix the 540 to 600 kHz dial range wherever repeated.
   - Do not claim real-time demodulation, continuous tuning or live filtering. Do not touch `src/game-preview/*`.
@@ -32,46 +32,46 @@ Rules that apply to every task:
   - Ask the developer to confirm the Doc_Set before task 3 starts.
   - _Requirements: 19.1, 19.2, 19.3, 19.5, 19.6, 19.8, 19.9, 19.10, 4.1, 13.1, 13.2, 13.3, 13.12, 13.13, 21.2_
 
-- [ ] 3. [P0] Receiver_Core types and shared Receiver_State extension
-  - [ ] 3.1 Create `src/receiver/state.ts`, `src/receiver/dataInterface.ts` (types only: `DataTag`, `TaggedSeries`, `RenderResult`, `DetectorMetrics`, `TaskResult`, `STATION_SEARCH_VIEW` tagged `illustrative`) and `src/receiver/index.ts`
+- [x] 3. [P0] Receiver_Core types and shared Receiver_State extension
+  - [x] 3.1 Create `src/receiver/state.ts`, `src/receiver/dataInterface.ts` (types only: `DataTag`, `TaggedSeries`, `RenderResult`, `DetectorMetrics`, `TaskResult`, `STATION_SEARCH_VIEW` tagged `illustrative`) and `src/receiver/index.ts`
     - Extend `ReceiverStateData` with `power`, `tuningKhz` (default 820), `volume`, `rfBandwidthSetting`, `antennaAngleDeg`, `serviceMode`, `detectorMode`, `detectorTauUs` (default 1000, range [20, 2000]), `audioLpfCutoffHz` (default 6000, range [1200, 6000]). Extend the existing `receiverState.ts` pattern (allow-list of keys, `RangeError` and unchanged state on invalid patch, snapshot iteration of subscribers); do not replace it.
     - Implement `deriveM1State` as a pure function with a temporary stub for the tuning mapper import that is replaced in task 5.1; keep `bpfCenterHz`, `bpfBandwidthHz`, `bpfSections`, `outputGain` derived.
     - No import from `src/game-preview/*`, DOM or `window`. Add TSDoc (type, unit, range, update trigger, frequency mapping) for every exported field.
     - Acceptance: `npm.cmd test` passes example tests for defaults, `RangeError` on every new field, unknown-key drop, throwing-subscriber isolation and JSON round trip; typecheck and build pass.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 3.1, 3.2, 3.3, 3.8_
 
-  - [ ]* 3.2 Write property test for Receiver_State validation and round trip
+  - [x]* 3.2 Write property test for Receiver_State validation and round trip
     - **Property 11: Receiver_State extension validation and round trip**
     - **Validates: Requirements 2.3, 2.4, 2.6, 2.7, 2.8**
     - Record results and a representative shrunk counterexample in `docs/development-log.md`.
 
-- [ ] 4. [P0] Tuning_Mapper (1 kHz step, two windows, guard 1085)
-  - [ ] 4.1 Create `src/receiver/tuningMapper.ts`
+- [x] 4. [P0] Tuning_Mapper (1 kHz step, two windows, guard 1085)
+  - [x] 4.1 Create `src/receiver/tuningMapper.ts`
     - `GAME_DIAL = { min: 600, max: 1600, step: 1 }`, `STATION_WINDOWS` (A 1075-1084 around 1080 to 8000 Hz; B 1086-1095 around 1090 to 16000 Hz; 400 Hz per dial-kHz), `GUARD_DIAL_KHZ = 1085`, `mapDialToScaled`, `scaledOffsetHz`.
     - Off-band policy: `onBand = false` for 1085 and every dial value outside both windows; `centreHz` held at the nearest window edge value (6000, 9600, 14400 or 18000 Hz); never throws.
     - Wire `deriveM1State` in `state.ts` to the real mapper (replace the stub from 3.1).
     - Acceptance: unit tests for anchors (1080 to 8000, 1090 to 16000), linearity, guard 1085, all 1001 dial values resolve, and `GAME_DIAL` equals the values in `src/game-preview/radio-settings.ts` read as text (no import) except `step`, which is asserted as 1 here and recorded as the Codex action item.
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.15, 2.2_
 
-  - [ ]* 4.2 Write property test for tuning mapper linearity and anchors
+  - [x]* 4.2 Write property test for tuning mapper linearity and anchors
     - **Property 1: Tuning_Mapper linearity and station anchors**
     - **Validates: Requirements 4.2, 4.3, 4.5, 4.8**
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
-- [ ] 5. [P0] RF filter set with boundary policy
-  - [ ] 5.1 Create `src/receiver/rfFilter.ts`
+- [x] 5. [P0] RF filter set with boundary policy
+  - [x] 5.1 Create `src/receiver/rfFilter.ts`
     - `RF_FILTER_TABLE` (wide 14000 Hz x3, medium 5000 Hz x4, narrow 3000 Hz x4), `EDGE_MARGIN_HZ = 500`, `effectiveBandwidthHz(centre, nominal) = min(nominal, 2*(centre-500), 2*(23500-centre))`, `bpfSosForSetting` designed from the effective bandwidth via `designButterworthBandpass`, `rfFilterResponse` via `sosResponse`.
     - Update `deriveM1State` so `bpfBandwidthHz` and `bpfSections` come from the table (effective bandwidth at the mapped centre).
     - Acceptance: unit tests that medium at 8000/16000 Hz equals the Milestone 1 5000 Hz design, ordering wide > medium > narrow, WIDE clamps at dial 1075-1078 and 1092-1095, and a table dump script output for all 1001 dial values and 3 settings (lower edge, upper edge, effective bandwidth, margins) is saved as the data for Technical_Review §6a; no throw anywhere.
     - _Requirements: 5.1, 5.2, 5.3, 5.10, 5.13, 4.17_
 
-  - [ ]* 5.2 Write property test for legal filter parameters at all 1001 dial positions x 3 settings
+  - [x]* 5.2 Write property test for legal filter parameters at all 1001 dial positions x 3 settings
     - **Property 2: RF_Filter legality and Nyquist margin for every dial position and setting**
     - Enumerate every dial value 600..1600 and every setting; assert positive effective bandwidth not above nominal, both edges inside [500, 23500] Hz, poles inside the unit circle, never throws.
     - **Validates: Requirements 5.1, 5.2, 5.3, 5.10**
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
-  - [ ]* 5.3 Write property test and regression for target retention
+  - [x]* 5.3 Write property test and regression for target retention
     - **Property 4: RF_Filter target retention**
     - Also add the Milestone 1 regression: `runCoreTests` still passes with `rfBandwidthSetting = "medium"` at the Station A and B tunings (ACR 43.5 dB within 1 dB).
     - **Validates: Requirements 5.4, 17.4**
