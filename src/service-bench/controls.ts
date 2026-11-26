@@ -2,7 +2,7 @@ import { getElement } from "../game-preview/dom";
 import { mountRotaryControl } from "../game-preview/rotary-control";
 import { assetLayout } from "./asset-layout";
 import { antennaScale, detectorScale, rotaryLimits, type RotaryParameter } from "./bench-state";
-import type { BenchReceiver } from "./measurements";
+import type { ReceiverStateData } from "../receiver";
 
 const labels = {
   antennaAngleDeg: { name: "Angle", format: (value: number) => `${value}°`, art: "antennaDegrees" },
@@ -10,7 +10,7 @@ const labels = {
   audioLpfCutoffHz: { name: "Audio LPF", format: (value: number) => `${value} Hz`, art: "audioLpfHz" },
 } as const;
 
-export function mountBenchRotaries(setValue: (parameter: RotaryParameter, value: number) => boolean, onCommit: () => void) {
+export function mountBenchRotaries(setValue: (value: number) => boolean) {
   const bindings = Array.from(document.querySelectorAll<HTMLElement>("[data-rotary]"), (host) => {
     const parameter = host.dataset.rotary as keyof typeof labels;
     const { name, format, art } = labels[parameter];
@@ -44,13 +44,13 @@ export function mountBenchRotaries(setValue: (parameter: RotaryParameter, value:
     input.setAttribute("aria-label", isAntenna ? "Antenna orientation" : name);
     input.setAttribute("aria-describedby", "rotary-help");
     input.addEventListener("input", () => {
-      if (setValue(parameter, input.valueAsNumber)) onCommit();
+      if (isAntenna) setValue(input.valueAsNumber);
     });
     if (isAntenna) input.addEventListener("keydown", (event) => {
       if (!["ArrowRight", "ArrowUp", "ArrowLeft", "ArrowDown"].includes(event.key)) return;
       event.preventDefault();
       const direction = event.key === "ArrowRight" || event.key === "ArrowUp" ? 1 : -1;
-      if (setValue(parameter, input.valueAsNumber + direction)) onCommit();
+      setValue(input.valueAsNumber + direction);
     });
 
     const output = document.createElement("output");
@@ -60,19 +60,20 @@ export function mountBenchRotaries(setValue: (parameter: RotaryParameter, value:
 
     knob.append(marker, input);
     host.append(label, knob, output);
-    const adjust = (next: number) => setValue(parameter, next);
-    const gesture = mountRotaryControl(knob, input, adjust, onCommit, undefined, stopDegrees, scale);
+    const adjust = (next: number) => isAntenna && setValue(next);
+    const gesture = mountRotaryControl(knob, input, adjust, undefined, undefined, stopDegrees, scale);
     const loopGesture = isAntenna
-      ? mountRotaryControl(getElement("loop-graphic"), input, adjust, onCommit, undefined, stopDegrees, scale)
+      ? mountRotaryControl(getElement("loop-graphic"), input, adjust, undefined, undefined, stopDegrees, scale)
       : undefined;
 
     return {
-      paint(receiver: BenchReceiver) {
+      paint(receiver: Readonly<ReceiverStateData>) {
         const value = receiver[parameter];
         input.value = String(value);
-        input.disabled = !isAntenna && !receiver.powered;
-        output.value = format(value);
-        input.setAttribute("aria-valuetext", format(value));
+        input.disabled = !isAntenna;
+        output.value = isAntenna ? format(value) : "P1";
+        input.setAttribute("aria-valuetext", isAntenna ? format(value) : "Unavailable until P1");
+        host.title = isAntenna ? "Orientation only · Signal and SNR in P1" : name + " is unavailable until P1";
         const fraction = scale?.toFraction(value) ?? (value - min) / (max - min);
         marker.style.transform = `rotate(${(2 * fraction - 1) * stopDegrees}deg)`;
       },
@@ -84,7 +85,7 @@ export function mountBenchRotaries(setValue: (parameter: RotaryParameter, value:
   });
 
   return {
-    paint(receiver: BenchReceiver) {
+    paint(receiver: Readonly<ReceiverStateData>) {
       for (const binding of bindings) binding.paint(receiver);
     },
     finish() {

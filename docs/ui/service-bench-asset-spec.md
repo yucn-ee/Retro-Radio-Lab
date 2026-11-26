@@ -2,7 +2,7 @@
 
 Open `/service-bench.html` from Vite. The frozen composition is **A · Side by side**. Use these measurements for final art. The **Debug** menu continues to preview engineering tasks.
 
-The existing workshop painting, illustrated receiver, Bobo, notebook and UI styles supply the scene. The antenna and analyzer are the two equipment placeholders. The analyzer uses one cabinet with a separate service bay on its face. The CRT uses the existing mock frames and stays silent. The fixture progress mark is hidden in both Wait tasks, in line with the [Gameplay Flow](../game-design/gameplay-flow.md).
+The existing workshop painting, illustrated receiver, Bobo, notebook and UI styles supply the scene. The antenna and analyzer are the two equipment placeholders. The analyzer uses one cabinet with a separate service bay on its face. The CRT displays the integrated P0 receiver output. The fixture progress mark is hidden in both Wait tasks, in line with the [Gameplay Flow](../game-design/gameplay-flow.md).
 
 ## Coordinate system and composition
 
@@ -86,10 +86,12 @@ At scene level, render the existing room first, then antenna, analyzer, receiver
 | 5 | `bench-knob-marker.png`, `bench-key-up.png`, `bench-key-pressed.png`, `bench-power-lamp.png` | Transparent overlays. Align active and default states to the same rectangle. A 144 × 96 button export and 64 × 64 lamp export are adequate at 1×. |
 | 6 | HTML labels, values, focus and hit targets | Interactive layer. The artwork below it does not intercept pointer input. |
 
-## P0 interface preparation
+## P0 receiver preview
 
-The dial moves in 1 kHz steps. Volume is a linear 0–1 playback control, antenna angle wraps in [0°, 180°), Detector RC spans 20–2000 µs logarithmically, and Audio LPF spans 1200–6000 Hz. WIDE, MED and NARROW display nominal widths of 14, 5 and 3 kHz.
+Run `npm ci` and `npm run dev`, then open `/service-bench.html`. Switch on the radio to enable playback from the current receiver render. On narrow screens, the Analyzer tab places the CRT above the receiver shortcuts. The standard Vite build includes this local preview. The Pages-mode build selects the existing game.
 
-Station search shows fixed illustrative markers at 1080 and 1090 dial-kHz. Local RF spectrum uses an illustrative scaled-Hz plot with a separate dial readout. The canvas accepts explicit per-trace frequency coordinates so it can consume a future FFT axis directly. Control motion updates the panel immediately. A commit requests a preview publication, and HOLD reuses the last publication. The bench-local status and chart types support loading, stale and unavailable states while Receiver_Core's public result is being finalized.
+The dial moves in 1 kHz steps. WIDE, MED and NARROW have nominal widths of 14, 5 and 3 kHz. Local RF spectrum uses the exact scaled-Hz arrays and effective response from the committed receiver state. The station search strip remains illustrative and uses dial kHz.
 
-The standard Vite build includes this local preview. The Pages-mode build selects the existing game. Measurement frames and their explicitly labeled domains continue to use the existing [measurement interface](../../src/service-bench/measurements.ts). The 1080 AM clue in Granddad's notebook belongs to the original story. Analyzer traces are still produced by the illustrative mock provider.
+Compare shows RF input, the model envelope, the post-chain trace or the signal before playback normalization, depending on the selected mode. Hold freezes the published trace without stopping new renders or playback. A failed render keeps the previous scope frame marked Stale. Powering the radio off clears live and held frames and fades playback. Volume applies only to the playback gain.
+
+The antenna angle remains available as a control position. Signal strength, SNR, RC calibration, the adjustable Audio LPF, the task gates and the farewell broadcast arrive in P1. Detector Output shows the M1 rectifier and post-chain traces. Audio Output shows the actual playback buffer and can compare it with the pre-normalization signal.

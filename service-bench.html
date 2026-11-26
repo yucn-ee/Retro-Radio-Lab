@@ -84,7 +84,7 @@
             </div>
             <div class="antenna-base" data-asset-part="base" aria-hidden="true">AM LOOP</div>
             <div class="rotary rotary-inline" data-asset-part="orientation" data-rotary="antennaAngleDeg" data-control="antenna"></div>
-            <dl class="antenna-readings" data-asset-part="reception" aria-label="Mock antenna readings">
+            <dl class="antenna-readings" data-asset-part="reception" aria-label="Signal strength and SNR unavailable until P1" title="Signal and SNR measurements require P1">
               <div><dt>Signal strength</dt><dd id="antenna-signal"></dd></div>
               <div><dt>SNR</dt><dd id="antenna-snr"></dd></div>
             </dl>
@@ -136,7 +136,7 @@
                   <span id="crt-metrics"></span>
                 </div>
               </div>
-              <canvas id="crt-canvas" data-asset-part="canvas" role="img" aria-label="Mock analyzer plot"></canvas>
+              <canvas id="crt-canvas" data-asset-part="canvas" role="img" aria-label="Analyzer plot"></canvas>
               <p class="crt-message" id="crt-message" hidden></p>
               <div class="crt-legend" id="crt-legend" data-asset-part="legend" aria-label="Trace legend"></div>
             </section>
@@ -189,7 +189,7 @@
         </aside>
         <p class="visually-hidden" id="operation-feedback"></p>
         <div class="bench-status">
-          <span class="mock-label" id="mock-label">Illustrative · Mock Data</span>
+          <span class="mock-label" id="bench-audio-status" role="status">P0 · Receiver standby</span>
           <div class="repair" id="repair">
             <progress id="repair-progress" value="0" max="8" aria-label="Preview repair progress"></progress>
           </div>

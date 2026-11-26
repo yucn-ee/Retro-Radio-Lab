@@ -32,7 +32,7 @@ export function mountScope(canvas: HTMLCanvasElement) {
     context.clearRect(0, 0, width, height);
 
     if (frame === null) return;
-    const { xAxis, yAxis, passband, traces, markers, stations } = frame;
+    const { xAxis, yAxis, traces, markers, stations } = frame;
     const { narrowCssPx, wideCssPx, breakpointCssPx } = assetLayout.scopeAxisFont;
     const fontSize = width < breakpointCssPx ? narrowCssPx : wideCssPx;
     context.font = `${fontSize}px ui-monospace, monospace`;
@@ -105,14 +105,6 @@ export function mountScope(canvas: HTMLCanvasElement) {
     context.beginPath();
     context.rect(left, top, w, h);
     context.clip();
-    if (passband) {
-      const x = xScale(passband[0]);
-      const passWidth = xScale(passband[1]) - x;
-      context.fillStyle = "#c8d3b722";
-      context.fillRect(x, top, passWidth, h);
-      context.strokeStyle = "#c8d3b778";
-      context.strokeRect(x, top, passWidth, h);
-    }
     for (const marker of markers ?? []) {
       const x = xScale(marker.x);
       context.beginPath();
@@ -156,6 +148,7 @@ export function mountScope(canvas: HTMLCanvasElement) {
   new ResizeObserver(draw).observe(canvas);
   return {
     show(next: MeasurementFrame | null, showReference: boolean) {
+      if (frame === next && compare === showReference) return;
       frame = next;
       compare = showReference;
       draw();

@@ -1,6 +1,6 @@
 export interface TuningFeedback {
-  /** Normalized meter reading between 0 and 1. */
-  readonly strength: number;
+  /** Normalized meter reading between 0 and 1, or null when unavailable. */
+  readonly strength: number | null;
   readonly locked: boolean;
 }
 

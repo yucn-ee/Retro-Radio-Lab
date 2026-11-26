@@ -4,21 +4,30 @@ import { mountIllustrations } from "../game-preview/illustrations";
 import { mountObjectiveHud } from "../game-preview/objective-hud";
 import { mountRadio } from "../game-preview/radio";
 import { getElement } from "../game-preview/dom";
-import { nominalBandwidthHz, dial, type RadioSettings } from "../game-preview/radio-settings";
+import { GAME_DIAL, RF_FILTER_TABLE, createReceiverState, type RfBandwidthSetting, type TaggedSeries } from "../receiver";
 import { assetLayout } from "./asset-layout";
-import { loadTask, setAnalysisMode, setRotary, toggleHold, type BenchState, type RotaryParameter } from "./bench-state";
+import { sameRFSettings, toggleHold, wrapAntennaAngle } from "./bench-state";
 import { mountBenchRotaries } from "./controls";
-import { createMeasurementFeed } from "./measurement-feed";
-import { measurementModes, type MeasurementDisplay, type MeasurementMode } from "./measurements";
-import { illustrativeStationSearch, mockCarrierKhz, renderMockMeasurements } from "./mock-adapter";
+import { createMeasurementFeed, type MeasurementDisplay, type MeasurementPublication } from "./measurement-feed";
+import { measurementModes, stationSearch, type MeasurementMode } from "./measurements";
+import { createBenchPlayback } from "./playback";
+import { readRadioSettings, setRadioSettings } from "./receiver-control-adapter";
 import { mountScope } from "./scope";
 import { benchTasks, taskOrder, type TaskId } from "./tasks";
 import { mountBenchViews } from "./views";
 import "../game-preview/styles.css";
 import "./styles.css";
 
-let state = loadTask("antenna", mockCarrierKhz);
+const receiver = createReceiverState();
+let taskId: TaskId = "intro";
+let analyzerOn = true;
+let mode: MeasurementMode = benchTasks.intro.mode;
+let compare = true;
+let held: MeasurementPublication | null = null;
 let measurements: MeasurementDisplay = { status: "unavailable", publication: null };
+let audioBlocked = false;
+let powerCycle = 0;
+let handset = false;
 
 const taskSelect = getElement<HTMLSelectElement>("task-select");
 const chapter = getElement("task-chapter");
@@ -47,56 +56,72 @@ const crtState = getElement("crt-state");
 const crtMetrics = getElement("crt-metrics");
 const crtMessage = getElement("crt-message");
 const legend = getElement("crt-legend");
+const audioLabel = getElement("bench-audio-status");
 const canvas = getElement<HTMLCanvasElement>("crt-canvas");
 const scope = mountScope(canvas);
-const feed = createMeasurementFeed(renderMockMeasurements, (display) => {
+const playback = createBenchPlayback();
+
+function currentPublication() {
+  const settings = receiver.get();
+  const { status, publication } = measurements;
+  return settings.power && status === "ready" && publication && sameRFSettings(settings, publication.settings)
+    ? publication : null;
+}
+
+function playCurrent() {
+  const publication = currentPublication();
+  const audio = publication?.result.audioOutput;
+  if (audio?.tag !== "measured") return;
+  try {
+    if (playback.play(audio.data, receiver.get().volume)) audioBlocked = false;
+  } catch {
+    audioBlocked = true;
+  }
+}
+
+const feed = createMeasurementFeed((display) => {
   measurements = display;
+  playCurrent();
   render();
 });
 
-for (const taskId of taskOrder) taskSelect.add(new Option(benchTasks[taskId].title, taskId));
-for (const [mode, label] of Object.entries(measurementModes)) modeSelect.add(new Option(label, mode));
-for (const [bandwidth, hz] of Object.entries(nominalBandwidthHz)) {
+for (const id of taskOrder) taskSelect.add(new Option(benchTasks[id].title, id));
+for (const [value, label] of Object.entries(measurementModes)) modeSelect.add(new Option(label, value));
+for (const [bandwidth, { bandwidthHz }] of Object.entries(RF_FILTER_TABLE)) {
   const label = bandwidth === "medium" ? "Med" : bandwidth[0].toUpperCase() + bandwidth.slice(1);
-  shortcutBandwidth.add(new Option(`${label} · ${hz / 1000} kHz`, bandwidth));
+  shortcutBandwidth.add(new Option(`${label} · ${bandwidthHz / 1000} kHz`, bandwidth));
 }
 progress.max = taskOrder.length - 1;
 
-function update(next: BenchState) {
-  if (next === state) return false;
-  state = next;
-  render();
-  return true;
-}
-
-function changeRotary(parameter: RotaryParameter, value: number) {
-  return update(setRotary(state, parameter, value));
-}
-
 function commitMeasurement() {
-  if (state.receiver.powered) feed.request(state.receiver);
+  if (!receiver.get().power) return;
+  playback.stop();
+  feed.request(receiver.get());
 }
 
-const rotaries = mountBenchRotaries(changeRotary, commitMeasurement);
+const rotaries = mountBenchRotaries((angle) => {
+  const antennaAngleDeg = wrapAntennaAngle(angle);
+  if (!Number.isFinite(antennaAngleDeg) || antennaAngleDeg === receiver.get().antennaAngleDeg) return false;
+  receiver.set({ antennaAngleDeg });
+  return true;
+});
 const objective = mountObjectiveHud(() => {});
 mountDeskNote(() => {});
 const bobo = mountBobo((greeted) => {
-  reaction.textContent = greeted && state.taskId !== "ending"
-    ? "Bobo lifts a paw toward you."
-    : benchTasks[state.taskId].bobo;
+  reaction.textContent = greeted && taskId !== "ending" ? "Bobo lifts a paw toward you." : benchTasks[taskId].bobo;
 }, ["bobo"]);
 const radio = mountRadio({
-  onChange(settings) {
-    update({ ...state, receiver: { ...state.receiver, ...settings } });
-  },
+  onChange: (settings) => setRadioSettings(receiver, settings),
   onCommit: commitMeasurement,
-  readTuning(_frequencyKhz, selectedKhz) {
-    const published = measurements.publication;
+  readTuning() {
+    const result = currentPublication()?.result;
+    const strength = result?.signalStrengthDb;
     return {
-      strength: (published?.reading.strengthPercent ?? 0) / 100,
-      locked: published?.dialKhz === selectedKhz && published.reading.tuned,
+      strength: strength?.tag === "measured" ? Math.min(1, 10 ** (strength.data / 20)) : null,
+      locked: result?.tuningOffsetHz.tag === "measured",
     };
   },
+  volumeDescription: "playback only",
 }, mountIllustrations({ positionSceneObjects: false }));
 
 function finishGestures() {
@@ -104,36 +129,37 @@ function finishGestures() {
   radio.cancelGestures();
 }
 const highlighted = [...document.querySelectorAll<HTMLElement>("[data-control]")];
-let handset = false;
 
 function renderObjective() {
-  const task = benchTasks[state.taskId];
-  fullObjective.textContent = task.objective;
+  const task = benchTasks[taskId];
+  const poweredIntro = taskId === "intro" && receiver.get().power;
+  const instruction = poweredIntro ? "Sweep the dial and watch the analyzer." : task.objective;
+  fullObjective.textContent = instruction;
   fullObjective.hidden = !handset;
   objective.render({
-    objective: handset ? task.shortObjective : task.objective,
+    objective: handset && !poweredIntro ? task.shortObjective : instruction,
     target: "note",
-    clue: task.suggestion,
+    clue: poweredIntro ? "Tuning dial" : task.suggestion,
     canReveal: false,
   });
 }
 
 function renderTask() {
-  const task = benchTasks[state.taskId];
-  taskSelect.value = state.taskId;
+  const task = benchTasks[taskId];
+  taskSelect.value = taskId;
   chapter.textContent = task.chapter;
   renderObjective();
   reaction.textContent = task.bobo;
   speaker.textContent = task.present ? "Bobo" : "Inner voice";
   speaker.closest(".narration")!.setAttribute("data-speaker", task.present ? "bobo" : "inner");
-  const waiting = state.taskId === "detector" || state.taskId === "audio";
+  const waiting = taskId === "detector" || taskId === "audio";
   repair.hidden = waiting;
   progress.hidden = waiting;
-  progress.value = taskOrder.indexOf(state.taskId);
+  progress.value = taskOrder.indexOf(taskId);
   bobo.show(task.present ? ({
     intro: undefined, antenna: undefined, tuning: "free", listener: "bobo",
     filtering: "bobo", detector: "free", audio: "free", farewell: "broadcast", ending: "ending",
-  } as const)[state.taskId] : undefined);
+  } as const)[taskId] : undefined);
   const recommended: readonly string[] = task.controls;
   for (const element of highlighted) element.classList.toggle("is-suggested", recommended.includes(element.dataset.control!));
 }
@@ -143,52 +169,56 @@ function setPressed(button: HTMLButtonElement, value: boolean) {
 }
 
 function render() {
-  const { receiver, analyzer } = state;
-  const liveReading = receiver.powered ? measurements.publication?.reading : undefined;
-  const snrText = liveReading?.snrDb == null ? "—" : `${liveReading.snrDb.toFixed(1)} dB`;
-  const currentFrequency = `${receiver.frequencyKhz} kHz`;
+  const settings = receiver.get();
+  const live = currentPublication()?.result;
+  const formatReading = (reading: TaggedSeries<number> | null | undefined) =>
+    reading?.tag === "measured" ? `${reading.data.toFixed(1)} ${reading.unit}` : "P1";
+  const currentFrequency = `${settings.tuningKhz} kHz`;
   const [loopX, loopY] = assetLayout.indicators.loopPivotInViewBox;
-  const mode = analyzer.mode;
   const isSearch = mode === "rf-spectrum";
+  const publication = analyzerOn && settings.power ? held ?? measurements.publication : null;
 
-  radio.render(receiver, receiver.powered);
-  setPressed(analyzerPower, analyzer.powered);
-  setPressed(compareButton, analyzer.compare);
-  setPressed(holdButton, analyzer.held !== null);
-  modeSelect.disabled = !analyzer.powered;
-  compareButton.disabled = !analyzer.powered || isSearch;
-  holdButton.disabled = !analyzer.powered || isSearch || (!measurements.publication && !analyzer.held);
+  radio.render(readRadioSettings(settings), settings.power);
+  setPressed(analyzerPower, analyzerOn);
+  setPressed(compareButton, compare);
+  setPressed(holdButton, held !== null);
+  modeSelect.disabled = !analyzerOn;
+  compareButton.disabled = !analyzerOn || isSearch || !publication;
+  holdButton.disabled = !analyzerOn || isSearch || !publication;
   modeSelect.value = mode;
-  shortcutBandwidth.value = receiver.bandwidth;
-  shortcutBandwidth.disabled = !receiver.powered;
-  tuneDown.disabled = !receiver.powered || receiver.frequencyKhz <= dial.min;
-  tuneUp.disabled = !receiver.powered || receiver.frequencyKhz >= dial.max;
+  shortcutBandwidth.value = settings.rfBandwidthSetting;
+  shortcutBandwidth.disabled = !settings.power;
+  tuneDown.disabled = !settings.power || settings.tuningKhz <= GAME_DIAL.min;
+  tuneUp.disabled = !settings.power || settings.tuningKhz >= GAME_DIAL.max;
   shortcutFrequency.value = currentFrequency;
-  loop.setAttribute("transform", `rotate(${receiver.antennaAngleDeg}, ${loopX}, ${loopY})`);
-  loopSignal.textContent = liveReading ? `${liveReading.signalDb.toFixed(1)} dB` : "—";
-  loopSnr.textContent = snrText;
-  rotaries.paint(receiver);
+  loop.setAttribute("transform", `rotate(${settings.antennaAngleDeg}, ${loopX}, ${loopY})`);
+  loopSignal.textContent = formatReading(live?.signalStrengthDb);
+  loopSnr.textContent = formatReading(live?.snrDb);
+  rotaries.paint(settings);
 
-  const publication = analyzer.powered ? analyzer.held?.publication ?? measurements.publication : null;
-  const frame = !analyzer.powered ? null : isSearch ? illustrativeStationSearch : publication?.frames[mode] ?? null;
-  const status = !analyzer.powered ? "off" : isSearch ? "guide" : analyzer.held ? "hold" : measurements.status;
+  const frame = !analyzerOn ? null : mode === "rf-spectrum" ? stationSearch : publication?.frames[mode] ?? null;
+  const status = !analyzerOn ? "off" : isSearch ? "guide" : held ? "hold"
+    : !settings.power ? "unavailable"
+    : measurements.status === "ready" && !live ? "stale" : measurements.status;
   const statusLabels = {
-    off: "Off", guide: "Illustrative", hold: analyzer.held?.stale ? "Hold · Stale" : "Hold · Illustrative", ready: "Illustrative",
-    loading: "Loading", stale: "Stale · Illustrative", unavailable: "Unavailable",
+    off: "Off", guide: "Illustrative", hold: held?.result.stale ? "Hold · Stale" : "Hold · Measured",
+    ready: "Measured", loading: publication ? "Loading · Prior" : "Loading", stale: "Stale", unavailable: "Unavailable",
   };
-  crt.dataset.powered = String(analyzer.powered);
+  crt.dataset.powered = String(analyzerOn);
   crt.dataset.measurementStatus = status;
   crtMode.textContent = measurementModes[mode];
   crtState.textContent = statusLabels[status];
-  const publishedSnr = publication?.reading.snrDb;
-  crtMetrics.textContent = status === "guide" ? "Full-band guide" : !publication ? ""
-    : mode === "rf-filter" ? `Dial ${publication.dialKhz} kHz`
-    : publishedSnr == null ? "SNR —" : `SNR ${publishedSnr.toFixed(1)} dB`;
+  crtMetrics.textContent = !analyzerOn ? "" : status === "guide" ? "Full-band guide"
+    : mode === "detector-output" ? "RC in P1" : mode === "audio-output" ? "LPF in P1"
+    : publication && mode === "rf-filter" ? `Dial ${publication.settings.tuningKhz} kHz` : "";
+  crtMetrics.title = publication && !isSearch
+    ? `${publication.settings.tuningKhz} dial kHz · ${publication.settings.bpfBandwidthHz} Hz effective RF bandwidth`
+    : "";
   crtMessage.hidden = frame !== null;
-  crtMessage.textContent = !analyzer.powered ? "Analyzer off" : status === "loading" ? "Waiting for mock data…"
-    : receiver.powered ? "Measurement unavailable." : "Switch on the receiver to see the mock signal.";
+  crtMessage.textContent = !analyzerOn ? "Analyzer off" : status === "loading" ? "Rendering receiver…"
+    : settings.power ? "Measurement unavailable." : "Switch on the receiver to measure.";
   canvas.hidden = frame === null;
-  canvas.setAttribute("aria-label", `Illustrative mock data: ${measurementModes[mode]}${analyzer.held ? ", held frame" : ""}`);
+  canvas.setAttribute("aria-label", `${statusLabels[status]} · ${measurementModes[mode]}`);
   legend.replaceChildren();
   frame?.stations?.forEach((station, index) => {
     const entry = document.createElement("span");
@@ -198,50 +228,94 @@ function render() {
     legend.append(entry);
   });
   for (const trace of frame?.traces ?? []) {
-    if (trace.role === "reference" && !analyzer.compare) continue;
+    if (trace.role === "reference" && !compare) continue;
     const entry = document.createElement("span");
     entry.dataset.trace = trace.role;
-    entry.textContent = trace.label;
+    entry.textContent = trace.tag === "illustrative" ? `${trace.label} (illustr.)` : trace.label;
+    entry.title = `${trace.label} · ${trace.tag} · ${trace.unit}`;
     legend.append(entry);
   }
-  scope.show(frame, analyzer.compare);
+  scope.show(frame, compare);
 
-  operation.textContent = !receiver.powered
-    ? "Receiver in standby."
-    : `${currentFrequency} · ${measurements.publication?.dialKhz === receiver.frequencyKhz && liveReading?.tuned ? "Mock station tuned" : "Searching the dial"}${analyzer.held ? " · CRT held" : ""}`;
+  const audioStatus = !settings.power ? "P0 · Receiver standby" : audioBlocked ? "P0 · Audio unavailable"
+    : live ? "P0 · DSP audio" : measurements.status === "loading" ? "P0 · Rendering" : "P0 · Awaiting measure";
+  if (audioLabel.textContent !== audioStatus) audioLabel.textContent = audioStatus;
+  operation.textContent = !settings.power ? "Receiver in standby."
+    : `${currentFrequency} · ${live?.tuningOffsetHz.tag === "measured" ? "Station received" : "Searching the dial"}${held ? " · CRT held" : ""}`;
 }
+
+let previous = receiver.get();
+receiver.subscribe((next) => {
+  const before = previous;
+  previous = next;
+  if (before.power !== next.power) renderObjective();
+  if (!next.power && before.power) {
+    held = null;
+    playback.stop();
+    feed.clear();
+    return;
+  }
+  if (!sameRFSettings(before, next)) playback.stop();
+  if (before.volume !== next.volume) playback.setVolume(next.volume);
+  render();
+});
 
 taskSelect.addEventListener("change", () => {
   if (!(taskSelect.value in benchTasks)) return;
   finishGestures();
-  state = loadTask(taskSelect.value as TaskId, mockCarrierKhz);
+  taskId = taskSelect.value as TaskId;
+  mode = benchTasks[taskId].mode;
+  held = null;
   renderTask();
-  feed.request(state.receiver);
+  render();
 });
 radioPower.addEventListener("click", () => {
   finishGestures();
-  update({ ...state, receiver: { ...state.receiver, powered: !state.receiver.powered } });
-  feed.request(state.receiver);
+  const cycle = ++powerCycle;
+  if (receiver.get().power) {
+    receiver.set({ power: false });
+    return;
+  }
+  audioBlocked = false;
+  void playback.unlock().then(() => {
+    if (cycle !== powerCycle) return;
+    playCurrent();
+    render();
+  }).catch(() => {
+    if (cycle !== powerCycle) return;
+    audioBlocked = true;
+    render();
+  });
+  receiver.set({ power: true });
+  commitMeasurement();
 });
-analyzerPower.addEventListener("click", () => update({
-  ...state, analyzer: { ...state.analyzer, powered: !state.analyzer.powered, held: null },
-}));
+analyzerPower.addEventListener("click", () => {
+  analyzerOn = !analyzerOn;
+  held = null;
+  render();
+});
 modeSelect.addEventListener("change", () => {
-  if (modeSelect.value in measurementModes) update(setAnalysisMode(state, modeSelect.value as MeasurementMode));
+  if (!(modeSelect.value in measurementModes)) return;
+  mode = modeSelect.value as MeasurementMode;
+  held = null;
+  render();
 });
-compareButton.addEventListener("click", () => update({
-  ...state, analyzer: { ...state.analyzer, compare: !state.analyzer.compare },
-}));
-holdButton.addEventListener("click", () => update(toggleHold(state, measurements)));
+compareButton.addEventListener("click", () => {
+  compare = !compare;
+  render();
+});
+holdButton.addEventListener("click", () => {
+  held = toggleHold(held, measurements.publication);
+  render();
+});
 
-function selectBandwidth(bandwidth: RadioSettings["bandwidth"]) {
-  if (bandwidth in nominalBandwidthHz && bandwidth !== state.receiver.bandwidth) {
-    update({ ...state, receiver: { ...state.receiver, bandwidth } });
+shortcutBandwidth.addEventListener("change", () => {
+  const rfBandwidthSetting = shortcutBandwidth.value as RfBandwidthSetting;
+  if (rfBandwidthSetting in RF_FILTER_TABLE && rfBandwidthSetting !== receiver.get().rfBandwidthSetting) {
+    receiver.set({ rfBandwidthSetting });
     commitMeasurement();
   }
-}
-
-shortcutBandwidth.addEventListener("change", () => selectBandwidth(shortcutBandwidth.value as RadioSettings["bandwidth"]));
+});
 
 frequencyDial.tabIndex = 0;
 frequencyDial.addEventListener("click", (event) => {
@@ -250,7 +324,10 @@ frequencyDial.addEventListener("click", (event) => {
 frequencyDial.addEventListener("keydown", (event) => {
   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
   event.preventDefault();
-  if (changeRotary("frequencyKhz", state.receiver.frequencyKhz + (event.key === "ArrowLeft" ? -dial.step : dial.step))) {
+  const offset = event.key === "ArrowLeft" ? -GAME_DIAL.step : GAME_DIAL.step;
+  const tuningKhz = receiver.get().tuningKhz + offset;
+  if (tuningKhz >= GAME_DIAL.min && tuningKhz <= GAME_DIAL.max) {
+    receiver.set({ tuningKhz });
     commitMeasurement();
   }
 });
@@ -262,4 +339,3 @@ mountBenchViews((compactFace) => {
   finishGestures();
   render();
 });
-commitMeasurement();

@@ -10,10 +10,11 @@ type RadioCommit = "tuning" | "filter";
 interface RadioOptions {
   onChange(settings: Partial<RadioSettings>): void;
   onCommit(kind: RadioCommit): void;
+  volumeDescription?: string;
   readTuning(dialKhz: number, selectedKhz: number): TuningFeedback;
 }
 
-export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions, artwork: ReturnType<typeof mountIllustrations>) {
+export function mountRadio({ onChange, onCommit, readTuning, volumeDescription = "preview only" }: RadioOptions, artwork: ReturnType<typeof mountIllustrations>) {
   const panel = getElement("radio");
   const power = getElement("power-status");
   const powerSwitch = getElement("receiver-power");
@@ -67,7 +68,9 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions, art
     const locked = reading?.locked ?? false;
     const strength = reading?.strength ?? 0;
     signalMeter.value = Math.round(strength * 100);
-    signalValue.textContent = `${signalMeter.value}%`;
+    const unavailable = reading?.strength === null;
+    signalMeter.setAttribute("aria-hidden", String(unavailable));
+    signalValue.textContent = unavailable ? "Unavailable" : `${signalMeter.value}%`;
     artwork.reception(strength, locked);
     panel.dataset.locked = String(locked);
     tunedLabel.hidden = !locked;
@@ -110,7 +113,7 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions, art
       input.value = String(settings.frequencyKhz);
       input.setAttribute("aria-valuetext", `${settings.frequencyKhz} kHz`);
       volume.value = String(settings.volume);
-      volume.setAttribute("aria-valuetext", `${settings.volume.toFixed(2)} linear gain · preview only`);
+      volume.setAttribute("aria-valuetext", `${settings.volume.toFixed(2)} linear gain · ${volumeDescription}`);
       frequencyValue.value = powered ? String(settings.frequencyKhz) : "—";
       volumeValue.value = settings.volume.toFixed(2);
       if (!tuning.turning) paintTuning(settings.frequencyKhz);

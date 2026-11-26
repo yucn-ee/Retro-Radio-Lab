@@ -1,140 +1,150 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { detectorScale, loadTask, setAnalysisMode, setRotary, toggleHold } from "../../src/service-bench/bench-state";
-import { createMeasurementFeed } from "../../src/service-bench/measurement-feed";
-import { type MeasurementDisplay, type MeasurementPublication } from "../../src/service-bench/measurements";
-import { illustrativeStationSearch, mockCarrierKhz, renderMockMeasurements } from "../../src/service-bench/mock-adapter";
-import { taskOrder } from "../../src/service-bench/tasks";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createReceiverState, emptyReceptionMetrics, type RenderResult, type TaggedSeries } from "../../src/receiver";
+import { detectorScale, sameRFSettings, toggleHold, wrapAntennaAngle } from "../../src/service-bench/bench-state";
+import { createMeasurementFeed, type MeasurementDisplay } from "../../src/service-bench/measurement-feed";
+import { receiverFrames, stationSearch } from "../../src/service-bench/measurements";
+import { readRadioSettings, setRadioSettings } from "../../src/service-bench/receiver-control-adapter";
+import { benchTasks, taskOrder } from "../../src/service-bench/tasks";
 
-describe("service bench preview", () => {
-  afterEach(() => vi.useRealTimers());
+const scheduler = vi.hoisted(() => {
+  const results = new Set<(result: RenderResult) => void>();
+  const errors = new Set<(stage: string, kept: RenderResult | null) => void>();
+  let generation = 0;
+  return {
+    results,
+    errors,
+    onRenderResult: vi.fn((fn: (result: RenderResult) => void) => {
+      results.add(fn);
+      return () => { results.delete(fn); };
+    }),
+    onRenderError: vi.fn((fn: (stage: string, kept: RenderResult | null) => void) => {
+      errors.add(fn);
+      return () => { errors.delete(fn); };
+    }),
+    requestRender: vi.fn(() => ++generation),
+    disposeRenderScheduler: vi.fn(() => { generation = 0; }),
+  };
+});
 
-  it("loads all nine task snapshots without any game progression", () => {
-    expect(taskOrder.map((id) => loadTask(id, mockCarrierKhz).analyzer.mode)).toEqual([
+vi.mock(import("../../src/receiver"), async (load) => ({
+  ...await load(),
+  onRenderResult: scheduler.onRenderResult,
+  onRenderError: scheduler.onRenderError,
+  requestRender: scheduler.requestRender,
+  disposeRenderScheduler: scheduler.disposeRenderScheduler,
+}));
+
+function fixture(renderGeneration: number): RenderResult {
+  const measured = <T>(data: T, unit: string): TaggedSeries<T> => ({ data, unit, tag: "measured", axis: null });
+  const freqHz = new Float64Array([0, 1000, 7300, 24000]);
+  const dbfs = new Float64Array([-80, -45, -12, -80]);
+  const audioSamples = Float32Array.from({ length: 20000 }, () => .25);
+  const samples = audioSamples.subarray(0, 4800);
+  return {
+    renderGeneration,
+    stale: false,
+    signalStrengthDb: null,
+    snrDb: null,
+    tuningOffsetHz: measured(0, "scaled Hz"),
+    tuningOffsetDialKhz: measured(0, "dial kHz"),
+    rfInputSpectrum: measured({ freqHz, dbfs }, "dBFS"),
+    rfFilteredSpectrum: measured({ freqHz, dbfs }, "dBFS"),
+    filterResponse: measured({ freqHz, magDb: dbfs }, "dB"),
+    amWaveform: measured({ samples, startSample: 4800, sampleRate: 48000 }, "amplitude"),
+    referenceEnvelope: { ...measured(samples, "amplitude"), tag: "illustrative" },
+    detectorOutput: measured(samples, "amplitude"),
+    postChainOutput: measured(samples, "amplitude"),
+    detectorMetrics: null,
+    receptionMetrics: measured(emptyReceptionMetrics(), ""),
+    audioOutput: measured({ getChannelData: () => audioSamples } as unknown as AudioBuffer, "amplitude"),
+  };
+}
+
+describe("service bench receiver integration", () => {
+  let feed: ReturnType<typeof createMeasurementFeed> | undefined;
+
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => feed?.clear());
+
+  it("leaves all nine Debug preview choices available as presentation-only data", () => {
+    expect(taskOrder.map((task) => benchTasks[task].mode)).toEqual([
       "rf-spectrum", "rf-spectrum", "rf-filter", "am-waveform", "rf-filter",
       "detector-output", "audio-output", "audio-output", "rf-spectrum",
     ]);
-    expect(loadTask("ending", mockCarrierKhz).receiver.powered).toBe(false);
+    expect(benchTasks.detector.objective).toContain("RC calibration arrives in P1");
   });
 
-  it("snaps and clamps controls in the new units without mutating the previous state", () => {
-    const initial = loadTask("tuning", mockCarrierKhz);
-    const tuned = setRotary(initial, "frequencyKhz", 1084.6);
-    expect(tuned.receiver.frequencyKhz).toBe(1085);
-    expect(initial.receiver.frequencyKhz).toBe(1077);
-    expect(setRotary(initial, "antennaAngleDeg", -1).receiver.antennaAngleDeg).toBe(179);
-    expect(setRotary(initial, "antennaAngleDeg", 180).receiver.antennaAngleDeg).toBe(0);
-    expect(setRotary(initial, "detectorTauUs", 8).receiver.detectorTauUs).toBe(20);
-    expect(setRotary(initial, "detectorTauUs", 8000).receiver.detectorTauUs).toBe(2000);
-    expect(setRotary(initial, "audioLpfCutoffHz", 1000).receiver.audioLpfCutoffHz).toBe(1200);
-    expect(setRotary(initial, "audioLpfCutoffHz", 6500).receiver.audioLpfCutoffHz).toBe(6000);
-    expect(setRotary(initial, "volume", .235).receiver.volume).toBe(.24);
-    expect(setRotary(initial, "volume", Number.NaN)).toBe(initial);
+  it("reads and patches the official state without changing story controls", () => {
+    const store = createReceiverState({ serviceMode: true, detectorMode: "rc", antennaAngleDeg: 80 });
+    setRadioSettings(store, { frequencyKhz: 1075, bandwidth: "wide", volume: 0 });
+    expect(readRadioSettings(store.get())).toEqual({ frequencyKhz: 1075, bandwidth: "wide", volume: 0 });
+    expect(store.get()).toMatchObject({
+      serviceMode: true, detectorMode: "rc", antennaAngleDeg: 80, outputGain: 0,
+      bpfCenterHz: 6000, bpfBandwidthHz: 11000,
+    });
+    const before = store.get();
+    setRadioSettings(store, { volume: .25 });
+    expect(sameRFSettings(before, store.get())).toBe(true);
+    setRadioSettings(store, { frequencyKhz: 1076 });
+    expect(sameRFSettings(before, store.get())).toBe(false);
   });
 
-  it("uses a reversible logarithmic RC scale with 200 µs at the physical midpoint", () => {
+  it("keeps the physical orientation wrap and the RC artwork's logarithmic calibration", () => {
+    expect(wrapAntennaAngle(-1)).toBe(179);
+    expect(wrapAntennaAngle(180)).toBe(0);
     expect(detectorScale.fromFraction(0)).toBe(20);
     expect(detectorScale.fromFraction(.5)).toBe(200);
     expect(detectorScale.fromFraction(1)).toBe(2000);
-    expect(detectorScale.toFraction(200)).toBeCloseTo(.5);
-    expect(detectorScale.fromFraction(detectorScale.toFraction(335))).toBeCloseTo(335);
   });
 
-  it("holds the last publication without measuring pending settings", async () => {
-    const initial = loadTask("detector", mockCarrierKhz);
-    const publication = (await renderMockMeasurements(initial.receiver))!;
-    const adjusted = setRotary(initial, "frequencyKhz", 1083);
-    const held = toggleHold(adjusted, { status: "loading", publication });
-    expect(held.analyzer.held?.publication).toBe(publication);
-    expect(held.analyzer.held?.publication.dialKhz).toBe(mockCarrierKhz);
-    expect(setAnalysisMode(held, "audio-output").analyzer.held).toBe(null);
-    expect(toggleHold(held, { status: "loading", publication }).analyzer.held).toBe(null);
-    expect(toggleHold(adjusted, { status: "unavailable", publication: null })).toBe(adjusted);
-    expect(toggleHold(adjusted, { status: "stale", publication }).analyzer.held?.stale).toBe(true);
+  it("passes actual axes, tags and units through to the display, preserving the fixed dial guide", () => {
+    const result = fixture(1);
+    const frames = receiverFrames(result, 8000);
+    expect(stationSearch.xAxis).toEqual({ label: "Dial kHz", min: 600, max: 1600 });
+    expect(stationSearch.stations?.map(({ dialKhz }) => dialKhz)).toEqual([1080, 1090]);
+    expect(frames["rf-filter"].traces[0].xValues).toBe(result.rfFilteredSpectrum.data.freqHz);
+    expect(frames["rf-filter"].traces.map(({ unit }) => unit)).toEqual(["dBFS", "dBFS", "dB"]);
+    expect(frames["am-waveform"].traces.map(({ tag }) => tag)).toEqual(["measured", "illustrative"]);
+    expect(frames["am-waveform"].xAxis.min).toBe(100);
+    expect(frames["audio-output"].traces[0].samples[0]).toBe(.25);
   });
 
-  it("separates the static illustrative search from local scaled-Hz mock plots", async () => {
-    const initial = loadTask("filtering", mockCarrierKhz).receiver;
-    const wide = (await renderMockMeasurements(initial))!;
-    const narrow = (await renderMockMeasurements({ ...initial, bandwidth: "narrow", frequencyKhz: 1081 }))!;
-    expect(wide.tag).toBe("illustrative");
-    const search = illustrativeStationSearch;
-    expect(search.xAxis).toEqual({ label: "Dial kHz", min: 600, max: 1600 });
-    expect(search.traces).toHaveLength(0);
-    expect(search.stations?.map((station) => station.dialKhz)).toEqual([1080, 1090]);
-    expect(wide.frames).not.toHaveProperty("rf-spectrum");
-    expect(wide.frames["rf-filter"].xAxis.label).toBe("Simulated RF (scaled Hz)");
-    const local = wide.frames["rf-filter"];
-    for (const trace of local.traces) {
-      expect(trace.xValues?.length).toBe(trace.samples.length);
-      expect(trace.xValues?.[0]).toBe(local.xAxis.min);
-      expect(trace.xValues?.[trace.samples.length - 1]).toBe(local.xAxis.max);
-    }
-    expect(wide.frames["rf-filter"].passband).toEqual([1000, 15000]);
-    expect(narrow.frames["rf-filter"].passband).toEqual([6500, 9500]);
-    for (const [mode, frame] of Object.entries(wide.frames)) {
-      expect(frame.mode).toBe(mode);
-      expect(frame.xAxis.max).toBeGreaterThan(frame.xAxis.min);
-      expect(frame.yAxis.max).toBeGreaterThan(frame.yAxis.min);
-      expect(frame.traces.every((trace) => Array.from(trace.samples).every(Number.isFinite))).toBe(true);
-    }
-  });
-
-  it("publishes antenna readings and keeps playback volume out of plotted data", async () => {
-    const state = loadTask("antenna", mockCarrierKhz);
-    const before = (await renderMockMeasurements(state.receiver))!;
-    const aligned = setRotary(state, "antennaAngleDeg", 35);
-    const after = (await renderMockMeasurements(aligned.receiver))!;
-    expect(after.reading.signalDb).toBeGreaterThan(before.reading.signalDb);
-    expect(after.reading.snrDb!).toBeGreaterThan(before.reading.snrDb!);
-    const muted = (await renderMockMeasurements({ ...state.receiver, volume: 0 }))!;
-    expect(muted.frames["audio-output"]).toEqual(before.frames["audio-output"]);
-    expect(await renderMockMeasurements({ ...state.receiver, powered: false })).toBeNull();
-  });
-
-  it("debounces commits and retains the last publication on error", async () => {
-    vi.useFakeTimers();
-    const initial = loadTask("antenna", mockCarrierKhz).receiver;
-    const measure = vi.fn(renderMockMeasurements);
+  it("only publishes the most recent committed render and holds a prior frame without scheduling", () => {
     const displays: MeasurementDisplay[] = [];
-    const feed = createMeasurementFeed(measure, (display) => displays.push(display));
-    const last = () => displays.at(-1)!;
-    feed.request(initial);
-    feed.request({ ...initial, frequencyKhz: 1081 });
-    expect(last()).toEqual({ status: "loading", publication: null });
-    await vi.advanceTimersByTimeAsync(149);
-    expect(measure).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(measure).toHaveBeenCalledTimes(1);
-    expect(last().status).toBe("ready");
-    const publication = last().publication!;
-    expect(publication.dialKhz).toBe(1081);
-    measure.mockRejectedValueOnce(new Error("mock source unavailable"));
-    feed.request(initial);
-    expect(last()).toEqual({ status: "loading", publication });
-    await vi.advanceTimersByTimeAsync(150);
-    expect(last()).toEqual({ status: "stale", publication });
-    feed.request({ ...initial, powered: false });
-    expect(last()).toEqual({ status: "unavailable", publication: null });
-    expect(measure).toHaveBeenCalledTimes(2);
+    feed = createMeasurementFeed((display) => displays.push(display));
+    const original = createReceiverState({ power: true, tuningKhz: 1080 }).get();
+    feed.request(original);
+    feed.request({ ...original, tuningKhz: 1081 });
+    for (const notify of scheduler.results) notify(fixture(1));
+    expect(displays.at(-1)?.status).toBe("loading");
+    for (const notify of scheduler.results) notify(fixture(2));
+    const latest = displays.at(-1)?.publication ?? null;
+    expect(latest?.settings.tuningKhz).toBe(1081);
+    const calls = scheduler.requestRender.mock.calls.length;
+    expect(toggleHold(null, latest)).toBe(latest);
+    expect(toggleHold(latest, latest)).toBe(null);
+    expect(scheduler.requestRender).toHaveBeenCalledTimes(calls);
   });
 
-  it("discards a result that completes after a newer commit or after power-off", async () => {
-    vi.useFakeTimers();
-    const initial = loadTask("antenna", mockCarrierKhz).receiver;
-    const publication = (await renderMockMeasurements(initial))!;
-    const measure = vi.fn(renderMockMeasurements);
-    let resolve: (value: MeasurementPublication) => void = () => {};
-    measure.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
-    const publish = vi.fn<(display: MeasurementDisplay) => void>();
-    const feed = createMeasurementFeed(measure, publish);
-    feed.request(initial);
-    await vi.advanceTimersByTimeAsync(150);
-    feed.request({ ...initial, frequencyKhz: 1081 });
-    await vi.advanceTimersByTimeAsync(150);
-    expect(publish.mock.lastCall?.[0].publication?.dialKhz).toBe(1081);
-    feed.request({ ...initial, powered: false });
-    resolve(publication);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(publish.mock.lastCall?.[0]).toEqual({ status: "unavailable", publication: null });
+  it("keeps a stale result after a failure and clears publication and subscriptions on power-off", () => {
+    const displays: MeasurementDisplay[] = [];
+    feed = createMeasurementFeed((display) => displays.push(display));
+    const snapshot = createReceiverState({ power: true, tuningKhz: 1080 }).get();
+    feed.request(snapshot);
+    for (const notify of scheduler.results) notify(fixture(1));
+    feed.request(snapshot);
+    for (const notify of scheduler.errors) notify("test", { ...fixture(1), stale: true });
+    for (const notify of scheduler.results) notify({ ...fixture(1), stale: true });
+    expect(displays.at(-1)).toMatchObject({ status: "stale", publication: { result: { stale: true } } });
+
+    feed.clear();
+    expect(displays.at(-1)).toEqual({ status: "unavailable", publication: null });
+    expect(scheduler.disposeRenderScheduler).toHaveBeenCalledOnce();
+    expect(scheduler.results.size).toBe(0);
+    feed.request({ ...snapshot, power: false });
+    expect(scheduler.requestRender).toHaveBeenCalledTimes(2);
+    feed.request(snapshot);
+    for (const notify of scheduler.errors) notify("test", null);
+    expect(displays.at(-1)).toEqual({ status: "unavailable", publication: null });
   });
 });
