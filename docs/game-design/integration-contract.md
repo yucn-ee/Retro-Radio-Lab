@@ -1,42 +1,359 @@
-# Integration Contract: Story, Gameplay and Audio
+# Integration Contract: Story, Gameplay, Receiver and Audio
 
-Status: contract draft for Codex. **Not implemented.** No code in `codex/game-prototype` or `feat/am-receiver-m1` was changed. Names are proposals; Codex may rename them as long as the mapping stays one-to-one.
+Status: contract for Codex, updated for the feature `receiver-mvp-dsp` (`.kiro/specs/receiver-mvp-dsp/`, requirements and design approved). Names are proposals; Codex may rename them as long as the mapping stays one-to-one. Types below are the typed stubs Codex can build against before the DSP exists.
 
-Related: `story-rewrite.md` (text and canonical timeline), `gameplay-flow.md` (rules), `audio-cue-sheet.md` (cues and priority), `../project-brief.md`.
+Related: `story-rewrite.md` (text, timeline, illustrations), `gameplay-flow.md` (rules, tasks, Notebook), `audio-cue-sheet.md` (cues), `../project-brief.md`, `../receiver-mvp-technical-review.md` (numbers behind every threshold).
+
+## 0. Implementation status legend
+
+| Tag | Meaning |
+|---|---|
+| **[TODAY]** | Exists in the repository now. |
+| **[P0]** | To be implemented in batch P0 (shared state, tuning, filtering, demodulation, playback, render control, graph data). |
+| **[P1]** | To be implemented in batch P1 (antenna, noise, RC detector, audio low-pass, task evaluators). |
+| **[P2]** / **[P3]** | Later batches (picture book, Notebook content, free experiment mode). |
+
+What exists today, stated plainly:
+
+- **[TODAY]** Milestone 1 modules (`src/config`, `src/state/receiverState.ts`, `src/dsp`, `src/audio`, `src/verify`, `src/ui/spectrumView.ts`). Receiver_State there holds only `bpfCenterHz`, `bpfBandwidthHz`, `bpfSections`, `outputGain`.
+- **[TODAY]** The game preview (`src/game-preview/*`, owned by Codex) imports **no** DSP, audio or state module and creates no `AudioContext`. Its dial (600-1600, step 10 today), signal meter and WIDE / MED / NARROW values (10 / 6 / 3, unitless) are fictional and make no sound.
+- **[P0, shipped, tasks 3 to 8]** `src/receiver/index.ts` now exports the Receiver_State (`createReceiverState`, `ReceiverStateData`, `deriveM1State`, ranges and defaults), the Tuning_Mapper (`GAME_DIAL` with step 1, `STATION_WINDOWS`, `GUARD_DIAL_KHZ`, `mapDialToScaled`), the RF filter set (`RF_FILTER_TABLE`, `effectiveBandwidthHz`, `bpfSosForSetting`, `rfFilterResponse`), the render scheduler, `generateNoise`, the render pipeline (`ideal` detector mode only), measured spectra, `publishRenderResult`, `requestRender`, `onRenderResult`, `onRenderError`, `disposeRenderScheduler`, and the station cues (`cues.ts`, labelled by source). Not yet shipped (P1): antenna model, SNR, RC detector, hiss and Audio_LPF, the Task_Evaluators (`onTaskResults`), and the final broadcast. Browser acceptance of the P0 render path is pending (development log, Task 8.4). Codex can replace the section 6 stubs for the P0 parts.
+- Nothing here claims real-time demodulation, continuous tuning or live filtering. All DSP runs as offline renders triggered by commit events (section 7).
+
+### 0a. Codex action items from this revision (developer-approved corrections)
+
+1. **Dial step: 10 → 1 kHz.** `src/game-preview/radio-settings.ts`'s `dial.step` changes from `10` to `1`; the range (600-1600) and the existing radio art are unchanged. This needs: (a) the knob drag/step-button gesture to quantise ten times finer (one dial-kHz per step instead of ten); (b) the frequency readout to show one more digit of precision so a 1 kHz change is visible; (c) `tuningKhz` validation in Receiver_State to accept any integer multiple of 1 kHz in range, not multiples of 10. No other control, view or asset changes.
+2. **No RF_Filter setting is ever reset by the Story_Director.** The earlier open issue O-5 proposal (reset `rfBandwidthSetting` to `"wide"` on entering `storm`) is withdrawn. `antennaAngleDeg`, `rfBandwidthSetting` and every other control parameter carry over unchanged across every beat transition. If Codex's current story director code resets any control parameter on a beat transition, that code is removed.
+3. **Task A no longer requires a specific RF_Filter setting.** `evaluateTaskA` depends only on measured SNR and correct tuning. Any UI hint text referencing "a narrower filter" for Task A should be reworded to reference the antenna only (see `gameplay-flow.md` Task A).
+4. **Play time target: "5-10 minutes" → "about 10-15 minutes".** No UI text currently states a target time to the player; this affects only design documents and the submission write-up, not in-game content.
 
 ## 1. Ownership
 
-- The game UI (Codex) owns DOM, input, views and the radio settings object.
-- A small story director module reads game events, keeps the beat state, and emits requests (section 3).
-- The DSP (`src/dsp/*`, `src/audio/*` on `feat/am-receiver-m1`) is called only to pre-render the two MVP DSP cues. The director never calls DSP functions per frame.
-- There is one radio settings object (`frequencyKhz`, `bandwidth`, `power`). Views and the director read it; nobody keeps a copy (steering DSP rule 2).
+- The game UI (Codex) owns DOM, input and views. It writes **control** fields into Receiver_State and reads everything else.
+- **Receiver_Core** (`src/receiver/`, Kiro, pure TypeScript, no DOM, no `window`, no import from `src/game-preview/*`) owns the Receiver_State object, the DSP render, the data interface and the task evaluators.
+- A story director module (Codex) reads game events and task results, keeps the beat state, and emits requests (sections 8 and 9). It never calls DSP functions per frame.
+- **One state object.** The Vintage Radio View, the Service Analyzer (Modern SDR View) and the DSP chain all read the same Receiver_State. Nobody keeps a copy (steering DSP rule 2). During parallel development Codex's radio settings object (`frequencyKhz`, `bandwidth`, `power`) may be an adapter over a stub of this state; the mapping is `frequencyKhz -> tuningKhz`, `bandwidth -> rfBandwidthSetting`, `power -> power`, and the adapter is removed when P0 lands.
 
-## 2. Game events (UI -> director)
+## 2. Data tag rule
 
-| Event | Payload | Fired when | Existing source |
+Every datum the receiver exports for display carries a tag:
+
+```ts
+export type DataTag = "measured" | "illustrative";
+export interface SeriesAxis { label: string; unit: string; }
+export interface TaggedSeries<T> { data: T; tag: DataTag; unit: string; axis: SeriesAxis | null; } // canonical; same in section 5
+```
+
+- `measured`: computed from a render of the exact Receiver_State snapshot that produced the result.
+- `illustrative`: schematic (for example the full-band search strip). Never presented as a measurement.
+- No value from a mock, a constant or a random display generator may appear as a DSP result. UI-only animation (needle wobble, glow) is allowed but must not be shown in the analyzer as data.
+- While a stub is in use during parallel development, stub data must be tagged `illustrative` and the UI must not label it as measured.
+
+## 3. Receiver_State (shared, one object) [P0]
+
+```ts
+export type RfBandwidthSetting = "wide" | "medium" | "narrow";
+
+export interface ReceiverStateData {
+  // Milestone 1 fields [TODAY]. Derived by Receiver_Core from the controls below. UI never writes them.
+  bpfCenterHz: number;      // derived: Tuning_Mapper(tuningKhz); valid only when on-band
+  bpfBandwidthHz: number;   // derived: 14000 / 5000 / 3000 for wide / medium / narrow
+  bpfSections: number;      // derived: 3 / 4 / 4
+  outputGain: number;       // derived: = volume
+
+  // Controls [P0 unless noted]
+  power: boolean;
+  tuningKhz: number;
+  volume: number;
+  rfBandwidthSetting: RfBandwidthSetting;
+  antennaAngleDeg: number;       // used by the antenna model [P1]; stored from P0
+  serviceMode: boolean;
+  detectorMode: "ideal" | "rc";  // "rc" is used from P1
+  detectorTauUs: number;         // [P1]
+  audioLpfCutoffHz: number;      // [P1]
+}
+```
+
+| Field | Type | Unit | Valid range | Default | Written by | Update trigger |
+|---|---|---|---|---|---|---|
+| `power` | boolean | none | true / false | `false` | UI (power switch) | immediate on input; renders start on commit |
+| `tuningKhz` | number | Game_Dial kHz | 600..1600, multiple of **1** (corrected from 10; see §0a item 1) | `820` | UI (dial, step buttons) | immediate on input; DSP on commit (drag release, step press) |
+| `volume` | number | linear | [0, 1] | `0.5` | UI (volume control) | immediate; playback gain only, never re-renders |
+| `rfBandwidthSetting` | `"wide" \| "medium" \| "narrow"` | none | three values | `"wide"` | UI (WIDE / MED / NARROW buttons) | immediate on input; DSP on commit |
+| `antennaAngleDeg` | number | degrees | [0, 180), wraps | `0` | UI (antenna knob) | immediate on input; DSP on commit |
+| `serviceMode` | boolean | none | true / false | `false` | UI (service switch); Story_Director sets it `false` when the analyzer closes | immediate; DSP on commit |
+| `detectorMode` | `"ideal" \| "rc"` | none | two values | `"ideal"` | **Story_Director only**: sets `"rc"` on entering Task D; latched, never set back during the story | on write |
+| `detectorTauUs` | number | microseconds | [20, 2000]; log-scaled knob recommended | `1000` | UI (detector Tau knob in the analyzer) | immediate; DSP on commit; read only while `detectorMode === "rc"` |
+| `audioLpfCutoffHz` | number | Hz | [1200, 6000] | `6000` | UI (audio filter knob in the analyzer) | immediate; DSP on commit |
+
+Rules:
+
+- Methods: `get()`, `set(patch)`, `subscribe(fn)` as in Milestone 1. `set` with a value outside its range throws `RangeError` and leaves state unchanged. Unknown patch keys are ignored. Each valid patch notifies every subscriber exactly once. A throwing subscriber does not stop the others.
+- The UI must clamp and snap before calling `set` (dial to step 1, Tau to [20, 2000]) so a `RangeError` is a bug, not flow control.
+- The state serialises as JSON and loads back equal. (No save system exists; this is for tests and the experiment mode.)
+- **Semantics of `detectorTauUs`:** a real receiver parameter, not a Task D mini-game value. While `detectorMode` is `"rc"` it changes every render: Station A and B reception, the Service Test Signal and the final broadcast. While `"ideal"` it is stored and ignored. Codex must not cache a "Task D result" separately; the final broadcast reads the live state at `farewell`.
+- `volume` and `power` changes never invalidate a render result. `power: false` means no render and no audio.
+- Immediate controls (dial, antenna angle, knob art) are read straight from `get()` and never wait on a render.
+
+## 4. Frequency mapping (Game_Dial to scaled DSP) [P0]
+
+The dial is fictional; the DSP uses a 48 kHz scaled plan. Real AM band numbers are background only.
+
+**Chosen mapping: piecewise per-station window** (design Option B), **with the dial step corrected to 1 kHz** (§0a item 1). This closes open issue O-1 of the first revision: with a 1 kHz step, each station has 10 distinct on-band dial positions, so Task B is a graded fine-tuning problem, not just "find the station".
+
+| Station | Dial anchor | Scaled carrier | Window (10 dial-kHz wide) | Scaled range | Hz per dial-kHz |
+|---|---|---|---|---|---|
+| A (speech, "Moonlight Radio") | 1080 | 8000 Hz | 1075..1084 | 6000..9600 Hz | 400 |
+| B (alignment whistle) | 1090 | 16000 Hz | 1086..1095 | 14400..18000 Hz | 400 |
+
+- Inside a window the band-pass centre is `carrier + 400 * (dialKhz - stationDial)`, linear.
+- **Guard position 1085**: exactly equidistant between the two stations (5 kHz from each). It belongs to neither window and is always off-band, so the two windows never touch and there is no discontinuity a player can tune into.
+- **Off-band** (the Guard position, and every dial value outside both windows, 600..1074 and 1096..1600): an explicit return value, not an error. The receiver renders the Noise_Source only through the chain, so the player hears DSP-produced static. The meter shows low signal. The held `centreHz` used for filter-graph continuity at an off-band position is clamped to the nearest window's own edge value, never extrapolated past it.
+- Frequency display precision: with the finer step, the readout needs one more digit so a 1 kHz change is visible to the player.
+
+**RF_Filter boundary (clamping) policy**, needed because the nominal WIDE bandwidth (14000 Hz) would place an edge outside the legal [500, 23500] Hz range at the four outer dial positions nearest each window's far edge (1075-1078 and 1092-1095): the *effective* bandwidth built at any centre is `min(nominal, 2·(centre - 500), 2·(23500 - centre))`. This never produces an illegal filter; it narrows WIDE (making it a little less deliberately leaky) only at those few far-edge positions, never at the station centres themselves (1080, 1090) where the task gameplay happens. MEDIUM and NARROW never clamp inside either window. See the Technical_Review §6a for the full measured table.
+
+```ts
+export interface TuningMapping {
+  onBand: boolean;
+  centreHz: number;            // valid only when onBand
+  stationId: "A" | "B" | null;
+}
+export function mapDialToScaled(dialKhz: number): TuningMapping;
+```
+
+**Spectrum views (two separate things):**
+
+| View | Content | Tag |
+|---|---|---|
+| Station search strip | Fixed, schematic strip of 600..1600 with markers at 1080 "Moonlight Radio" and 1090 "Alignment whistle". No live data. | `illustrative` (every entry) |
+| Local spectrum | Real FFT of the composite RF buffer and of the RF_Filter output around the tuned centre, with the analytic filter response overlay. Axis in scaled DSP Hz, with the Game_Dial value shown next to it. | `measured` |
+
+```ts
+export interface StationSearchEntry { dialKhz: number; label: string; }
+export const STATION_SEARCH_VIEW: ReadonlyArray<TaggedSeries<StationSearchEntry>>; // all "illustrative"
+```
+
+### 4a. Frequency unit conversion table (illustrative vs measured, Req 5 of this revision)
+
+Four distinct quantities appear across the two views; none may be presented as another:
+
+| Quantity | Meaning | Where shown | Data_Tag |
+|---|---|---|---|
+| Game frequency (dial kHz) | The fictional Game_Dial reading, 600-1600, step 1 | Vintage Radio View frequency readout; Station_Search_View | `illustrative` on the Station_Search_View; the live dial readout is a direct echo of player input, not a DSP result, and carries no Data_Tag |
+| Simulated RF frequency (scaled Hz) | The 48 kHz scaled-plan frequency axis of the DSP (0..24000 Hz) | Local_Spectrum_View x-axis, `filterResponse`, `rfInputSpectrum`, `rfFilteredSpectrum` | `measured` |
+| Bandwidth (Hz) | RF_Filter width on the scaled plan: WIDE 14000 (nominal, may clamp near a window edge — see §4), MEDIUM 5000, NARROW 3000 | Service_Analyzer filter panel | `measured` (the built, possibly-clamped value) |
+| FFT axis (bin index to Hz) | `freqHz[k] = k · fs / N` for the chosen FFT size `N` at `fs = 48000` | Internal to `rfInputSpectrum`/`rfFilteredSpectrum`; Codex reads `freqHz` directly and never hard-codes `N` or the bin spacing | `measured` |
+
+**Conversion formulas:**
+
+- Game dial kHz to simulated RF Hz, inside a Station_Window: `scaledHz = carrierHz + 400 * (dialKhz - stationDialKhz)` (§4).
+- Simulated RF Hz to FFT bin index: `k = round(scaledHz * N / fs)`; inverse: `scaledHz = k * fs / N`.
+- Dial-kHz tuning offset to scaled-Hz tuning offset: `offsetHz = 400 * offsetDialKhz` (used for the clue text and the analyzer overlay only; the Task B evaluator judges demodulated level loss and Speech_Fidelity change, not the offset; see `receiver-mvp-dsp` design.md §Task_Evaluators).
+
+**UI wording rule** (also in `.kiro/steering/project-rules.md`): never present a simulated-plan value as a real-world RF measurement. Any axis that shows scaled DSP Hz must be labelled distinctly from the Game_Dial kHz value shown alongside it — for example `"Simulated RF (scaled Hz)"` next to `"Dial kHz"` — so a player (or a reviewer) cannot mistake 8000 Hz for a real AM carrier frequency.
+
+**RF filter settings (real band-pass once P0 lands):**
+
+| Setting | Bandwidth | Sections | Notes |
+|---|---|---|---|
+| WIDE | 14000 Hz | 3 | Passes much of the Station B sideband: measured DIR 9.7..14.5 dB at Station A, so the 1400 Hz whistle is audible. |
+| MED | 5000 Hz | 4 | Identical to the Milestone 1 default. |
+| NARROW | 3000 Hz | 4 | ACR 61.4 dB, DIR >= 85 dB at Station A. |
+
+`rfBandwidthSetting` now drives the real band-pass in the shipped render (`bpfSosForSetting`; unit-tested in Node, Chrome check against `IIRFilterNode` and SciPy still pending, tasks 10.1 and 10.2). The preview UI (`src/game-preview/*`) still has fictional 10 / 6 / 3 values until Codex wires it to the store. Do not claim real-time filtering: every change takes effect on the next commit render.
+
+## 5. DSP data interface [P0 / P1]
+
+All arrays are at the 48 kHz scaled plan. `freqHz` axes are scaled DSP Hz (0..24000), not Game_Dial kHz. **UI wording rule**: any axis or readout built from these arrays must label itself as simulated, never as a real-world RF measurement — for example an axis pair labelled `"Simulated RF (scaled Hz)"` alongside `"Dial kHz"`, not `"Frequency (kHz)"` alone. See §4a for the full frequency-unit conversion table and this wording rule in the steering document.
+
+```ts
+export interface SeriesAxis { label: string; unit: string; }                  // e.g. { label: "Simulated RF (scaled Hz)", unit: "Hz" }
+/** The one wrapper for every exported datum. `unit` = unit of the values in `data` ("dBFS", "dB", "scaled Hz",
+ *  "amplitude", "dial kHz"); `axis` = independent axis of array data, `null` for a scalar. */
+export interface TaggedSeries<T> { data: T; tag: DataTag; unit: string; axis: SeriesAxis | null; }
+export interface Spectrum { freqHz: Float64Array; dbfs: Float64Array; }       // Hann FFT, <= 5.86 Hz/bin, floor <= -100 dBFS
+export interface FilterResponse { freqHz: Float64Array; magDb: Float64Array; } // analytic, 0..24000 Hz
+
+export interface DetectorMetrics {          // present only while detectorMode === "rc" [P1]
+  // display only (raw detector output; never judged)
+  rippleRaw: number;                         // ratio, >= 0
+  trackingErrorRaw: number;                  // ratio, >= 0
+  // judged (after the fixed post-detector filter)
+  efficiency: number;                        // eta = mean(detector output) / mean(reference envelope); pass >= 0.708
+  trackingErrorPost: number;                 // delay-aligned, after the Detector_Chain; pass <= 0.08 on the service signal
+  broadcastTrackingErrorPost: number;        // Broadcast_Check_Clip, same Tau; pass <= 0.10
+  broadcastEfficiency: number;               // pass >= 0.708
+  broadcastIncludesAudioLpf: boolean;        // false during Task D, true during Task E
+}
+
+export interface ReceptionMetrics {          // inputs of the evaluators; object always present, every member number | null
+  levelLossDb1000: number | null;            // Task B: demodulated 1000 Hz level below its perfect-tuning value, dB (loss, >= 0); [P1] task 15.1
+  fidelity1700Db: number | null;             // Speech_Fidelity: demodulated 1700 Hz level re 1000 Hz, dB; Task C gate >= -3; [P1] task 15.1
+  fidelityDeltaDb: number | null;            // Task B: fidelity1700Db minus its perfect-tuning value, dB; Task B gate >= -3; [P1] task 15.1
+  dirDb: number | null;                      // demodulated interference ratio (Task C); [P1] task 12.3
+  qualityDb: number | null;                  // informational reception quality from measured SNR and DIR; [P1] task 12.3
+  whistleLevelDb: number | null;             // demodulated 1400 Hz whistle relative to voice, informational; [P1] task 12.3
+  hissReductionDb: number | null;            // Task E; [P1] task 14.3
+  voiceLossDb1000: number | null;            // Task E; [P1] task 14.3
+  voiceLossDb1700: number | null;            // Task E; [P1] task 14.3
+}
+
+// Missing values: `null` only. Every key is always present; never undefined, absent, NaN or a sentinel 0.
+// Every RenderResult field except renderGeneration and stale is a TaggedSeries or null.
+export interface RenderResult {
+  renderGeneration: number;                  // see section 7
+  stale: boolean;                            // true only when this is the previous result kept after a failed render
+  signalStrengthDb: TaggedSeries<number> | null; // 20*log10(antenna gain of the target), dB, <= 0; null until P1 task 12.3
+  snrDb: TaggedSeries<number> | null;        // dB, from three superposition renders, never from the gain formula alone; null until P1 task 12.3
+  tuningOffsetHz: TaggedSeries<number>;      // scaled Hz: measured carrier peak minus bpfCenterHz
+  tuningOffsetDialKhz: TaggedSeries<number>; // Game_Dial kHz: tuningOffsetHz / 400
+  rfInputSpectrum: TaggedSeries<Spectrum>;
+  rfFilteredSpectrum: TaggedSeries<Spectrum>;
+  filterResponse: TaggedSeries<FilterResponse>;   // also readable on state change, without a render
+  amWaveform: TaggedSeries<{ samples: Float32Array; startSample: number; sampleRate: 48000 }>;
+  referenceEnvelope: TaggedSeries<Float32Array>;  // A_c(1 + m x(t)); shown for comparison, never feeds the detector
+  detectorOutput: TaggedSeries<Float32Array>;     // RAW detector output (ripple visible). Shown only.
+  postChainOutput: TaggedSeries<Float32Array>;    // after the fixed post-detector filter. This is the judged trace.
+  detectorMetrics: TaggedSeries<DetectorMetrics> | null; // null while detectorMode === "ideal"
+  receptionMetrics: TaggedSeries<ReceptionMetrics>;
+  audioOutput: TaggedSeries<AudioBuffer>;         // 48 kHz mono
+}
+```
+
+**Missing-value rule.** The only representation is `null`. It survives `JSON.stringify` (`undefined` is dropped, `NaN` silently becomes `null`), narrows with one `=== null` check under strict TypeScript, keeps the result shape identical from P0 to P1 (no code change in the UI when a field goes live), and keeps a measured 0 distinguishable from "not measured" (the earlier "0 before the antenna model" is withdrawn). Arrays inside a non-null series hold only finite values.
+
+**Presence.** REQUIRED non-null from P0: `renderGeneration`, `stale`, `tuningOffsetHz`, `tuningOffsetDialKhz`, `rfInputSpectrum`, `rfFilteredSpectrum`, `filterResponse`, `amWaveform`, `referenceEnvelope`, `detectorOutput`, `postChainOutput`, `audioOutput`, and the `receptionMetrics` object itself. `null` until P1: `signalStrengthDb`, `snrDb`, `receptionMetrics.dirDb/qualityDb/whistleLevelDb` (task 12.3); `receptionMetrics.levelLossDb1000/fidelity1700Db/fidelityDeltaDb` (task 15.1); `receptionMetrics.hissReductionDb/voiceLossDb1000/voiceLossDb1700` (task 14.3); `detectorMetrics` (task 13.4, and only while `detectorMode` is `"rc"`). An evaluator with a `null` input returns `NOT_YET` with a reason key ending `.unavailable`.
+
+Units, lengths and rates:
+
+- `signalStrengthDb`, `snrDb`, `*Db` fields: dB, finite. `rippleRaw`, `trackingError*`, `efficiency`: unitless ratios, finite, non-negative.
+- Spectra: 0..24000 Hz, Hann window, at most 5.86 Hz per bin. The proposed size is a 16384-point FFT (about 2.93 Hz per bin, 8193 bins). **Codex must read `freqHz.length` and never hard-code a bin count.**
+- `filterResponse`: analytic, proposed 5 Hz grid (4801 points). Read `freqHz.length`.
+- Time-domain arrays: 48000 samples per second. The window length is chosen by the render and is not fixed by this contract; read `samples.length`. Preview renders target 1 s or less (provisional; Chrome measurement pending), inside the 1-5 s range validated in Milestone 1.
+- `amWaveform`, `referenceEnvelope`, `detectorOutput`, `postChainOutput` come from the same render window and the same state snapshot. All fields of one `RenderResult` come from one render.
+- If a spectrum or response contains NaN or Infinity, the render fails (see below); the UI never receives such an array. An exact-zero spectrum bin (-Infinity dBFS) is held at the floor, `-160` dBFS (`SPECTRUM_FLOOR_DBFS`).
+- **Tags as shipped (P0, task 8.1).** `measured`: both spectra, `filterResponse` (analytic, from the coefficients the render ran with; `computeFilterResponse(state)` gives the same series without a render), `amWaveform` (the RF_Filter output, 4800 samples from sample 4800), `detectorOutput` (raw rectifier tap), `postChainOutput` (Milestone 1 Detector_Chain output), `audioOutput`, and `tuningOffsetHz` / `tuningOffsetDialKhz` **on-band**. `illustrative`: `referenceEnvelope` (computed from the known synthesis parameters, not from the render; all zeros off-band) and `tuningOffset*` **off-band** (no carrier peak exists in a noise-only render, so the field holds the plan offset between the nearest station's carrier and the held filter centre; check `tag` before using it as a measurement). `receptionMetrics` is present with every member `null`.
+- Spectrum and waveform windows start at sample 4800 (after the 100 ms settling region). Spectra are 16384-point Hann FFTs (8193 bins, 2.93 Hz); axis `{ label: "Simulated RF (scaled Hz)", unit: "scaled Hz" }`. Time series use axis `{ label: "Time", unit: "s" }`. `src/receiver` also exports `DIAL_HZ_PER_KHZ` (400), `dialKhzToScaledHz`, `scaledHzToDialKhz`, `mapDialToScaled` and `findSpectrumPeak` (Hann-interpolated line peak, for example the carrier).
+- `publishRenderResult(state, generation)` rejects with `RangeError` when `power` is false (no render, no audio) and with `StageError` (field `stage`) on NaN or Infinity in an exported array.
+
+Task results (pure evaluators over `RenderResult`; see section 9):
+
+```ts
+export type TaskId = "A" | "B" | "C" | "D" | "E";
+export type TaskStatus = "PASS" | "NOT_YET";
+export interface TaskResult {
+  status: TaskStatus;
+  reasonKey: string;                         // plain-language i18n key naming the failing metric, e.g. "taskD.tooLargeClipping"
+  metrics: Record<string, number>;           // the measured values and thresholds used, for the clue text
+}
+export type TaskResults = Record<TaskId, TaskResult>;
+```
+
+Functions and callbacks Codex calls (the module path is `src/receiver/index.ts`; signatures are fixed by design, the wrapper names for tasks are proposals):
+
+```ts
+export function createReceiverStore(init?: Partial<ReceiverStateData>): { // shipped as createReceiverState(init?: ControlPatch): ReceiverState
+  get(): Readonly<ReceiverStateData>;
+  set(patch: Partial<ReceiverStateData>): void;       // throws RangeError on invalid values
+  subscribe(fn: (s: Readonly<ReceiverStateData>) => void): () => void;
+};
+export function requestRender(state: Readonly<ReceiverStateData>): number; // call on every commit event; debounced and guarded; returns the generation; no-op while power is false
+export function onRenderResult(fn: (r: RenderResult) => void): () => void;
+export function onRenderError(fn: (stage: string, keepingStale: RenderResult | null) => void): () => void;
+export function onTaskResults(fn: (t: TaskResults) => void): () => void;  // [P1, NOT shipped yet] PASS only after two consecutive qualifying commit renders
+// Also shipped: publishRenderResult(state, generation, options?): Promise<RenderResult> (rejects RangeError when power is false),
+// computeFilterResponse(state) (render-free), disposeRenderScheduler(), and the cue builders / createCueController (cues.ts).
+// `TaskId`, `TaskResults` and the evaluators arrive with task 15; `TaskResult` and `TaskStatus` types are exported now.
+```
+
+Error and stale flags:
+
+- A failed render publishes `onRenderError(stageName, previousResult)` and keeps the previous result readable with `stale: true`. Show a small "reading is out of date" state; never show stale data as current.
+- A missing speech clip or broadcast clip surfaces as a NOT_YET with reason (`taskD.broadcastUnavailable`) and no fabricated metric.
+- Off-band tuning is a normal result (noise only), not an error.
+
+Note on `receptionMetrics`: the evaluators' inputs are grouped in this one typed object (field names now fixed by `receiver-mvp-dsp` design.md, matching this section; this closes the naming part of open issue O-2). Two different "retention" ideas are kept apart: the basic RF filter specification (gain at the target carrier ± 1000 Hz within 3 dB, at perfect tuning only; a filter-design property, not a `RenderResult` field) and `fidelity1700Db` (demodulated 1700 Hz level relative to 1000 Hz, measured at the current tuning), which the Task B and Task C evaluators use.
+
+## 6. Mock-free stubs for parallel development
+
+Until P0 and P1 land, Codex may use a stub store and a stub `requestRender` that:
+
+1. Implements section 3 exactly (ranges, `RangeError`, one notification per patch).
+2. Resolves a `RenderResult` after a fixed delay in the canonical section 5 shape (every `TaggedSeries` tagged `illustrative`, fields not yet implemented `null`) and `audioOutput` silent.
+3. Returns `TaskResult` values driven by a developer debug switch, never by invented DSP numbers.
+
+The UI must render the same layouts either way. The stub is deleted when `src/receiver/` merges. Nothing built on the stub may be described as DSP.
+
+## 7. Update policy
+
+| Rule | Value |
+|---|---|
+| What triggers a render | Commit events only: dial drag released, step button pressed, WIDE / MED / NARROW pressed, antenna knob released, Tau or audio-filter knob released, service switch, or entering a task. Never a render per animation frame. |
+| Debounce | After the last commit, wait a settle interval before starting the render. Default 150 ms (provisional; Chrome measurement fixes it). A new commit resets the timer. |
+| Immediate (no render) | Needle and knob art, dial readout, volume, power lamp, Bobo animation, the schematic search strip, `filterResponse` (analytic, available on state change). |
+| Per frame | Only UI animation (CSS transitions, canvas redraw of an already published result). No DSP, no `set` calls. |
+| Preview render | One short offline render (about 1 s or less of signal) producing the spectra, waveforms, metrics and `audioOutput` loop. Short measurement blocks are used for the analyzer; the audio loop is the same render. |
+| Full render | Only the final broadcast (about 35 s). See "Final broadcast" below. |
+| Generation guard | Every request gets a monotonically increasing `renderGeneration`. A result is published only if its generation equals the latest requested one. An older result that resolves late is discarded and never overwrites the published result or the evaluator input. |
+| Queue | One render in flight plus at most one pending request. A newer request replaces an older pending one. |
+| Two-pass rule | A task reports PASS to the director only after two consecutive qualifying commit renders. One lucky commit does not complete a task. |
+| Power off | No render, no audio. |
+| Audio context | Created only after a user gesture. |
+
+**Final broadcast (`farewell`):** the Nov. 4 sign-off is rendered through the player's final Receiver_State (tuning, RF bandwidth, antenna angle, `detectorMode "rc"`, `detectorTauUs`, `audioLpfCutoffHz`). The clean source file is never played. If the render is slow (decided by a Chrome measurement, threshold 10 s), it is pre-rendered once with a visible loading state before `farewell` starts, and playback starts only after the render resolves. Proposed API (name may change): `prepareFinalBroadcast(state): Promise<AudioBuffer>` plus a `finalBroadcast.loading` state for the UI.
+
+## 8. Game events (UI -> director)
+
+Existing events that still apply are kept. New and changed rows are marked.
+
+| Event | Payload | Fired when | Source |
 |---|---|---|---|
 | `power.changed` | `{ on: boolean }` | Power switch toggled | `receiver-power` |
-| `tuning.changed` | `{ frequencyKhz: number, strength: number, locked: boolean }` | Every dial change | `onChange` + `previewTuningFeedback` |
+| `tuning.changed` | `{ frequencyKhz: number, strength: number, locked: boolean }` | Every dial change | `onChange` + `previewTuningFeedback` today; from P0 `strength` and `locked` come from the last measured result |
 | `tuning.committed` | `{ frequencyKhz: number, locked: boolean }` | Drag released or step pressed | `onCommit("tuning")` |
-| `filter.changed` | `{ bandwidth: "wide" \| "medium" \| "narrow" }` | Filter button | `onCommit("filter")` |
+| `filter.changed` | `{ bandwidth: "wide" \| "medium" \| "narrow" }` | RF filter button | `onCommit("filter")` |
+| `antenna.committed` (new) | `{ angleDeg: number }` | Antenna knob released | analyzer |
+| `detector.committed` (new) | `{ tauUs: number }` | Tau knob released | analyzer |
+| `audioFilter.committed` (new) | `{ cutoffHz: number }` | Audio filter knob released | analyzer |
+| `service.changed` (new) | `{ on: boolean }` | Service switch | analyzer |
+| `task.result` (new) | `{ task: TaskId, result: TaskResult }` | A task changes status (after the two-pass rule) | Receiver_Core via `onTaskResults` |
 | `bobo.clicked` | `{ presence: "hidden" \| "faint" \| "visible" }` | Bobo clicked | `bobo` |
-| `object.opened` | `{ id: "desk-note" \| "cassette-case" \| "tag", side?: "front" \| "back" }` | Note reader page shown, or radio inspected | `desk-note`, `note-reader`, `inspect-radio` |
-| `view.changed` | `{ view: "workshop" \| "radio" }` | View switch | `inspect-radio`, `return-workshop` |
+| `object.opened` | `{ id: "desk-note" \| "cassette-case" \| "tag" \| "notebook", side?: "front" \| "back", page?: string }` | Note reader page shown, radio inspected, notebook page opened | `desk-note`, `note-reader`, `inspect-radio` |
+| `view.changed` | `{ view: "workshop" \| "radio" \| "analyzer" }` | View switch (`analyzer` is new) | `inspect-radio`, `return-workshop`, analyzer |
 | `transcript.opened` | `{ cueId }` | Transcript button | `read-farewell` |
 | `clue.requested` | `{}` | Hint button | `show-clue` |
-| `idle.tick` | `{ idleMs: number }` | Once per second without input | new timer |
+| `idle.tick` | `{ idleMs: number }` | Once per second without input | timer |
 | `cue.marker` | `{ cueId, marker: string }` | Audio reaches a named marker | audio layer |
 | `cue.ended` | `{ cueId }` | Audio cue finished | audio layer |
 | `chapter.actionPressed` | `{ beat }` | `chapter-action` button | `chapter-action` |
 
 Derived signals computed by the director (not new UI state):
 
-- `tuned` = `power && frequencyKhz === 1080`
-- `near` = `power && strength >= 0.5` for 1080
-- `whistle` = `power && frequencyKhz === 1090`
+- `tuned` = `power && mapDialToScaled(tuningKhz).stationId === "A"` (today: `frequencyKhz === 1080`)
+- `near` = `power && strength >= 0.5` for 1080 (from P0, from the measured reception quality)
+- `whistle` = `power && stationId === "B"` (dial 1090)
 - `tunedMs` = hidden accumulated time while `tuned`, per beat. **Never rendered.**
 
-## 3. Director requests (director -> UI / audio)
+## 9. Tasks A to E: events and evaluator outputs [P1]
+
+Stage mapping: A and B in `static`, C in `storm`, D then E in `wait`. The evaluators are pure functions of measured metrics; they never compare a knob with a hidden preset. Thresholds marked *provisional* are confirmed from measurement in `../receiver-mvp-technical-review.md`.
+
+| Task | Beat | Evaluator input | PASS when | Reason keys when NOT_YET |
+|---|---|---|---|---|
+| A Antenna Alignment | `static` | `snrDb` | `snrDb >= 20` with correct tuning (provisional). **No RF_Filter condition** (corrected: the earlier MED-or-NARROW requirement is dropped so Task A never pre-empts Task C) | `taskA.snrLow` (proposed) |
+| B Frequency Tuning | `static` | `receptionMetrics.levelLossDb1000`, `receptionMetrics.fidelityDeltaDb` | `levelLossDb1000 <= 3` (demodulated 1000 Hz level loss versus perfect tuning) AND `fidelityDeltaDb >= -3` (Speech_Fidelity, the demodulated 1700 Hz level relative to 1000 Hz, versus its perfect-tuning value). No offset-to-bandwidth condition (the earlier "offset <= 5% of bandwidth" rule is removed). Measured Pass_Region at Station A (Technical_Review §6a/T5, k = dial-kHz from perfect tuning): WIDE k = -5..+4, MEDIUM k = -2..+1, NARROW k = -1..+1; re-measured with the shipped evaluator in task 15.3. | `taskB.levelLoss`, `taskB.fidelityLoss`, `taskB.unavailable` (proposed) |
+| C RF Filtering | `storm` | `receptionMetrics.dirDb`, `receptionMetrics.fidelity1700Db` | `dirDb >= 30` (provisional) AND `fidelity1700Db >= -3` (Speech_Fidelity gate at the current tuning, about -6.6 dB for NARROW so NARROW fails; this is not the basic RF filter retention at carrier ± 1000 Hz) | `taskC.interference`, `taskC.fidelityLoss`, `taskC.unavailable` (proposed) |
+| D Envelope Detector Calibration | `wait` (first) | `DetectorMetrics` | `trackingErrorPost <= 0.08`, `efficiency >= 0.708`, `broadcastTrackingErrorPost <= 0.10`, `broadcastEfficiency >= 0.708`. Raw values are ignored. Measured pass region [158, 335] us (provisional, phase 0). | `taskD.tooSmallWeak`, `taskD.tooLargeClipping`, `taskD.broadcastDistorted`, `taskD.noSignal`, `taskD.broadcastUnavailable` |
+| E Audio Low-pass Filtering | `wait` (second) | `hissReductionDb`, `voiceLossDb1000`, `voiceLossDb1700`, `DetectorMetrics` | `hissReductionDb >= 20`, both voice losses `<= 3`, and the broadcast check re-run with the player's cutoff passes (`broadcastIncludesAudioLpf` true, TE <= 0.10, eta >= 0.708). Measured pass region 1725..2425 Hz (provisional). | `taskE.tooDull`, `taskE.tooMuchHiss`, `taskE.broadcastDistorted` |
+
+Defaults start tasks D and E as NOT_YET (`detectorTauUs` 1000, `audioLpfCutoffHz` 6000). Tau stays editable during Task E; a Task E `taskE.broadcastDistorted` result tells the director to point the player back at the Tau knob (Task D is not reset).
+
+Each `TaskResult.metrics` carries the failing metric and its distance from the threshold, so the director can pick a visual clue (analyzer highlight) and an audio clue (the audible symptom) from `gameplay-flow.md`.
+
+**Task D honest wording rule (for any text, caption or tooltip):** the raw detector trace always shows carrier ripple; that is expected. The fixed post-detector filter removes it. The time constant is judged on what survives: a large Tau cuts the falling edges of the envelope (diagonal clipping), and a small Tau gives a weak output that the later hiss overwhelms. Never say ripple alone makes a Tau wrong, and never describe a small Tau as "audible ripple".
+
+## 10. Director requests (director -> UI / audio)
 
 | Request | Payload | Handled by |
 |---|---|---|
@@ -45,91 +362,110 @@ Derived signals computed by the director (not new UI state):
 | `setClue` | `{ index: 0..2, text }` | `story-clue` |
 | `setBobo` | `{ presence: "hidden" \| "faint" \| "visible", pose: 1..8 }` | `bobo` (asset suffix -1 to -8) |
 | `setNote` | `{ id: "desk-note" \| "cassette-case", available: boolean }` | `desk-note` |
+| `setAnalyzer` (new) | `{ open: boolean, panels: ("antenna" \| "spectrum" \| "filter" \| "detector" \| "audio")[] }` | analyzer view |
+| `setReceiver` (new) | `{ detectorMode?: "rc", serviceMode?: boolean }` | Receiver_State (the director is the only writer of `detectorMode`) |
+| `showCutscene` (new) | `{ id: "ill1" \| "ill2" \| "ill3" \| "ill4" \| "ill5" \| "ill6", captionId, mode?: "storm-cut" }` | picture-book layer [P2] |
+| `unlockNotebook` (new) | `{ page: string }` | notebook [P2] |
 | `playCue` | `{ cueId, loop?: boolean }` | audio layer |
 | `stopCue` | `{ cueId, fadeMs?: number }` | audio layer |
 | `setGain` | `{ cueId, db: number, rampMs: number }` | audio layer |
 | `showAction` | `{ label: "Play the tape" \| "Stay with Bobo" \| "Play again" }` | `chapter-action` |
 
-Line ids follow `line.<beat>.<n>`, caption ids `cap.<beat>.<n>`. The text of each id is the matching line in `story-rewrite.md`, stored in the i18n key-value table (English first).
+Line ids follow `line.<beat>.<n>`, caption ids `cap.<beat>.<n>`, Notebook keys `notebook.<page>.<part>`. The text of each id is the matching line in `story-rewrite.md`, stored in the i18n key-value table (English first).
 
-## 4. Beat state machine
+## 11. Beat state machine
+
+The seven beats are story states inside the four fixed stages. No beat is added. `wait` now contains Task D, Task E, then the original hidden companionship wait.
 
 ```
-intro    --power.changed{on}-----------------------------------------> static
-static   --tuned held 2000 ms (Bobo visible)--------------------------> listener
-listener --bobo.clicked once && object.opened{desk-note, back}--------> naming lines, showAction "Play the tape"
-listener --chapter.actionPressed--------------------------------------> storm
-storm    --cue.ended{vo.nov3.signoff} && narrowAtLast && case back read--> wait
-storm    --cue.ended{vo.nov3.signoff} && !narrowAtLast, first miss----> replay vo.nov3.signoff
-storm    --second miss-----------------------------------------------> wait (full captions shown)
-wait     --tunedMs >= 12000------------------------------------------> farewell
-farewell --cue.ended{vo.nov4.signoff} || transcript read to end-------> showAction "Stay with Bobo"
-farewell --chapter.actionPressed--------------------------------------> ending
-ending   --power.changed{off} || idleMs >= 20000---------------------> final
-final    --chapter.actionPressed{"Play again"}-----------------------> intro (full reset)
+intro    --power.changed{on}-------------------------------------------------> static
+static   --task.result A PASS && B PASS && tuned held 2000 ms (Bobo visible)--> listener
+listener --bobo.clicked once && object.opened{desk-note, back}---------------> naming lines, showAction "Play the tape"
+listener --chapter.actionPressed---------------------------------------------> storm
+storm    --Task C PASS && cue.ended{vo.nov3.signoff} && case back read--------> wait   (see "storm" below)
+wait     --setReceiver{detectorMode:"rc", serviceMode:true}; Task D PASS------> Task E starts
+wait     --Task E PASS---------------------------------------------------------> setAnalyzer{open:false}, serviceMode false, back to radio view
+wait     --(after D and E both PASS) tunedMs >= 12000--------------------------> farewell
+farewell --final broadcast rendered through the calibrated chain, then
+           cue.ended{final broadcast} || transcript read to end---------------> showAction "Stay with Bobo"
+farewell --chapter.actionPressed---------------------------------------------> ending
+ending   --power.changed{off} || idleMs >= 20000-----------------------------> final
+final    --chapter.actionPressed{"Play again"}---------------------------------> intro (full reset, including detectorMode "ideal")
 ```
 
-`ending --power.changed{off}` also sends `setBobo{ presence: "visible", pose: 6 }`. This is the only transition where Bobo stays visible without power; everywhere else `power.changed{off}` sends `setBobo{ presence: "hidden" }`.
+Gating rules:
 
-`narrowAtLast` = `bandwidth === "narrow"` when `cue.marker{vo.nov3.signoff, "last-sentence"}` fires. The cassette case becomes available (`setNote`) at `cue.marker{vo.nov3.signoff, "cut"}`.
+- `farewell` is locked while any of Tasks A to E is NOT_YET (a later change that would regress a task, for example moving the dial, does not re-lock a task already passed; the final broadcast simply uses the final state).
+- The hidden `tunedMs` timer of `wait` starts counting only after Task D and Task E have both passed and the analyzer has closed. It is never shown. Leaving the station pauses it; idle while tuned still counts.
+- `ending --power.changed{off}` sends `setBobo{ presence: "visible", pose: 6 }`. This is the only transition where Bobo stays visible without power; everywhere else `power.changed{off}` sends `setBobo{ presence: "hidden" }`.
+- Cutscenes (section 9 of `story-rewrite.md` lists the six) are shown as director requests at the beats named there. They never block a task.
 
-## 5. Cue triggers (MVP)
+**`static` (Tasks A and B).** The analyzer is available from entry. Presentation order is Codex's choice; the evaluators are independent. Bobo fades in while `tuned` as before; the beat completes when both tasks have passed and the station has been tuned for 2 s.
+
+**`storm` (Task C).** "Play the tape" starts the deck. The player's `rfBandwidthSetting` and `antennaAngleDeg` are **carried over unchanged from `static`**, never reset (§0a item 2). The station A voice and the station B whistle interferer are rendered by the DSP through the player's current RF filter and antenna angle, so the whistle level is the measured one for whatever the player left those controls at. Measured (Technical_Review §6a/T6): MEDIUM passes Task C's DIR condition at nearly every antenna angle; WIDE only passes in a narrow wedge of antenna angles; NARROW, despite its very high rejection, fails Task C's Speech_Fidelity gate (`fidelity1700Db >= -3`) everywhere in this scenario because of its measured 1.7 kHz fidelity loss (§6a) — so the player is not steered toward one "correct" setting by construction. The pre-recorded Nov. 3 sign-off (`vo.nov3.signoff`, about 20 s, rain baked in, ends at "good n--") is a pre-recorded asset. The whistle under it is the DSP-rendered, demodulated Station B component (`rx.whistle.leak`, level set by the real RF filter, so it is the measured level); mixing it under the pre-recorded voice is a playback mix and is labelled so (see open issue O-3). Replaced behaviour: the old `narrowAtLast` test and the "second miss advances anyway" rule are removed, because `farewell` stays locked until Task C passes. If the tape reaches the cut without Task C PASS, the director offers "rewind" (replay from the start, no limit) and the clue ladder; there is no game over. Task C passes on any setting that meets the measured DIR and retention thresholds, not only NARROW.
+
+**`wait` (Tasks D and E, then companionship wait).** On entry the director sets `detectorMode: "rc"` (latched) and opens the analyzer in service mode. Task D uses the Service Test Signal (8000 Hz carrier, 1200 Hz tone, modulation index 0.6) fed through the existing receive chain; no separate signal generator device exists. Task E follows with the audio low-pass. When both have passed the analyzer closes and the player returns to the radio view for the hidden 12 s wait with Bobo, unchanged from the earlier design (blank tape hiss, record click at about 9 s, Bobo waiting pose, no timer).
+
+**`farewell`.** No engineering operation. The final broadcast is rendered through the player's calibrated chain once, with a loading state if needed, then played. Dial and filter changes during playback do not re-render; they only duck the voice by playback gain as before (`tuned` false -> voice -18 dB, static up, no restart). The transcript button stays available.
+
+## 12. Cue triggers (MVP)
 
 | Condition | Requests |
 |---|---|
-| `power.changed{on}` | `sfx.power.on`, then `amb.static.loop` |
+| `power.changed{on}` | `sfx.power.on`, then the DSP static (noise source through the chain, see `audio-cue-sheet.md`) |
 | `power.changed{off}` | `sfx.power.off`, stop all loops and voices |
 | `tuning.committed` (step) | `sfx.knob.tick` |
-| `filter.changed` | `sfx.filter.switch`; whistle gain WIDE -6 dB / MED -16 dB / NARROW off |
+| `filter.changed` | `sfx.filter.switch`; from P0 the DSP re-render changes the whistle level (measured). Before P0, no sound change may be claimed. |
 | `whistle` | `rx.whistle.1090` at 0 dB, loop |
-| `tuned` in `static` / `listener` | `rx.station.id`, loop; whistle leak per filter |
-| "Play the tape" | `sfx.tape.click`, then `vo.nov3.signoff`; whistle leak per filter |
+| `tuned` in `static` / `listener` | `rx.station.id`, loop |
+| "Play the tape" | `sfx.tape.click`, then `vo.nov3.signoff` |
 | marker `cut` | `sfx.tape.click`; static at low gain as hiss |
+| Task D entered | hiss audible under reception (hiss source, see cue sheet) |
 | `wait`, `tunedMs >= 9000` | `sfx.tape.click` (record click) |
-| enter `farewell` | `vo.nov4.signoff`; whistle leak per filter |
+| enter `farewell` | final broadcast render (loading state), then play |
 | `tuned` becomes false during a voice | `setGain` voice -18 dB, static up. Do not stop or restart the voice. |
 
-Optional cues from `audio-cue-sheet.md` section 4 attach to the same events (for example `sfx.purr` on marker `good-night`).
+Optional cues from `audio-cue-sheet.md` section 4 attach to the same events.
 
-## 6. Mapping game values to the DSP
-
-The game dial and filter are fictional (`docs/handoff.md`). For the DSP cues only:
-
-| Game state | DSP render |
-|---|---|
-| `tuned` (1080) | `rx.station.id`: speech path on station A, receiver tuned to A (8000 Hz) |
-| `whistle` (1090) | `rx.whistle.1090`: receiver tuned to B (16000 Hz) |
-| WIDE / MED / NARROW | Not mapped. The DSP band-pass stays at 5000 Hz. Filter sound is the Mix gain in section 5. |
-
-Renders run once after the first user gesture, 3-5 s each (inside the validated 1-5 s range), and are kept as `AudioBuffer`s. No per-frame DSP.
-
-## 7. Fallback and accessibility
+## 13. Fallback and accessibility
 
 - Missing or failed audio: the director continues on text. `cue.marker` and `cue.ended` are synthesised from a caption timing table, so no beat can stall on audio.
-- DSP pre-render failure: use the exported fallback file for `rx.station.id`; for `rx.whistle.1090` use static only; log once to the console.
+- DSP render failure: keep the last result marked stale (section 5). For the final broadcast, fall back to the exported file of the same render only if one was generated earlier by the same chain; the clean source file is never the fallback. If no render is possible, show the transcript and continue the story on text.
 - Captions are on by default; non-verbal cues have bracketed captions.
 - The transcript button gives the full text of both sign-offs.
-- No beat needs fast reflexes. `wait` shows no timer; idle while tuned still counts.
-- Respect `prefers-reduced-motion` for Bobo fades.
+- No beat needs fast reflexes. Knob commits are discrete; `wait` shows no timer.
+- Respect `prefers-reduced-motion` for Bobo fades and cutscene transitions.
 
-## 8. First implementation batch for Codex (proposal)
+## 14. Open issues and contradictions
 
-Batch 1 makes the full story playable with text and MVP sound:
+| Id | Issue | Proposed handling |
+|---|---|---|
+| O-1 | ~~With dial step 10 and +-5 windows, the only on-band dial values are 1080 and 1090, so Task B had no graded offset.~~ | **Resolved.** The developer approved the dial step correction to 1 kHz (§0a item 1). Each Station_Window now has 10 on-band dial positions, and Task B is judged on a graded offset (Technical_Review §6a/T5). Closed. |
+| O-2 | `design.md` lists evaluator inputs but not named `RenderResult` fields for `qualityDb`, `dirDb`, hiss and voice-loss figures. | **Resolved (spec correction before Task 8).** Grouped as `receptionMetrics` with fixed names (section 5); `retentionOk` is replaced by `fidelity1700Db`, `fidelityDeltaDb` and `levelLossDb1000`. Closed. |
+| O-3 | The Nov. 3 sign-off is pre-recorded, while Task C is judged on a DSP render. Mixing them needs a rule. | Proposed: whistle leak level follows the measured whistle level of the current RF setting, labelled as playback mix. Confirm. |
+| O-5 | ~~Task A passed only with a MED or NARROW RF filter, which would already remove the neighbour's whistle before `storm` and empty Task C.~~ | **Resolved.** The developer chose the alternative: Task A's filter condition is dropped (`evaluateTaskA` depends only on SNR and tuning). No reset of any control parameter happens on entry to `storm` or any other beat. Task C's interferer scenario was measured and confirmed genuinely new under a carried-over WIDE or a typical antenna angle (Technical_Review §6a/T6, requirements.md Requirement 21). Closed. |
+| O-4 | Which signal Task E measures (Station A speech reception or the service signal) is not fixed in design.md. | Decide in the tasks document. The evaluator inputs do not depend on it. |
 
-1. Story director module and the beat state machine (section 4), replacing the current five chapters.
+## 15. First implementation batches for Codex
+
+**Batch 1 (needs no DSP; use the stubs):**
+
+1. Story director module and the beat state machine (section 11), replacing the current five chapters.
 2. Seven beats of text from `story-rewrite.md` in the i18n table; clue text per beat from `gameplay-flow.md`.
-3. Bobo presence and pose mapping (`setBobo`).
-4. Hidden accumulated tuned timer for `static` and `wait`.
-5. Cassette case as a second note-reader content; tag and rig label as narration lines.
-6. `storm` filter logic: caption variants, `narrowAtLast`, one replay.
+3. Bobo presence and pose mapping (`setBobo`); hidden accumulated tuned timer.
+4. Cassette case as a second note-reader content; tag and rig label as narration lines.
+5. Service Analyzer shell (antenna, spectrum, filter, detector, audio panels) reading the stub `RenderResult`; every value tagged and labelled.
+6. Task flow with stub `TaskResult`, reason keys and clue text.
 7. Ending power-off branch and 20 s idle.
-8. Audio layer with the MVP cues, gain control, ducking and text-only fallback. Asset files may be silent placeholders until the Piper lines are produced.
+8. Audio layer with the MVP cues, gain control, ducking and a text-only fallback.
 
-Batch 2: pre-render `rx.station.id` and `rx.whistle.1090` with the existing DSP; produce and add the Piper lines; Modern SDR View panel using the Milestone 1 spectrum renderer on the pre-rendered buffers.
+**Batch 2 (after P0/P1 land):** replace the stubs with `src/receiver/`; cutscene layer and Notebook (P2); real cues.
 
-Batch 3 (if time allows): items from `audio-cue-sheet.md` section 4.
+**Batch 3 (if time allows):** free experiment mode (P3, optional) and items from `audio-cue-sheet.md` section 4.
 
-## 9. Out of this contract
+## 16. Out of this contract
 
-- No DSP pipeline changes, no AudioWorklet, no live band-pass or continuous tuning (`audio-cue-sheet.md` section 5).
-- No save system, no extra endings, no new stages. The seven beats map onto the fixed stages: `intro` = Prologue; `static`, `listener` = Stage 1 Tune; `storm`, `wait` = Stage 2 Filter; `farewell`, `ending` = Ending.
+- No AudioWorklet, no continuous tuning, no live filtering, no real-time demodulation claim.
+- No Signal Generator device. The Service Test Signal is a mode of the existing receiver.
+- No save system, no extra endings, no new stages, no eighth beat, no sixth task, at most six story illustrations.
+- The seven beats map onto the fixed stages: `intro` = Prologue; `static`, `listener` = Stage 1 Tune; `storm`, `wait` = Stage 2 Filter; `farewell`, `ending` = Ending.

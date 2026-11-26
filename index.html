@@ -67,6 +67,43 @@
     <pre id="ct2-result"></pre>
     <button id="ct3-check" type="button">Core Test 3 (passband, ACR, DIR)</button>
     <pre id="ct3-result"></pre>
+    <h2>Receiver_Core (receiver-mvp-dsp)</h2>
+    <section id="receiver-core">
+      <p>
+        Offline renders on commit only (Render button). Volume is cue playback gain only. Axis
+        "Simulated RF (scaled Hz)" is the scaled DSP plan, not a real RF frequency; "Dial kHz" is the
+        game dial. Cues do not follow the dial.
+      </p>
+      <p>
+        <label><input id="rc-power" type="checkbox" /> Power</label>
+        <label for="rc-dial">Dial kHz</label>
+        <input id="rc-dial" type="number" min="600" max="1600" step="1" />
+        <label for="rc-rf">RF bandwidth</label>
+        <select id="rc-rf">
+          <option value="wide">WIDE (14000 Hz)</option>
+          <option value="medium">MED (5000 Hz)</option>
+          <option value="narrow">NARROW (3000 Hz)</option>
+        </select>
+        <label for="rc-volume">Volume</label>
+        <input id="rc-volume" type="range" min="0" max="1" step="0.01" />
+        <output id="rc-volume-out"></output>
+        <button id="rc-render" type="button">Render</button>
+      </p>
+      <p id="rc-status"></p>
+      <p id="rc-error" role="alert"></p>
+      <canvas id="rc-spectrum" width="960" height="320"></canvas>
+      <p id="rc-spectrum-caption"></p>
+      <canvas id="rc-response" width="960" height="320"></canvas>
+      <p id="rc-response-caption"></p>
+      <p id="rc-offset"></p>
+      <p>
+        <button id="rc-cue-whistle" type="button">Audition rx.whistle.1090</button>
+        <button id="rc-cue-station" type="button">Audition rx.station.id</button>
+        <button id="rc-cue-static" type="button">Audition DSP static</button>
+        <button id="rc-stop-cues" type="button">Stop cues</button>
+      </p>
+      <p id="rc-cue-status"></p>
+    </section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

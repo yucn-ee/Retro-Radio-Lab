@@ -1,22 +1,33 @@
 # Audio Cue Sheet: Ghosts in the Frequency
 
-Status: approved direction (developer, 2026-11-19). Not implemented. Script text only; no final voice acting is produced. Host lines are placeholder TTS.
+Status: approved direction (developer, 2026-11-19), updated for the feature `receiver-mvp-dsp`. Script text only; no final voice acting is produced. Host lines are placeholder TTS.
 
-## 1. What the current DSP can and cannot do
+## 1. What the DSP can and cannot do
 
-Facts from `docs/handoff.md` (Milestone 1 final handoff):
+### Exists today (Milestone 1, verified)
+
+Facts from `docs/handoff.md`:
 
 - Two synthetic AM stations on a scaled frequency plan: A on an 8000 Hz carrier, B on a 16000 Hz carrier. Default modulation is a 1000 Hz tone (A) and a 1400 Hz tone (B). The speech path (`src/audio/speech.ts`) can put a speech clip on A after a 1700 Hz low-pass, so speech is muffled by design.
 - One fixed 4-section Butterworth band-pass, 5000 Hz wide, tuned to A or B. Envelope detector: WaveShaper rectifier, 2500 Hz low-pass, 20 Hz high-pass, -3 dBFS normalisation.
 - Rendering is offline only (`OfflineAudioContext`), validated for 1-5 s per render. There is no continuous tuning, no live filter change and no real-time effect.
-- The game's dial (540-1600, step 10) and WIDE / MED / NARROW are fictional values and do not map to the DSP plan.
+- The game's dial (600-1600, step 10 today, changing to step 1 with `receiver-mvp-dsp`) and WIDE / MED / NARROW are fictional values in the game preview, which imports no DSP and plays no sound.
 
-Source labels used in the tables:
+### Planned (feature `receiver-mvp-dsp`, not yet built)
+
+Plan of record for the receiver behind the game. None of it exists until implemented and verified:
+
+- Dial mapped to the scaled plan by per-station windows on a 1 kHz dial step (corrected from an earlier 10 kHz step): 1080 -> 8000 Hz (window 1075-1084), 1090 -> 16000 Hz (window 1086-1095), 400 Hz per dial-kHz; dial 1085 is an explicit off-band guard position between the two. Everywhere else is off-band: noise only.
+- WIDE / MED / NARROW select real Butterworth band-passes (nominal 14000 / 5000 / 3000 Hz; WIDE's effective bandwidth clamps narrower at the few dial positions nearest a window's outer edge so no filter edge is ever built outside the legal 500-23500 Hz range).
+- Antenna model, seeded noise source, RC envelope detector, adjustable audio low-pass, seeded hiss source.
+- Still offline renders on commit events (about 1 s or less for a preview, a long render for the final broadcast). No continuous tuning, no live filtering, no AudioWorklet, no real-time demodulation claim.
+
+### Source labels
 
 These follow steering DSP rule 5:
 
-- **DSP**: AM pipeline render. Produced in the browser by the existing AM pipeline (synthesis -> band-pass -> envelope detector) in an `OfflineAudioContext`, then played back as a buffer.
-- **DSP file**: pre-generated DSP output. Produced earlier by the same pipeline and shipped as a file (used only as a fallback).
+- **DSP**: AM pipeline render. Produced in the browser by the AM pipeline (synthesis -> antenna -> noise -> band-pass -> detector -> audio low-pass) in an `OfflineAudioContext` or pure TypeScript recurrence, then played back as a buffer.
+- **DSP file**: pre-generated DSP output. Produced earlier by the same pipeline and shipped as a file (fallback only; never the clean source).
 - **Asset**: pre-recorded audio made outside the DSP (Piper TTS, recorded or synthesised sound).
 - **Mix**: playback mix (gain, crossfade, ducking) with Web Audio nodes. This is not the receiver.
 
@@ -24,38 +35,42 @@ These follow steering DSP rule 5:
 
 | Allowed | Not allowed |
 |---|---|
-| "The station ID and the test whistle are demodulated by the real AM receiver pipeline, rendered offline." | "The game demodulates the broadcast in real time." |
-| "The filter buttons change the mix of the recording and the whistle." | "The filter buttons change the real band-pass filter." (Not true in this build.) |
-| "Longer broadcasts are pre-produced audio." | "The whole soundtrack runs through the DSP." |
+| "The static, the station ID, the whistle and the final good night are produced by the receiver chain, rendered offline." (once implemented) | "The game demodulates the broadcast in real time." |
+| "WIDE / MED / NARROW select real band-pass bandwidths." (once implemented and verified) | "The filter buttons change the real band-pass." before it is implemented; or "the buttons change only the mix" as a description of the design. |
+| "Until the receiver module lands, the filter buttons and the whistle level in the game preview are placeholders." | Presenting placeholder behaviour as DSP. |
+| "The Nov. 3 sign-off is pre-recorded audio." | "The whole soundtrack runs through the DSP." |
+| "The final broadcast is rendered through the chain the player calibrated." | Playing the clean broadcast file. |
 
-## 3. MVP - required
+## 3. MVP: required
 
-Priority content: static, the incomplete broadcast, the complete good night, basic operation sounds. The two DSP cues keep real AM reception in the core loop, as `project-brief.md` requires.
+Priority content: static, the incomplete broadcast, the complete good night, basic operation sounds. DSP cues keep real AM reception in the core loop, as `project-brief.md` requires. Cues marked **[planned]** depend on `receiver-mvp-dsp`; the "Fallback" column says what stands in until then (not DSP, and must not be labelled as such).
 
 | Cue id | Beat / trigger | Content | Caption | Source | Notes |
 |---|---|---|---|---|---|
-| `amb.static.loop` | power on, whenever not Tuned; also low under voices | Broadband static | [static] | Asset | Loop 4-8 s. At low gain it also serves as tape hiss in `wait` and `ending`. |
-| `rx.station.id` | `static`, `listener` / Tuned | "...Moonlight Radio, ten-eighty on your dial... keeping you company until midnight." | `cap.static.1` | DSP (+ Asset) | Piper line (about 4-5 s) passed through the existing speech path on station A and the receiver tuned to A. Muffled by design. Rendered once after the first user gesture and looped. Fallback: the same render exported as a file (DSP file). |
-| `rx.whistle.1090` | dial on 1090; leak under voices on WIDE / MED | Demodulated station B, 1400 Hz | [whistle] | DSP | Receiver tuned to B, 3-5 s, looped. |
-| `vo.nov3.signoff` | `storm` / "Play the tape" | Nov. 3 sign-off with rain, ending at "good n--" | `cap.storm.1` to `.2` (masked variants per filter) | Asset | Piper, about 20 s, rain baked in, ends at the cut. |
-| `vo.nov4.signoff` | `farewell` / beat start | Nov. 4 sign-off (six lines) | `cap.farewell.1` to `.6` | Asset | Piper, about 35 s. |
+| `amb.static.loop` | power on, whenever not Tuned or off-band; also low under voices | Broadband static | [static] | **[planned] DSP**: the seeded noise source through the receive chain (off-band is noise only). Fallback: Asset loop. | Loop 4-8 s, loop-boundary jump at most 0.01 of peak. The same noise, at low gain, is the tape hiss in `wait` and `ending`. |
+| `rx.station.id` | `static`, `listener` / Tuned | "...Moonlight Radio, ten-eighty on your dial... keeping you company until midnight." | `cap.static.1` | DSP (+ Asset) | Piper line (about 4-5 s) passed through the speech path on station A and the receiver tuned to A, with the player's antenna, filter and noise. Muffled by design. Rendered after the first user gesture and looped. Fallback: the same render exported earlier as a file (DSP file). |
+| `rx.whistle.1090` | dial on 1090 | Demodulated station B, 1400 Hz | [whistle] | DSP | Receiver tuned to B, 3-5 s, looped. |
+| `rx.whistle.leak` | `storm` while the tape plays | The neighbour station's 1400 Hz whistle under the voice | [whistle] | **[planned] DSP**: the demodulated whistle component, from the player's current RF filter setting and antenna angle, **carried over unchanged from `static`** (never reset). Level is the **measured** DIR, which depends on both: at a typical carried-over setting, WIDE is about 10-15 dB below the voice (loud) only within a narrow range of antenna angles; MEDIUM is quieter at nearly every angle; NARROW removes the whistle but at a measured cost to the voice's own 1.7 kHz fidelity (about -6.6 dB), a real trade-off, not an automatic win. | Replaces the earlier fixed Mix gains (-6 / -16 dB / off). The leak is not a mix choice any more; it is what the filter and antenna together let through. Open issue `integration-contract.md` O-3 covers the pre-recorded voice carrier. Fallback until implemented: Mix gains WIDE -6 dB, MED -16 dB, NARROW off, **labelled Mix, not receiver**. |
+| `vo.nov3.signoff` | `storm` / "Play the tape" | Nov. 3 sign-off with rain, ending at "good n--" | `cap.storm.1` to `.2` (masked variants per whistle level) | Asset | Piper, about 20 s, rain baked in, ends at the cut. Pre-recorded, not demodulated. |
+| `vo.nov4.signoff` | `farewell` / beat start | Nov. 4 sign-off (six lines) | `cap.farewell.1` to `.6` | **[planned] DSP**: the Piper line (about 35 s, Station A, speech pre-filter) rendered through the **player's calibrated chain** (antenna, RF filter, RC detector at the player's Tau, hiss, audio low-pass). | **Never played as the clean file.** Rendered once with a loading state if the render is slow (Chrome measurement decides, threshold 10 s). Fallback: a DSP file generated earlier by the same chain, or the transcript; never the clean source. |
+| `hiss.detector` | `wait` Task D onward, under reception | High-frequency electronic hiss | [hiss] | **[planned] DSP**: the seeded hiss source, injected after the post-detector filter, before normalisation and the audio low-pass. | Its level is fixed in absolute terms, so a weak detector setting makes it louder relative to the voice; the audio low-pass (Task E) removes it. |
 | `sfx.power.on` / `sfx.power.off` | power switch | Click and hum | [click] | Asset | Under 1 s each. |
 | `sfx.knob.tick` | dial step | Detent click | none | Asset | Throttled. |
 | `sfx.filter.switch` | filter change | Rotary switch clunk | none | Asset | |
 | `sfx.tape.click` | "Play the tape"; the cut; the record click in `wait` | Tape deck click | [click] | Asset | One file, used three times. |
 
-Whistle leak in `storm` and `farewell` (Mix): `rx.whistle.1090` plays under the voice at a gain set by the filter button: WIDE -6 dB, MED -16 dB, NARROW off. Captions switch with it. This is a playback mix, not the band-pass filter.
+Service Test Signal (Task D, `serviceMode`): a steady 1200 Hz tone (modulation index 0.6) on the 8000 Hz carrier, produced by the existing receiver chain as **DSP**, caption [test tone]. No Signal Generator device exists.
 
-MVP count: 2 DSP renders, 3 Piper lines, 5 sound files, 1 loop.
+MVP count: DSP renders for static, station ID, whistle, whistle leak, hiss, final broadcast; 3 Piper lines; 5 sound files; 1 loop.
 
 ## 4. Add if time allows
 
 | Cue id | Content | Source | Notes |
 |---|---|---|---|
 | `amb.rain.loop` | Separate rain loop for `storm` and the start of `wait` | Asset | Otherwise rain stays baked into `vo.nov3.signoff`. |
-| `amb.tape.hiss` | Dedicated hiss loop | Asset | Replaces low-gain static. |
+| `amb.tape.hiss` | Dedicated tape-hiss loop | Asset | Replaces low-gain static in `wait`. |
 | `sfx.purr` | Soft purr at "Good night" | Asset | Synthesised or licensed. |
-| `vo.nov3.signoff.wide` / `.med` | Pre-mixed variants with stronger band-limiting | Asset + Mix | Played in sync and crossfaded on filter change. Still pre-produced audio. |
+| `vo.nov3.signoff.wide` / `.med` | Pre-mixed variants with stronger band-limiting | Asset + Mix | Played in sync and crossfaded on filter change. Still pre-produced audio. Only if the measured whistle leak cannot be applied to the pre-recorded voice. |
 | `rx.composite` | Raw two-station composite when Near | DSP | `renderSynthesis` output, 3-5 s, as texture under static. |
 | radio colour | Gentle low-pass on Piper voices to match `rx.station.id` | Mix | A Web Audio `BiquadFilterNode` on playback. Describe as playback colouring, not reception. |
 | `amb.workshop.room` | Room tone after power off | Asset | Silence is acceptable. |
@@ -67,13 +82,14 @@ These need new code or measurement (`project-brief.md`, steering DSP rules). Nob
 | Feature | Why not now | What it would take |
 |---|---|---|
 | Continuous tuning through the DSP | Offline rendering in fixed blocks; no streaming path | Measure latency, continuity and cost; decide on AudioWorklet (candidate only). |
-| Filter buttons driving the real band-pass | The band-pass is fixed at 5000 Hz | Design and verify three bandwidths on the scaled plan, with SciPy references and tests. |
-| Mapping game dial values to DSP frequencies | The dial is fictional; arbitrary tuning frequencies have unmeasured rectifier aliasing | A documented mapping table plus aliasing measurement. |
-| Long speech (20-35 s) through the DSP speech path | Validated only for 1-5 s renders | Chunked or longer renders with memory and time measurement. |
-| Signal strength from DSP output | The game uses `previewTuningFeedback` | Not needed. |
+| Live (per-frame) filter or detector change | Renders run on commit events only | Same as above. |
+| Arbitrary dial values through the DSP | Only the two station windows map to the scaled plan; other dial values are off-band noise | None needed: the dial step is now 1 kHz (`integration-contract.md` O-1 resolved), giving each window 10 on-band positions; values outside both windows stay off-band by design, not as a gap to close. |
+| Signal Generator device | Out of scope | The service test signal is a mode of the existing receiver. |
 | Final voice acting | Out of scope in `project-brief.md` | |
+
+Status of items moved to "planned" above: the band-pass bandwidths, the dial mapping and the detector are now in feature `receiver-mvp-dsp`, not "not this round". They remain unimplemented in the repository until that feature's tasks are done and verified. Until then, the honest statement is: the game preview plays no DSP sound, its filter buttons change no DSP, and the only verified DSP is Milestone 1 (two stations, one 5000 Hz band-pass, rectifier detector, offline).
 
 ## 6. Voice source and budget
 
 - Host voice: Piper `en_US-ljspeech-medium`, licence already checked (`public/test-audio/SOURCE.md`). Placeholder, not final voice acting.
-- Target download under 3 MB: mono, 22050 or 24000 Hz, Ogg/Opus or AAC. DSP cues are generated in the browser and need no download (except the optional fallback file).
+- Target download under 3 MB: mono, 22050 or 24000 Hz, Ogg/Opus or AAC. DSP cues are generated in the browser and need no download (except an optional fallback file). The Nov. 4 voice source is the one clean Piper file; it is an input to the receiver chain, not a playback asset.
