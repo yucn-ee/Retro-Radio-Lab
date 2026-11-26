@@ -749,3 +749,17 @@ From the first design pass (`receiver-mvp-technical-review.md` §9.1, kept here 
 ### Documents touched in this revision
 
 `requirements.md` (Requirement 4, 5, 12, new Requirement 21, Requirement 17, Requirement 20, Glossary), `design.md` (Tuning_Mapper, RF_Filter boundary policy, Task_Evaluators, Correctness Properties 1-2 rewritten and property 2a/21/22 added with renumbering, Testing Strategy, Doc_Set update plan §1), `docs/receiver-mvp-technical-review.md` (§6a added, §1/§13/§14 updated, §14a added), `docs/game-design/integration-contract.md` (§0a added, §3/§4/§4a/§9/§11/§14 updated), `docs/game-design/gameplay-flow.md` (§3, Task A/B/C tables, §6 play-time table), `docs/game-design/story-rewrite.md` (§5 total-time note), `docs/game-design/audio-cue-sheet.md` (§1, whistle leak row, §5), `docs/project-brief.md` (play time, dial mapping, MVP scope table, success criteria), `.kiro/steering/project-rules.md` (Project Identity, DSP correctness rules 6/10/11, stage mapping table), `docs/handoff.md` (Next task section), this file.
+
+## Task 1 (receiver-mvp-dsp): Install fast-check
+
+Formal implementation phase started with the dependency step.
+
+- Installed `fast-check@4.11.0` (current stable from `npm view fast-check version`) with `npm.cmd install --save-dev --save-exact fast-check@4.11.0`. `package.json` pins `"fast-check": "4.11.0"` (no caret). The transitive dependency `pure-rand@8.4.2` was added to `package-lock.json`; no other package entries changed.
+- Added `tests/unit/fast-check-smoke.test.ts`, one trivial property (integer addition is commutative), so the toolchain can be acceptance-tested on its own.
+- Requirements: 17.1, 20.3. No source under `src/` was changed.
+
+## Task 2 (receiver-mvp-dsp): Documentation update (Requirement 19)
+
+- Audit and gap-fill of the Doc_Set already written in the 2026-11-20 revision (`integration-contract.md`, `project-brief.md`, `story-rewrite.md`, `gameplay-flow.md`, `handoff.md`). Field table, ranges and defaults, Update_Policy (`renderGeneration`, stale rule), Task D/E metrics (pass region 158-335 us, eta >= 0.708), clamp formula, Task A on SNR only, no-silent-reset rule, O-5 withdrawal, dial range 600-1600 and the 10-15 minute play time agree with `design.md`. No 540 kHz remains except the quoted historical row in `receiver-mvp-technical-review.md` section 5.
+- Only edit: `docs/handoff.md` "Next task" no longer says the Doc_Set awaits confirmation.
+- Developer confirmation: the developer instructed to proceed with tasks 1-5, which confirms the Doc_Set before task 3. Steering rule 6 and `audio-cue-sheet.md` are left for task 11.2. No code changed.

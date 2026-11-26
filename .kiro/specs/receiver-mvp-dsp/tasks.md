@@ -17,14 +17,14 @@ Rules that apply to every task:
 
 ## Tasks
 
-- [ ] 1. [P0] Install fast-check as a devDependency
+- [x] 1. [P0] Install fast-check as a devDependency
   - Run `npm.cmd install --save-dev --save-exact fast-check@<current stable version>` in the workspace root. Do not use `-ExecutionPolicy Bypass`.
   - Confirm `package.json` pins the exact version (no `^`) and that `package-lock.json` changed only for this package.
   - Add a one-line smoke test `tests/unit/fast-check-smoke.test.ts` that runs a trivial property so the toolchain is acceptance-testable on its own.
   - Record the installed version in `docs/development-log.md` (formal implementation section).
   - _Requirements: 17.1, 20.3_
 
-- [ ] 2. [P0] Documentation update before implementation (Requirement 19)
+- [-] 2. [P0] Documentation update before implementation (Requirement 19)
   - Update `docs/game-design/integration-contract.md` first: Receiver_State field table, Data_Tag rule, Update_Policy (commit events, `renderGeneration`, stale rule), five task events, `wait` beat change, Option B detector contract, Game_Dial step 1 kHz Codex action item, Req 21 no-silent-reset rule (withdraw open issue O-5). Provide typed, mock-free stubs for Codex.
   - Update `docs/project-brief.md`, `docs/game-design/story-rewrite.md` and `gameplay-flow.md` (Task D then Task E before the companionship wait; `detectorMode` timeline; raw versus judged explanation), and `docs/handoff.md`. Fix the 540 to 600 kHz dial range wherever repeated.
   - Do not claim real-time demodulation, continuous tuning or live filtering. Do not touch `src/game-preview/*`.

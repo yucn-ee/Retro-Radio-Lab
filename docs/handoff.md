@@ -1,4 +1,4 @@
-# Handoff
+﻿# Handoff
 
 ## Milestone 1 final handoff (AM receiver technical prototype)
 
@@ -126,7 +126,7 @@ Run from the project root. Use `npm.cmd`, not `npm`.
 
 ## Next task
 
-- Feature `receiver-mvp-dsp` (`.kiro/specs/receiver-mvp-dsp/`; requirements and design approved and now revised at the developer's request, tasks not yet written): the Doc_Set update of Requirement 19 is drafted and revised (`docs/game-design/integration-contract.md` first, then project rules, brief, story, gameplay flow, audio cue sheet) and awaits developer confirmation of the revision. Technical review: `docs/receiver-mvp-technical-review.md` (§6a added). No `src/receiver/` code exists yet. Open issues O-1 and O-5 are resolved in this revision; O-2, O-3, O-4 remain open, listed in `integration-contract.md` section 14.
+- Feature `receiver-mvp-dsp` (`.kiro/specs/receiver-mvp-dsp/`; requirements, design and tasks approved; implementation phase started, task 1 and task 2 done): the Doc_Set update of Requirement 19 (`docs/game-design/integration-contract.md` first, then brief, story, gameplay flow, handoff) is confirmed by the developer's instruction to proceed with tasks 1-5. Steering rule 6 and `audio-cue-sheet.md` wording change in task 11.2, once the band-pass exists. Technical review: `docs/receiver-mvp-technical-review.md` (§6a added). No `src/receiver/` code exists yet. Open issues O-1 and O-5 are resolved in this revision; O-2, O-3, O-4 remain open, listed in `integration-contract.md` section 14.
 - **This revision's corrections (developer-approved, not yet implemented):** Game_Dial step 10 -> 1 kHz; two 10-dial-kHz Station_Windows with an explicit guard position 1085; RF_Filter boundary (clamping) policy so no filter edge is ever built outside [500, 23500] Hz; measured 1.7 kHz near-sideband retention of MEDIUM (-0.49 dB) and NARROW (-6.62 dB) as an honest fidelity-vs-rejection trade-off; Task A's RF_Filter condition dropped, no control parameter ever reset on a beat transition, and a measured storm interference scenario (Technical_Review §6a/T6) confirming Task C stays a genuine new problem; play-time target revised from 5-10 to about 10-15 minutes; `fast-check` approved as a devDependency, to be installed only in the task phase; `scripts/reference/*.py` SciPy/NumPy cross-check scripts planned but not yet written (Python present, numpy/scipy still not installed, confirmed again — see Technical_Review §14a); `docs/development-log.md` updated with this revision's decisions (see its "2026-11-20 revision" entry).
 - Milestone 1 is complete. Optional: Task 15 (later hardening). Next phase: integration with the `codex/game-prototype` game interface (see "Milestone 1 final handoff"). Wait for the developer's go-ahead.
 
