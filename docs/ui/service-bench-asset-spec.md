@@ -86,4 +86,10 @@ At scene level, render the existing room first, then antenna, analyzer, receiver
 | 5 | `bench-knob-marker.png`, `bench-key-up.png`, `bench-key-pressed.png`, `bench-power-lamp.png` | Transparent overlays. Align active and default states to the same rectangle. A 144 × 96 button export and 64 × 64 lamp export are adequate at 1×. |
 | 6 | HTML labels, values, focus and hit targets | Interactive layer. The artwork below it does not intercept pointer input. |
 
-The standard Vite build includes this local preview. The Pages-mode build selects the existing game. Measurement frames and their explicitly labeled domains continue to use the existing [measurement interface](../../src/service-bench/measurements.ts). The 1080 AM clue in Granddad's notebook belongs to the original story. Analyzer fixtures use the bench adapter's demonstration carrier.
+## P0 interface preparation
+
+The dial moves in 1 kHz steps. Volume is a linear 0–1 playback control, antenna angle wraps in [0°, 180°), Detector RC spans 20–2000 µs logarithmically, and Audio LPF spans 1200–6000 Hz. WIDE, MED and NARROW display nominal widths of 14, 5 and 3 kHz.
+
+Station search shows fixed illustrative markers at 1080 and 1090 dial-kHz. Local RF spectrum uses an illustrative scaled-Hz plot with a separate dial readout. The canvas accepts explicit per-trace frequency coordinates so it can consume a future FFT axis directly. Control motion updates the panel immediately. A commit requests a preview publication, and HOLD reuses the last publication. The bench-local status and chart types support loading, stale and unavailable states while Receiver_Core's public result is being finalized.
+
+The standard Vite build includes this local preview. The Pages-mode build selects the existing game. Measurement frames and their explicitly labeled domains continue to use the existing [measurement interface](../../src/service-bench/measurements.ts). The 1080 AM clue in Granddad's notebook belongs to the original story. Analyzer traces are still produced by the illustrative mock provider.

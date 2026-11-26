@@ -1,7 +1,7 @@
 import { mountBandwidthControl } from "./bandwidth-control";
 import { getElement } from "./dom";
 import { volumeStop, type mountIllustrations } from "./illustrations";
-import { dial, type RadioSettings } from "./radio-settings";
+import { dial, volumeRange, type RadioSettings } from "./radio-settings";
 import { mountRotaryControl } from "./rotary-control";
 import type { TuningFeedback } from "./tuning-feedback";
 
@@ -32,6 +32,11 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions, art
   input.min = String(dial.min);
   input.max = String(dial.max);
   input.step = String(dial.step);
+  volume.min = String(volumeRange.min);
+  volume.max = String(volumeRange.max);
+  volume.step = String(volumeRange.step);
+  down.setAttribute("aria-label", `Tune down by ${dial.step} kHz`);
+  up.setAttribute("aria-label", `Tune up by ${dial.step} kHz`);
 
   function setFrequency(frequencyKhz: number) {
     const snapped = dial.min + Math.round((frequencyKhz - dial.min) / dial.step) * dial.step;
@@ -41,15 +46,16 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions, art
     return true;
   }
 
-  function setVolume(percent: number) {
-    const rounded = Math.max(0, Math.min(100, Math.round(percent)));
-    if (volumeValue.value === String(rounded)) return false;
-    onChange({ volumePercent: rounded });
+  function setVolume(gain: number) {
+    const rounded = Math.max(volumeRange.min, Math.min(volumeRange.max, Math.round(gain * 100) / 100));
+    if (volumeValue.value === rounded.toFixed(2)) return false;
+    onChange({ volume: rounded });
     return true;
   }
 
   const tuning = mountRotaryControl(getElement("dial"), input, setFrequency, () => onCommit("tuning"), paintTuning);
-  const volumeDial = mountRotaryControl(getElement("volume-dial"), volume, setVolume, undefined, artwork.volume, volumeStop);
+  const paintVolume = (gain: number) => artwork.volume(gain * 100);
+  const volumeDial = mountRotaryControl(getElement("volume-dial"), volume, setVolume, undefined, paintVolume, volumeStop);
   const filter = mountBandwidthControl((bandwidth) => {
     onChange({ bandwidth });
     onCommit("filter");
@@ -103,12 +109,12 @@ export function mountRadio({ onChange, onCommit, readTuning }: RadioOptions, art
       up.setAttribute("aria-disabled", String(settings.frequencyKhz === dial.max));
       input.value = String(settings.frequencyKhz);
       input.setAttribute("aria-valuetext", `${settings.frequencyKhz} kHz`);
-      volume.value = String(settings.volumePercent);
-      volume.setAttribute("aria-valuetext", `${settings.volumePercent}% · preview only`);
+      volume.value = String(settings.volume);
+      volume.setAttribute("aria-valuetext", `${settings.volume.toFixed(2)} linear gain · preview only`);
       frequencyValue.value = powered ? String(settings.frequencyKhz) : "—";
-      volumeValue.value = String(settings.volumePercent);
+      volumeValue.value = settings.volume.toFixed(2);
       if (!tuning.turning) paintTuning(settings.frequencyKhz);
-      if (!volumeDial.turning) artwork.volume(settings.volumePercent);
+      if (!volumeDial.turning) paintVolume(settings.volume);
       filter.render(settings.bandwidth, powered);
       artwork.filter(settings.bandwidth);
     },

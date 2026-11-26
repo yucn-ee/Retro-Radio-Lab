@@ -1,24 +1,26 @@
 import type { RadioSettings } from "../game-preview/radio-settings";
 
 export const measurementModes = {
-  "rf-spectrum": "RF Spectrum",
-  "rf-filter": "RF Filter",
+  "rf-spectrum": "Station search",
+  "rf-filter": "Local RF spectrum",
   "am-waveform": "AM Waveform",
   "detector-output": "Detector Output",
   "audio-output": "Audio Output",
 } as const;
 
 export type MeasurementMode = keyof typeof measurementModes;
+export type PublishedMode = Exclude<MeasurementMode, "rf-spectrum">;
 
 export interface BenchReceiver extends RadioSettings {
   readonly powered: boolean;
-  readonly antennaDegrees: number;
-  readonly detectorRcMs: number;
-  readonly audioLpfHz: number;
+  readonly antennaAngleDeg: number;
+  readonly detectorTauUs: number;
+  readonly audioLpfCutoffHz: number;
 }
 
 export interface ReceptionReading {
   readonly strengthPercent: number;
+  readonly signalDb: number;
   readonly snrDb: number | null;
   readonly tuned: boolean;
 }
@@ -32,9 +34,9 @@ export interface Axis {
 export interface Trace {
   readonly label: string;
   readonly role: "current" | "reference" | "guide";
-  /** Samples are evenly spaced over xRange or the full x axis when omitted. */
+  /** Samples without an explicit x coordinate use the frame's linear axis. */
   readonly samples: ArrayLike<number>;
-  readonly xRange?: readonly [number, number];
+  readonly xValues?: ArrayLike<number>;
 }
 
 export interface MeasurementFrame {
@@ -44,11 +46,18 @@ export interface MeasurementFrame {
   readonly traces: readonly Trace[];
   readonly markers?: readonly { readonly x: number; readonly label: string }[];
   readonly passband?: readonly [number, number];
+  readonly stations?: readonly { readonly dialKhz: number; readonly label: string; readonly shortLabel: string }[];
 }
 
-/** A data source supplies readouts and display-ready traces. The view owns no receiver algorithms. */
-export interface MeasurementAdapter {
-  readonly sourceLabel: string;
-  reception(receiver: Readonly<BenchReceiver>): ReceptionReading;
-  frame(receiver: Readonly<BenchReceiver>, mode: MeasurementMode): MeasurementFrame;
+/** Bench-local chart publication. Receiver_Core's exported result will be adapted at the UI boundary. */
+export interface MeasurementPublication {
+  readonly tag: "illustrative";
+  readonly dialKhz: number;
+  readonly reading: ReceptionReading;
+  readonly frames: Record<PublishedMode, MeasurementFrame>;
 }
+
+export type MeasurementDisplay =
+  | { readonly status: "ready" | "stale"; readonly publication: MeasurementPublication }
+  | { readonly status: "loading"; readonly publication: MeasurementPublication | null }
+  | { readonly status: "unavailable"; readonly publication: null };

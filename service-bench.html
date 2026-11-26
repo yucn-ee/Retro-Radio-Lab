@@ -83,7 +83,7 @@
               </svg>
             </div>
             <div class="antenna-base" data-asset-part="base" aria-hidden="true">AM LOOP</div>
-            <div class="rotary rotary-inline" data-asset-part="orientation" data-rotary="antennaDegrees" data-control="antenna"></div>
+            <div class="rotary rotary-inline" data-asset-part="orientation" data-rotary="antennaAngleDeg" data-control="antenna"></div>
             <dl class="antenna-readings" data-asset-part="reception" aria-label="Mock antenna readings">
               <div><dt>Signal strength</dt><dd id="antenna-signal"></dd></div>
               <div><dt>SNR</dt><dd id="antenna-snr"></dd></div>
@@ -102,12 +102,12 @@
             </div>
             <fieldset class="illustrated-filter" id="bandwidths" data-control="bandwidth">
               <legend class="visually-hidden">Filter bandwidth</legend>
-              <label class="art-control filter-key" id="filter-key-wide"><input id="filter-wide" type="radio" name="bandwidth" value="wide" aria-label="Wide, 10 kHz" /></label>
-              <label class="art-control filter-key" id="filter-key-medium"><input id="filter-medium" type="radio" name="bandwidth" value="medium" aria-label="Med, 6 kHz" /></label>
-              <label class="art-control filter-key" id="filter-key-narrow"><input id="filter-narrow" type="radio" name="bandwidth" value="narrow" aria-label="Narrow, 3 kHz" /></label>
+              <label class="art-control filter-key" id="filter-key-wide" title="Nominal bandwidth 14 kHz"><input id="filter-wide" type="radio" name="bandwidth" value="wide" aria-label="Wide, nominal 14 kHz" /></label>
+              <label class="art-control filter-key" id="filter-key-medium" title="Nominal bandwidth 5 kHz"><input id="filter-medium" type="radio" name="bandwidth" value="medium" aria-label="Med, nominal 5 kHz" /></label>
+              <label class="art-control filter-key" id="filter-key-narrow" title="Nominal bandwidth 3 kHz"><input id="filter-narrow" type="radio" name="bandwidth" value="narrow" aria-label="Narrow, nominal 3 kHz" /></label>
             </fieldset>
             <div class="art-control round-control rotary" id="volume-dial">
-              <input id="volume" type="range" min="0" max="100" step="1" aria-label="Preview volume" aria-describedby="rotary-help" />
+              <input id="volume" type="range" min="0" max="1" step="0.01" aria-label="Preview volume gain" aria-describedby="rotary-help" />
             </div>
             <span class="visually-hidden" id="power-status"></span>
             <output class="visually-hidden" id="frequency-value" aria-live="off"></output>
@@ -132,7 +132,7 @@
               <div class="crt-header" data-asset-part="header">
                 <h3 id="crt-mode"></h3>
                 <div class="crt-reading">
-                  <span id="crt-state"></span>
+                  <span id="crt-state" role="status"></span>
                   <span id="crt-metrics"></span>
                 </div>
               </div>
@@ -149,16 +149,16 @@
             </label>
             <section class="service-strip" data-asset-part="service" aria-label="Receiver service controls">
               <h3>Service controls</h3>
-              <div class="rotary rotary-inline" data-asset-part="detector-rc" data-rotary="detectorRcMs" data-control="detector-rc"></div>
-              <div class="rotary rotary-inline" data-asset-part="audio-lpf" data-rotary="audioLpfHz" data-control="audio-lpf"></div>
+              <div class="rotary rotary-inline" data-asset-part="detector-rc" data-rotary="detectorTauUs" data-control="detector-rc"></div>
+              <div class="rotary rotary-inline" data-asset-part="audio-lpf" data-rotary="audioLpfCutoffHz" data-control="audio-lpf"></div>
             </section>
           </section>
 
           <section class="tuning-shortcuts" aria-label="Receiver shortcuts" hidden>
             <div class="step-tuning" data-control="tuning">
-              <button class="ui-button ui-icon" id="tune-down" type="button" aria-label="Tune down by 10 kHz">−</button>
+              <button class="ui-button ui-icon" id="tune-down" type="button" aria-label="Tune down by 1 kHz">−</button>
               <output id="shortcut-frequency" aria-label="Receiver frequency"></output>
-              <button class="ui-button ui-icon" id="tune-up" type="button" aria-label="Tune up by 10 kHz">+</button>
+              <button class="ui-button ui-icon" id="tune-up" type="button" aria-label="Tune up by 1 kHz">+</button>
             </div>
             <label data-control="bandwidth">
               <span class="visually-hidden">Receiver bandwidth</span>
@@ -189,7 +189,7 @@
         </aside>
         <p class="visually-hidden" id="operation-feedback"></p>
         <div class="bench-status">
-          <span class="mock-label" id="mock-label">Mock data · Silent</span>
+          <span class="mock-label" id="mock-label">Illustrative · Mock Data</span>
           <div class="repair" id="repair">
             <progress id="repair-progress" value="0" max="8" aria-label="Preview repair progress"></progress>
           </div>

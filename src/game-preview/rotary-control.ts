@@ -1,6 +1,11 @@
 import { limitDialAngle, maxDialAngle, turnDial } from "./dial-gesture";
 
 type Point = { x: number; y: number };
+type RotaryMapping = {
+  toFraction(value: number): number;
+  fromFraction(fraction: number): number;
+  wraps?: boolean;
+};
 
 export function mountRotaryControl(
   control: HTMLElement,
@@ -9,10 +14,18 @@ export function mountRotaryControl(
   onCommit?: () => void,
   onPosition?: (value: number) => void,
   stop = maxDialAngle,
+  mapping?: RotaryMapping,
 ) {
   let drag: { id: number; point: Point; angle: number; adjusted: boolean; hub: boolean; axis?: "x" | "y" } | undefined;
-  const angleFor = (value: number) => -stop + 2 * stop * (value - Number(input.min)) / (Number(input.max) - Number(input.min));
-  const valueAt = (angle: number) => Number(input.min) + (angle + stop) / (2 * stop) * (Number(input.max) - Number(input.min));
+  const angleFor = (value: number) => {
+    const fraction = mapping?.toFraction(value) ?? (value - Number(input.min)) / (Number(input.max) - Number(input.min));
+    return (2 * fraction - 1) * stop;
+  };
+  const valueAt = (angle: number) => {
+    const fraction = (angle + stop) / (2 * stop);
+    return mapping?.fromFraction(fraction) ?? Number(input.min) + fraction * (Number(input.max) - Number(input.min));
+  };
+  const gestureStop = mapping?.wraps ? Infinity : stop;
 
   function finish() {
     if (!drag) return;
@@ -48,7 +61,7 @@ export function mountRotaryControl(
     for (const sample of samples?.length ? samples : [event]) {
       const point = pointAt(sample, bounds);
       if (!drag.hub) {
-        drag.angle = turnDial(drag.angle, drag.point, point, stop);
+        drag.angle = turnDial(drag.angle, drag.point, point, gestureStop);
       } else {
         const right = point.x - drag.point.x;
         const up = drag.point.y - point.y;
@@ -56,7 +69,7 @@ export function mountRotaryControl(
           if (Math.max(Math.abs(right), Math.abs(up)) < .065) continue;
           drag.axis = Math.abs(right) >= Math.abs(up) ? "x" : "y";
         }
-        drag.angle = limitDialAngle(drag.angle + 60 * (drag.axis === "x" ? right : up), stop);
+        drag.angle = limitDialAngle(drag.angle + 60 * (drag.axis === "x" ? right : up), gestureStop);
       }
       drag.point = point;
     }

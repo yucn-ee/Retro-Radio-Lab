@@ -1,3 +1,4 @@
+import { defaultRadioSettings } from "../game-preview/radio-settings";
 import type { BenchReceiver, MeasurementMode } from "./measurements";
 import { mockCarrierKhz } from "./mock-adapter";
 
@@ -12,7 +13,7 @@ export const benchTasks = {
     bobo: "The space beside the speaker is still empty.",
     present: false,
     mode: "rf-spectrum",
-    preset: { powered: false },
+    preset: { powered: false, frequencyKhz: defaultRadioSettings.frequencyKhz },
   },
   antenna: {
     title: "Static — Antenna Alignment",
@@ -24,7 +25,7 @@ export const benchTasks = {
     bobo: "An empty spot by the speaker. The voice is still buried in static.",
     present: false,
     mode: "rf-spectrum",
-    preset: { antennaDegrees: -35 },
+    preset: { antennaAngleDeg: 145 },
   },
   tuning: {
     title: "Static — Frequency Tuning",
@@ -35,8 +36,8 @@ export const benchTasks = {
     controls: ["tuning"],
     bobo: "A faint shape seems to form near the speaker.",
     present: true,
-    mode: "rf-spectrum",
-    preset: { frequencyKhz: mockCarrierKhz - 40 },
+    mode: "rf-filter",
+    preset: { frequencyKhz: mockCarrierKhz - 3 },
   },
   listener: {
     title: "Listener",
@@ -72,7 +73,7 @@ export const benchTasks = {
     bobo: "Bobo stays by the speaker, watching the needle settle.",
     present: true,
     mode: "detector-output",
-    preset: { detectorRcMs: .2 },
+    preset: {},
   },
   audio: {
     title: "Wait — Audio Filtering",
@@ -84,7 +85,7 @@ export const benchTasks = {
     bobo: "Bobo’s ears turn toward the quieter end of the bench.",
     present: true,
     mode: "audio-output",
-    preset: { audioLpfHz: 3700 },
+    preset: {},
   },
   farewell: {
     title: "Farewell",
@@ -96,7 +97,7 @@ export const benchTasks = {
     bobo: "Bobo closes its eyes beside the speaker at the end of the sign-off.",
     present: true,
     mode: "audio-output",
-    preset: { bandwidth: "narrow", volumePercent: 35 },
+    preset: { bandwidth: "narrow", volume: .35 },
   },
   ending: {
     title: "Ending",

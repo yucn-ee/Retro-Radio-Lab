@@ -1,10 +1,19 @@
-import { bandwidths, dial } from "../game-preview/radio-settings";
-import type { Axis, BenchReceiver, MeasurementAdapter, MeasurementMode, Trace } from "./measurements";
+import { nominalBandwidthHz, dial } from "../game-preview/radio-settings";
+import type { Axis, BenchReceiver, MeasurementFrame, MeasurementPublication, PublishedMode, ReceptionReading, Trace } from "./measurements";
 
 // This adapter draws deterministic demonstration shapes. Its fictional carrier
 // and knob response curves have no connection to the game's gates or the DSP.
-export const mockCarrierKhz = 1140;
-const neighborKhz = mockCarrierKhz + 10;
+export const mockCarrierKhz = 1080;
+export const illustrativeStationSearch: MeasurementFrame = {
+  mode: "rf-spectrum",
+  xAxis: { label: "Dial kHz", min: dial.min, max: dial.max },
+  yAxis: { label: "Illustrative stations", min: 0, max: 1 },
+  traces: [],
+  stations: [
+    { dialKhz: mockCarrierKhz, label: "Moonlight Radio", shortLabel: "Moonlight" },
+    { dialKhz: 1090, label: "Alignment whistle", shortLabel: "Whistle" },
+  ],
+};
 const rfLevel = { label: "Level (rel. dB)", min: -80, max: 0 } as const;
 const unitAmplitude = { label: "Amplitude (rel.)", min: -1, max: 1 } as const;
 const tau = 2 * Math.PI;
@@ -17,13 +26,13 @@ function alignment(degrees: number): number {
   return .16 + .84 * Math.abs(Math.cos((degrees - 35) * Math.PI / 180));
 }
 
-function reception(receiver: BenchReceiver) {
-  if (!receiver.powered) return { strengthPercent: 0, snrDb: null, tuned: false };
-  const directional = alignment(receiver.antennaDegrees);
+function reception(receiver: BenchReceiver): ReceptionReading {
+  const directional = alignment(receiver.antennaAngleDeg);
   const proximity = 1 / (1 + ((receiver.frequencyKhz - mockCarrierKhz) / 54) ** 2);
 
   return {
     strengthPercent: Math.round(100 * directional * proximity),
+    signalDb: 20 * Math.log10(directional),
     snrDb: Math.round((-5 + 33 * directional * proximity) * 10) / 10,
     tuned: receiver.frequencyKhz === mockCarrierKhz,
   };
@@ -39,45 +48,43 @@ function trace(axis: Axis, label: string, role: Trace["role"], draw: (x: number)
   return { label, role, samples: samples(axis, count, draw) };
 }
 
-function spectralShape(x: number, direction: number): number {
-  const floor = -72 + 2.7 * Math.sin(x * 1.18) + 1.6 * Math.sin(x * 7.91);
-  const station = 61 * gaussian(x, mockCarrierKhz, 1.45)
-    + 33 * gaussian(x, mockCarrierKhz - 3.3, 1.2) + 33 * gaussian(x, mockCarrierKhz + 3.3, 1.2);
-  const neighbor = 41 * gaussian(x, neighborKhz, 1.32);
-  const distant = 30 * gaussian(x, 870, 2.9) + 25 * gaussian(x, 1320, 3.6);
-  return Math.min(-3, floor + direction * station + .74 * neighbor + distant);
+function spectrumTrace(xValues: Float32Array, label: string, role: Trace["role"], draw: (x: number) => number): Trace {
+  return { label, role, xValues, samples: xValues.map(draw) };
 }
 
-function frame(receiver: BenchReceiver, mode: MeasurementMode) {
-  const { frequencyKhz, antennaDegrees, bandwidth, detectorRcMs, audioLpfHz, volumePercent } = receiver;
-  const direction = alignment(antennaDegrees);
-  const strength = reception(receiver).strengthPercent / 100;
-  const signal = (x: number) => spectralShape(x, direction);
+// Shapes on this axis only illustrate what a local RF view will look like.
+function spectralShape(x: number, direction: number): number {
+  const floor = -91 + 2.7 * Math.sin(x / 71) + 1.6 * Math.sin(x / 31);
+  const station = 65 * gaussian(x, 8000, 75)
+    + 40 * gaussian(x, 6800, 190) + 40 * gaussian(x, 9200, 190);
+  const neighbor = 58 * gaussian(x, 16000, 80)
+    + 35 * gaussian(x, 14600, 140) + 35 * gaussian(x, 17400, 140);
+  return Math.min(-3, floor + direction * station + .74 * neighbor);
+}
+
+function frame(receiver: BenchReceiver, mode: PublishedMode, reading: ReceptionReading): MeasurementFrame {
+  const { frequencyKhz, antennaAngleDeg, bandwidth, detectorTauUs, audioLpfCutoffHz } = receiver;
+  const strength = reading.strengthPercent / 100;
 
   switch (mode) {
-    case "rf-spectrum": {
-      const xAxis = { label: "Dial (kHz)", min: dial.min, max: dial.max };
-      return {
-        mode, xAxis, yAxis: rfLevel,
-        traces: [
-          trace(xAxis, "Received RF", "current", signal, 1001),
-          trace(xAxis, "Aligned loop", "reference", (x) => spectralShape(x, 1), 1001),
-        ],
-        markers: [{ x: frequencyKhz, label: "Dial" }],
-      };
-    }
     case "rf-filter": {
-      const halfWidth = bandwidths[bandwidth] / 2;
-      const xAxis = { label: "Dial (kHz)", min: frequencyKhz - 18, max: frequencyKhz + 18 };
+      const centreHz = frequencyKhz <= 1085 ? 8000 : 16000;
+      const halfWidth = nominalBandwidthHz[bandwidth] / 2;
+      const xAxis = {
+        label: "Simulated RF (scaled Hz)",
+        min: Math.max(0, centreHz - 12000),
+        max: Math.min(24000, centreHz + 12000),
+      };
+      const frequencies = samples(xAxis, 420, (x) => x);
+      const signal = (x: number) => spectralShape(x, alignment(antennaAngleDeg));
       return {
-        mode, xAxis, yAxis: rfLevel,
+        mode, xAxis, yAxis: { label: "Mock level (dBFS)", min: -100, max: 0 },
         traces: [
-          trace(xAxis, "After RF filter", "current", (x) => Math.max(-80,
-            signal(x) - 28 * Math.log10(1 + (Math.abs(x - frequencyKhz) / halfWidth) ** 6))),
-          trace(xAxis, "Before RF filter", "reference", signal),
+          spectrumTrace(frequencies, "After RF filter", "current", (x) => Math.max(-100,
+            signal(x) - 20 * Math.log10(1 + (Math.abs(x - centreHz) / halfWidth) ** 4))),
+          spectrumTrace(frequencies, "Before RF filter", "reference", signal),
         ],
-        passband: [frequencyKhz - halfWidth, frequencyKhz + halfWidth] as const,
-        markers: [{ x: frequencyKhz, label: "Dial" }],
+        passband: [centreHz - halfWidth, centreHz + halfWidth] as const,
       };
     }
     case "am-waveform": {
@@ -96,8 +103,9 @@ function frame(receiver: BenchReceiver, mode: MeasurementMode) {
       const xAxis = { label: "Time (ms)", min: 0, max: 8 };
       const yAxis = { label: "Envelope (rel.)", min: 0, max: 1 };
       const envelope = (x: number) => (.50 + .28 * Math.sin(tau * x / 3.2)) * (.55 + .45 * strength);
-      const ripple = .12 / (1 + 2 * detectorRcMs);
-      const preview = (x: number) => .5 + (envelope(x - detectorRcMs * .29) - .5) / (1 + .22 * detectorRcMs);
+      const rcMs = detectorTauUs / 1000;
+      const ripple = .12 / (1 + 2 * rcMs);
+      const preview = (x: number) => .5 + (envelope(x - rcMs * .29) - .5) / (1 + .22 * rcMs);
       return {
         mode, xAxis, yAxis,
         traces: [
@@ -108,25 +116,34 @@ function frame(receiver: BenchReceiver, mode: MeasurementMode) {
     }
     case "audio-output": {
       const xAxis = { label: "Audio (Hz)", min: 0, max: 6000 };
-      const gainDb = 20 * Math.log10(volumePercent / 100);
       const level = (x: number) => Math.max(-80, -74 + 2.5 * Math.sin(x / 37)
         + (8 + 40 * strength) * gaussian(x, 730, 380)
         + 24 * gaussian(x, 1720, 300) + 16 * gaussian(x, 3550, 920)
-        + 16 * gaussian(x, 4850, 230) + gainDb);
+        + 16 * gaussian(x, 4850, 230));
       return {
         mode, xAxis, yAxis: rfLevel,
         traces: [
-          trace(xAxis, "After audio LPF", "current", (x) => Math.max(-80, level(x) - 17 * Math.log10(1 + (x / audioLpfHz) ** 4))),
+          trace(xAxis, "After audio LPF", "current", (x) => Math.max(-80, level(x) - 17 * Math.log10(1 + (x / audioLpfCutoffHz) ** 4))),
           trace(xAxis, "Before audio LPF", "reference", level),
         ],
-        markers: [{ x: audioLpfHz, label: "LPF" }],
+        markers: [{ x: audioLpfCutoffHz, label: "LPF" }],
       };
     }
   }
 }
 
-export const mockMeasurementAdapter: MeasurementAdapter = {
-  sourceLabel: "Mock data",
-  reception,
-  frame,
-};
+export async function renderMockMeasurements(receiver: Readonly<BenchReceiver>): Promise<MeasurementPublication | null> {
+  if (!receiver.powered) return null;
+  const reading = reception(receiver);
+  return {
+    tag: "illustrative",
+    dialKhz: receiver.frequencyKhz,
+    reading,
+    frames: {
+      "rf-filter": frame(receiver, "rf-filter", reading),
+      "am-waveform": frame(receiver, "am-waveform", reading),
+      "detector-output": frame(receiver, "detector-output", reading),
+      "audio-output": frame(receiver, "audio-output", reading),
+    },
+  };
+}

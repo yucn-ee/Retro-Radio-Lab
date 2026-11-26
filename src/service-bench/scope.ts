@@ -32,7 +32,7 @@ export function mountScope(canvas: HTMLCanvasElement) {
     context.clearRect(0, 0, width, height);
 
     if (frame === null) return;
-    const { xAxis, yAxis, passband, traces, markers } = frame;
+    const { xAxis, yAxis, passband, traces, markers, stations } = frame;
     const { narrowCssPx, wideCssPx, breakpointCssPx } = assetLayout.scopeAxisFont;
     const fontSize = width < breakpointCssPx ? narrowCssPx : wideCssPx;
     context.font = `${fontSize}px ui-monospace, monospace`;
@@ -59,7 +59,7 @@ export function mountScope(canvas: HTMLCanvasElement) {
     context.fillStyle = "#d4c2cb";
     context.textBaseline = "middle";
 
-    yTicks.forEach((label, index) => {
+    (stations ? [] : yTicks).forEach((label, index) => {
       const y = top + index * h / (yTicks.length - 1);
       context.beginPath();
       context.moveTo(left, y);
@@ -81,6 +81,25 @@ export function mountScope(canvas: HTMLCanvasElement) {
     context.fillText(yAxis.label, left, top - fontSize * .73);
     context.textAlign = "right";
     context.fillText(xAxis.label, right, height - fontSize * .55);
+
+    if (stations) {
+      context.strokeStyle = "#a6bacc";
+      context.beginPath();
+      context.moveTo(left, bottom);
+      context.lineTo(right, bottom);
+      context.stroke();
+      stations.forEach(({ dialKhz }, index) => {
+        const x = xScale(dialKhz);
+        const y = top + h * (index ? .38 : .14);
+        context.strokeStyle = context.fillStyle = index ? colors.reference : colors.guide;
+        context.beginPath();
+        context.moveTo(x, y);
+        context.lineTo(x, bottom);
+        context.stroke();
+        context.textAlign = index ? "left" : "right";
+        context.fillText(String(dialKhz), x + (index ? 6 : -6), y);
+      });
+    }
 
     context.save();
     context.beginPath();
@@ -114,16 +133,17 @@ export function mountScope(canvas: HTMLCanvasElement) {
       context.strokeStyle = colors[trace.role];
       context.lineWidth = trace.role === "current" ? 1.7 : 1.2;
       context.setLineDash(trace.role === "reference" ? [4, 3] : []);
-      const [start, end] = trace.xRange ?? [xAxis.min, xAxis.max];
       context.beginPath();
       let started = false;
       for (let i = 0; i < trace.samples.length; i += 1) {
         const value = trace.samples[i];
-        if (!Number.isFinite(value)) {
+        const xValue = trace.xValues ? trace.xValues[i]
+          : xAxis.min + i * (xAxis.max - xAxis.min) / Math.max(1, trace.samples.length - 1);
+        if (!Number.isFinite(value) || !Number.isFinite(xValue)) {
           started = false;
           continue;
         }
-        const x = xScale(start + i * (end - start) / Math.max(1, trace.samples.length - 1));
+        const x = xScale(xValue);
         if (started) context.lineTo(x, yScale(value));
         else context.moveTo(x, yScale(value));
         started = true;

@@ -2,13 +2,13 @@ const pages = [
   {
     title: "Receiver Architecture",
     principle: "A loop picks up the radio signal. The RF filter selects a channel, the envelope detector recovers the modulation, and the audio filter shapes the output.",
-    tip: "Follow the signal in order: RF Spectrum, RF Filter, AM Waveform, Detector Output, then Audio Output.",
+    tip: "Follow the signal in order: Station search, Local RF spectrum, AM Waveform, Detector Output, then Audio Output.",
     advanced: "The established receiver uses a direct, tunable band-pass. The M1 design has no local oscillator or mixer.",
   },
   {
     title: "Using the Service Analyzer",
     principle: "The CRT shows one measurement at a time. Compare adds a second trace; Hold freezes the displayed frame while the receiver settings remain live.",
-    tip: "Select an RF mode, enable Compare, then freeze it with Hold and turn the tuning knob. Release Hold to view the new setting.",
+    tip: "Select Local RF spectrum, enable Compare, then freeze it with Hold and turn the tuning knob. Release Hold to view the new setting.",
     advanced: "Changing mode, loading a task preview or switching analyzer power clears Hold. The radio has its own power switch.",
   },
   {
@@ -20,26 +20,26 @@ const pages = [
   {
     title: "Signal and Noise",
     principle: "Signal strength is the displayed level. Signal-to-noise ratio describes the desired signal relative to the noise around it.",
-    tip: "Compare the peak and the floor in RF Spectrum as you rotate the loop.",
+    tip: "Compare the peak and the floor in Local RF spectrum as you rotate the loop.",
     advanced: "The relative dB and SNR figures here are fixtures. Real measurements depend on the receiver and the signals around it.",
   },
   {
     title: "Frequency Tuning",
-    principle: "Tuning moves a receiver’s selected frequency across the dial. A spectrum marker helps you see its position relative to nearby peaks.",
-    tip: "Turn Tuning or use its arrow keys. In the narrow Analyzer layout use the + and − shortcuts to move one dial step.",
+    principle: "Station search locates channels on the dial scale. The local RF plot uses a different simulated frequency axis in scaled Hz.",
+    tip: "Turn Tuning or use its arrow keys. In the narrow Analyzer layout use the + and − shortcuts to move 1 kHz per press.",
     advanced: "The workshop dial spans 600–1600 kHz. The M1 simulation uses scaled 8 and 16 kHz carriers at 48 kHz sample rate.",
   },
   {
     title: "Carrier and Sidebands",
     principle: "In AM, the information changes the carrier’s amplitude. Modulation creates frequencies on both sides of the carrier.",
-    tip: "Compare the center peak and its neighbors in RF Filter, then view the outline of the signal in AM Waveform.",
+    tip: "Compare the center peak and its neighbors in Local RF spectrum, then view the outline of the signal in AM Waveform.",
     advanced: "For single-tone AM, the two sidebands sit one modulation frequency away from the carrier. The carrier cycles are drawn at an illustrative display scale here.",
   },
   {
     title: "RF Filtering",
     principle: "A passband is the range of frequencies the filter lets through. Signals outside it are attenuated.",
-    tip: "Choose RF Filter and enable Compare. Change WIDE, MED and NARROW while watching the passband and both traces.",
-    advanced: "This preview’s passband changes are mock display shapes. The approved M1 passband remains 5000 Hz wide, and the MVP story profiles are specified as playback mix changes.",
+    tip: "Choose Local RF spectrum and enable Compare. Change WIDE, MED and NARROW while watching the passband and both traces.",
+    advanced: "WIDE, MED and NARROW show nominal widths of 14, 5 and 3 kHz. The plotted passband remains illustrative.",
   },
   {
     title: "Bandwidth and Sound Quality",
@@ -55,15 +55,15 @@ const pages = [
   },
   {
     title: "RC Time Constant",
-    principle: "An RC time constant describes how quickly a voltage follows a change. Too short can leave ripple, while too long can lag the signal.",
+    principle: "An RC time constant describes how quickly a voltage follows a change. A short time constant can leave a weak output, while a long one can lag the envelope. Ripple is expected in the raw detector trace.",
     tip: "Turn Detector RC in either direction while the reference trace stays visible.",
-    advanced: "The knob range and curve shapes are for interaction review. A future implementation needs an RC model and verified tolerances.",
+    advanced: "The knob spans 20–2000 µs. Its logarithmic scale puts 200 µs at the midpoint. The preview curves are illustrative.",
   },
   {
     title: "Audio Low-pass Filtering",
     principle: "A low-pass filter keeps more of the content below its cutoff and reduces content at higher frequencies.",
     tip: "Choose Audio Output, turn the cutoff, and compare before and after in the same CRT view.",
-    advanced: "The LPF knob changes the mock trace only. Volume changes the mock output level in Audio Output.",
+    advanced: "The LPF knob changes the mock trace only. Volume is a linear playback gain and is independent of the plotted output.",
   },
   {
     title: "Engineer’s Reference",

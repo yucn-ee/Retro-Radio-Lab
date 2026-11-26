@@ -102,18 +102,18 @@
               </div>
               <fieldset class="filter illustrated-filter" id="bandwidths" disabled>
                 <legend class="visually-hidden">Filter bandwidth</legend>
-                <label class="art-control filter-key" id="filter-key-wide">
-                  <input id="filter-wide" type="radio" name="bandwidth" value="wide" aria-label="Wide, 10 kHz" checked />
+                <label class="art-control filter-key" id="filter-key-wide" title="Nominal bandwidth 14 kHz">
+                  <input id="filter-wide" type="radio" name="bandwidth" value="wide" aria-label="Wide, nominal 14 kHz" checked />
                 </label>
-                <label class="art-control filter-key" id="filter-key-medium">
-                  <input id="filter-medium" type="radio" name="bandwidth" value="medium" aria-label="Med, 6 kHz" />
+                <label class="art-control filter-key" id="filter-key-medium" title="Nominal bandwidth 5 kHz">
+                  <input id="filter-medium" type="radio" name="bandwidth" value="medium" aria-label="Med, nominal 5 kHz" />
                 </label>
-                <label class="art-control filter-key" id="filter-key-narrow">
-                  <input id="filter-narrow" type="radio" name="bandwidth" value="narrow" aria-label="Narrow, 3 kHz" />
+                <label class="art-control filter-key" id="filter-key-narrow" title="Nominal bandwidth 3 kHz">
+                  <input id="filter-narrow" type="radio" name="bandwidth" value="narrow" aria-label="Narrow, nominal 3 kHz" />
                 </label>
               </fieldset>
               <div class="art-control round-control rotary" id="volume-dial">
-                <input id="volume" type="range" min="0" max="100" step="1" aria-label="Preview volume" aria-describedby="volume-help" disabled />
+                <input id="volume" type="range" min="0" max="1" step="0.01" aria-label="Preview volume gain" aria-describedby="volume-help" disabled />
               </div>
               <button class="bobo-character bobo-character--receiver" id="bobo-closeup" type="button" aria-label="Greet Bobo" aria-controls="bobo-response" hidden><span class="bobo-caption" aria-hidden="true" hidden></span></button>
             </div>
@@ -134,7 +134,7 @@
                 <label class="ui-button" for="filter-narrow">Narrow</label>
               </div>
               <p class="volume-readout">
-                <output id="volume-value" for="volume" aria-live="off">50</output>% volume
+                <output id="volume-value" for="volume" aria-live="off">0.50</output> volume gain
                 <span class="control-caption" id="volume-help">Turn the knob or use the arrow keys.</span>
               </p>
               <p class="control-caption" id="receiver-developer" hidden>

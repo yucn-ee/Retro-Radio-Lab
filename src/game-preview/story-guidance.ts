@@ -1,4 +1,4 @@
-import { bandwidths, type RadioSettings } from "./radio-settings";
+import { nominalBandwidthHz, type RadioSettings } from "./radio-settings";
 import { moonlightFrequencyKhz, storyAdjustment, type ChapterId } from "./story";
 
 export const lastClue = 2;
@@ -40,7 +40,7 @@ export function getGuidance(
       objective: "Isolate Moonlight Radio’s farewell.",
       target: "filter",
       clue: clueLevel === lastClue
-        ? `Set the filter to Narrow (${bandwidths.narrow} kHz).`
+        ? `Set the filter to Narrow (${nominalBandwidthHz.narrow / 1000} kHz).`
         : clueLevel ? "Try a smaller bandwidth to isolate the station." : undefined,
       canReveal,
     };
