@@ -52,7 +52,7 @@ New logic (the complete list):
 - **Commit-driven results.** Dial drag, knob release and button presses commit a state change; the analyzer updates after the render resolves (about a second). While a render is pending the display shows the previous reading, never a half-updated one. Stale results are discarded.
 - **Hints**: after 3 unsuccessful commits or 28 s idle, show the next clue. Task clues use the reason key of the last NOT_YET result.
 - **Labels**: the analyzer shows every value as measured. A full-band station strip, if shown, is labelled schematic.
-- **Pace risk.** Five tasks add engineering time. The target stays 5-10 minutes; if playtests run over, cut the optional text first and widen no thresholds (physical correctness beats pass-region width).
+- **Pace risk.** Five tasks add engineering time. The target is now about 10-15 minutes (revised from 5-10 minutes); if playtests run well over that, cut the optional text first and widen no thresholds (physical correctness beats pass-region width).
 
 ## 4. The five engineering tasks
 
@@ -67,8 +67,8 @@ Every task: one problem, clues, parameters, physical result, pass condition, hin
 | Audio clue | Loud hiss under a weak voice; at the best angle the hiss drops away from the voice. |
 | Adjustable parameters | Antenna angle (0..180 degrees, wraps). The RF filter buttons also matter (a wide filter lets more noise in). |
 | Physical result | A loop antenna gain follows `|cos(bearing - angle)|` with a shallow floor; station and interferer arrive from different bearings (30 and 70 degrees), so one angle favours the target. Noise from the receiver does not depend on the angle. Measured SNR swing between best and worst angle is more than 25 dB. |
-| Pass condition | Measured SNR at least 20 dB (provisional) with the right tuning and a MED or NARROW RF filter, held across two commits. |
-| Hints | Clue 0: "Make her clearer." Clue 1: "The antenna turns. Watch the SNR number while you turn it." Clue 2: "Turn slowly. The best angle is one side of the dial. A narrower filter lets in less hiss." |
+| Pass condition | Measured SNR at least 20 dB (provisional) with the right tuning, held across two commits. **No RF filter setting is required** (corrected from an earlier draft that required MED or NARROW; dropping this condition keeps Task C's whistle problem genuinely open in `storm` instead of pre-solved — see Task C below and `integration-contract.md` O-5). |
+| Hints | Clue 0: "Make her clearer." Clue 1: "The antenna turns. Watch the SNR number while you turn it." Clue 2: "Turn slowly. The best angle is one side of the dial." |
 
 ### Task B: Frequency Tuning (`static`)
 
@@ -79,10 +79,10 @@ Every task: one problem, clues, parameters, physical result, pass condition, hin
 | Audio clue | Static only when off-band; the voice appears and grows as the filter window covers the carrier. |
 | Adjustable parameters | Dial position (and the step buttons). |
 | Physical result | The dial maps to a scaled filter centre (1080 -> 8000 Hz, 400 Hz per dial-kHz); a filter centred off the carrier cuts a sideband (a narrow filter 400 Hz off costs about 1.9 dB on the near sideband). |
-| Pass condition | Tuning offset at most 5% of the current filter bandwidth and the reception-quality value at its documented threshold, held across two commits. |
-| Hints | Clue 0: "Find where the station sits." Clue 1: "Watch the carrier peak and the filter window in the spectrum. Bring them together." Clue 2: "Between 1000 and 1100. Stop when the Tuned light comes on." |
+| Pass condition | Tuning offset at most 5% of the current filter bandwidth AND the 1700 Hz retention at the current tuning no more than 3 dB below its value at perfect tuning, held across two commits. |
+| Hints | Clue 0: "Find where the station sits." Clue 1: "Watch the carrier peak and the filter window in the spectrum. Bring them together." Clue 2: "The dial moves in 1 kHz steps now. Nudge it until the Tuned light comes on and stays bright." |
 
-Open issue (`integration-contract.md` O-1): with dial step 10, the on-station positions are 1080 and 1090 only, so a graded offset needs a finer dial step. Until the developer decides, Task B means "find the station".
+Dial step corrected to 1 kHz (resolves `integration-contract.md` O-1): each station now has 10 on-band dial positions (A: 1075-1084, B: 1086-1095), so Task B judges a real graded offset instead of only "find the station". Measured Pass_Region (Technical_Review §6a/T5): WIDE effectively unbounded within the window, MEDIUM ±1 dial-kHz on one side and 0 on the other (k = -2..+1), NARROW ±1 dial-kHz (k = -1..+1), because NARROW's own 1.7 kHz fidelity falls off fastest away from perfect tuning.
 
 Order inside `static`: Tasks A and B are independent. The player usually finds the station first (B), then cleans it up (A); the UI may present either first. `static` completes when both pass and the station has been tuned for 2 s with Bobo visible.
 
@@ -93,12 +93,12 @@ Order inside `static`: Tasks A and B are independent. The player usually finds t
 | Recognisable problem | A whistle (the neighbour station at 1090) rides over the host's voice on the Nov. 3 tape. |
 | Visual clue | Spectrum showing the neighbour's sideband inside the WIDE filter window; filter response overlay; DIR readout (dB); captions with "--" gaps while the whistle is loud. |
 | Audio clue | A 1400 Hz whistle over the voice. WIDE: loud. MED: quieter. NARROW: gone. Its level is the measured demodulated whistle level. |
-| Adjustable parameters | RF filter WIDE / MED / NARROW (real band-pass bandwidths 14000 / 5000 / 3000 Hz, once implemented). Tuning and antenna remain adjustable. |
-| Physical result | A narrower band-pass attenuates the neighbour's sideband (WIDE DIR 10-15 dB, NARROW at least 85 dB measured at Station A) while the target keeps its voice (gain within 3 dB at carrier +-1000 Hz for all three). |
-| Pass condition | Measured DIR at least 30 dB (provisional) and target retention within 3 dB, held across two commits. Any setting that meets this passes; NARROW is not the only answer by construction. |
-| Hints | Clue 0: "Listen to Granddad's tape." Clue 1: "Something is whistling over her. The filter buttons change how much of the neighbour gets through." Clue 2: "Narrow the filter and listen again. Watch the interference number." |
+| Adjustable parameters | RF filter WIDE / MED / NARROW (real band-pass bandwidths 14000 / 5000 / 3000 Hz, once implemented; WIDE's effective bandwidth clamps narrower at the few dial positions nearest a window's outer edge, see `integration-contract.md` §4). Tuning and antenna remain adjustable, carried over unchanged from `static`. |
+| Physical result | A narrower band-pass attenuates the neighbour's sideband (WIDE DIR 10-15 dB at best antenna angle, NARROW well above 80 dB measured at Station A) while a wider one keeps more of the target's own voice fidelity: NARROW's own 1.7 kHz retention loss (measured about -6.6 dB) is a real trade-off against its rejection, so it is not automatically the answer. |
+| Pass condition | Measured DIR at least 30 dB (provisional) and target retention within 3 dB, held across two commits. Any setting and antenna angle combination that meets this passes. Measured (Technical_Review §6a/T6): MEDIUM passes at nearly every antenna angle; WIDE only in a narrow range near 160-170 degrees; NARROW fails the retention half of the condition everywhere in this scenario, so it is demonstrably not the only answer, and in this particular storm scenario it is not even a typical answer. |
+| Hints | Clue 0: "Listen to Granddad's tape." Clue 1: "Something is whistling over her. The filter buttons change how much of the neighbour gets through." Clue 2: "Try a different filter and listen again. Watch the interference number — and the antenna still matters here too." |
 
-Proposed (needs developer confirmation, `integration-contract.md` O-5): Task A requires a MED or NARROW filter, which would remove the whistle problem before `storm`. At `storm` entry the director resets `rfBandwidthSetting` to WIDE ("the rig is back on its wide test setting").
+Resolved (`integration-contract.md` O-5): the earlier proposal to require MED or NARROW for Task A, then reset `rfBandwidthSetting` to WIDE on entering `storm`, is withdrawn. The developer chose instead to drop Task A's filter condition entirely (Task A now judges SNR and tuning only) and to never reset any control parameter on a beat transition. Whatever RF filter and antenna angle the player leaves `static` with are the ones they enter `storm` with, and the measurement above confirms the whistle is still a genuine, unsolved problem under the most likely carry-over settings.
 
 ### Task D: Envelope Detector Calibration (`wait`, first part)
 
@@ -230,15 +230,15 @@ intro --power on--> static [Task A + Task B, tuned 2 s, Bobo appears] --> listen
   --power off / 20 s--> final card
 ```
 
-Estimated play time:
+Estimated play time (revised target: about 10-15 minutes, up from the original about 7):
 
 | Player | Time |
 |---|---|
-| Fast (skips optional text, no hints) | about 6 min |
-| Typical (reads objects, one or two hints per task) | about 8 min |
-| Slow (explores, replays the storm tape, reads the Notebook) | about 10-11 min |
+| Fast (skips optional text, no hints, passes each task quickly) | about 9-10 min |
+| Typical (reads objects, one or two hints per task, a few retries on Task B/C/D) | about 12 min |
+| Slow (explores, replays the storm tape, reads the Notebook, more retries) | about 15 min |
 
-The slow case can pass 10 minutes; hints, text cuts and Notebook-on-demand are the levers, not wider thresholds. Fixed audio time is about 2 min (Nov. 3 sign-off about 20 s, Nov. 4 sign-off about 35 s, station ID loop, wait).
+Hints, text cuts and Notebook-on-demand are the levers if a playtest runs over 15 minutes; thresholds are not widened to save time (physical correctness beats pass-region width). Fixed audio time is about 2 min (Nov. 3 sign-off about 20 s, Nov. 4 sign-off about 35 s, station ID loop, wait).
 
 ## 7. Notebook tutorial spec (P2)
 

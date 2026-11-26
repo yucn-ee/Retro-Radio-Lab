@@ -16,9 +16,16 @@ Related: `story-rewrite.md` (text, timeline, illustrations), `gameplay-flow.md` 
 What exists today, stated plainly:
 
 - **[TODAY]** Milestone 1 modules (`src/config`, `src/state/receiverState.ts`, `src/dsp`, `src/audio`, `src/verify`, `src/ui/spectrumView.ts`). Receiver_State there holds only `bpfCenterHz`, `bpfBandwidthHz`, `bpfSections`, `outputGain`.
-- **[TODAY]** The game preview (`src/game-preview/*`, owned by Codex) imports **no** DSP, audio or state module and creates no `AudioContext`. Its dial (600-1600, step 10), signal meter and WIDE / MED / NARROW values (10 / 6 / 3, unitless) are fictional and make no sound.
+- **[TODAY]** The game preview (`src/game-preview/*`, owned by Codex) imports **no** DSP, audio or state module and creates no `AudioContext`. Its dial (600-1600, step 10 today), signal meter and WIDE / MED / NARROW values (10 / 6 / 3, unitless) are fictional and make no sound.
 - **Nothing in this contract below the Milestone 1 line is implemented.** No `src/receiver/` module exists yet. Codex builds against the stubs in sections 3 to 6 and swaps them for the real module when P0 lands.
 - Nothing here claims real-time demodulation, continuous tuning or live filtering. All DSP runs as offline renders triggered by commit events (section 7).
+
+### 0a. Codex action items from this revision (developer-approved corrections)
+
+1. **Dial step: 10 → 1 kHz.** `src/game-preview/radio-settings.ts`'s `dial.step` changes from `10` to `1`; the range (600-1600) and the existing radio art are unchanged. This needs: (a) the knob drag/step-button gesture to quantise ten times finer (one dial-kHz per step instead of ten); (b) the frequency readout to show one more digit of precision so a 1 kHz change is visible; (c) `tuningKhz` validation in Receiver_State to accept any integer multiple of 1 kHz in range, not multiples of 10. No other control, view or asset changes.
+2. **No RF_Filter setting is ever reset by the Story_Director.** The earlier open issue O-5 proposal (reset `rfBandwidthSetting` to `"wide"` on entering `storm`) is withdrawn. `antennaAngleDeg`, `rfBandwidthSetting` and every other control parameter carry over unchanged across every beat transition. If Codex's current story director code resets any control parameter on a beat transition, that code is removed.
+3. **Task A no longer requires a specific RF_Filter setting.** `evaluateTaskA` depends only on measured SNR and correct tuning. Any UI hint text referencing "a narrower filter" for Task A should be reworded to reference the antenna only (see `gameplay-flow.md` Task A).
+4. **Play time target: "5-10 minutes" → "about 10-15 minutes".** No UI text currently states a target time to the player; this affects only design documents and the submission write-up, not in-game content.
 
 ## 1. Ownership
 
@@ -69,7 +76,7 @@ export interface ReceiverStateData {
 | Field | Type | Unit | Valid range | Default | Written by | Update trigger |
 |---|---|---|---|---|---|---|
 | `power` | boolean | none | true / false | `false` | UI (power switch) | immediate on input; renders start on commit |
-| `tuningKhz` | number | Game_Dial kHz | 600..1600, multiple of 10 | `820` | UI (dial, step buttons) | immediate on input; DSP on commit (drag release, step press) |
+| `tuningKhz` | number | Game_Dial kHz | 600..1600, multiple of **1** (corrected from 10; see §0a item 1) | `820` | UI (dial, step buttons) | immediate on input; DSP on commit (drag release, step press) |
 | `volume` | number | linear | [0, 1] | `0.5` | UI (volume control) | immediate; playback gain only, never re-renders |
 | `rfBandwidthSetting` | `"wide" \| "medium" \| "narrow"` | none | three values | `"wide"` | UI (WIDE / MED / NARROW buttons) | immediate on input; DSP on commit |
 | `antennaAngleDeg` | number | degrees | [0, 180), wraps | `0` | UI (antenna knob) | immediate on input; DSP on commit |
@@ -81,7 +88,7 @@ export interface ReceiverStateData {
 Rules:
 
 - Methods: `get()`, `set(patch)`, `subscribe(fn)` as in Milestone 1. `set` with a value outside its range throws `RangeError` and leaves state unchanged. Unknown patch keys are ignored. Each valid patch notifies every subscriber exactly once. A throwing subscriber does not stop the others.
-- The UI must clamp and snap before calling `set` (dial to step 10, Tau to [20, 2000]) so a `RangeError` is a bug, not flow control.
+- The UI must clamp and snap before calling `set` (dial to step 1, Tau to [20, 2000]) so a `RangeError` is a bug, not flow control.
 - The state serialises as JSON and loads back equal. (No save system exists; this is for tests and the experiment mode.)
 - **Semantics of `detectorTauUs`:** a real receiver parameter, not a Task D mini-game value. While `detectorMode` is `"rc"` it changes every render: Station A and B reception, the Service Test Signal and the final broadcast. While `"ideal"` it is stored and ignored. Codex must not cache a "Task D result" separately; the final broadcast reads the live state at `farewell`.
 - `volume` and `power` changes never invalidate a render result. `power: false` means no render and no audio.
@@ -91,16 +98,19 @@ Rules:
 
 The dial is fictional; the DSP uses a 48 kHz scaled plan. Real AM band numbers are background only.
 
-**Chosen mapping: piecewise per-station window** (design Option B).
+**Chosen mapping: piecewise per-station window** (design Option B), **with the dial step corrected to 1 kHz** (§0a item 1). This closes open issue O-1 of the first revision: with a 1 kHz step, each station has 10 distinct on-band dial positions, so Task B is a graded fine-tuning problem, not just "find the station".
 
-| Station | Dial | Scaled carrier | Window | Scaled range | Hz per dial-kHz |
+| Station | Dial anchor | Scaled carrier | Window (10 dial-kHz wide) | Scaled range | Hz per dial-kHz |
 |---|---|---|---|---|---|
-| A (speech, "Moonlight Radio") | 1080 | 8000 Hz | 1075..1085 (+-5) | 6000..10000 Hz | 400 |
-| B (alignment whistle) | 1090 | 16000 Hz | 1085..1095 (+-5) | 14000..18000 Hz | 400 |
+| A (speech, "Moonlight Radio") | 1080 | 8000 Hz | 1075..1084 | 6000..9600 Hz | 400 |
+| B (alignment whistle) | 1090 | 16000 Hz | 1086..1095 | 14400..18000 Hz | 400 |
 
-- Inside a window the band-pass centre is `carrier + 400 * (dialKhz - stationDial)`, linear. The window boundary 1085 belongs to B.
-- **Off-band** (every other dial value, 600..1600): an explicit return value, not an error. The receiver renders the Noise_Source only through the chain, so the player hears DSP-produced static. The meter shows low signal.
-- Game dial step stays 10. Consequence: the only on-band dial positions are 1080 (A) and 1090 (B). See open issue O-1 in section 12.
+- Inside a window the band-pass centre is `carrier + 400 * (dialKhz - stationDial)`, linear.
+- **Guard position 1085**: exactly equidistant between the two stations (5 kHz from each). It belongs to neither window and is always off-band, so the two windows never touch and there is no discontinuity a player can tune into.
+- **Off-band** (the Guard position, and every dial value outside both windows, 600..1074 and 1096..1600): an explicit return value, not an error. The receiver renders the Noise_Source only through the chain, so the player hears DSP-produced static. The meter shows low signal. The held `centreHz` used for filter-graph continuity at an off-band position is clamped to the nearest window's own edge value, never extrapolated past it.
+- Frequency display precision: with the finer step, the readout needs one more digit so a 1 kHz change is visible to the player.
+
+**RF_Filter boundary (clamping) policy**, needed because the nominal WIDE bandwidth (14000 Hz) would place an edge outside the legal [500, 23500] Hz range at the four outer dial positions nearest each window's far edge (1075-1078 and 1092-1095): the *effective* bandwidth built at any centre is `min(nominal, 2·(centre - 500), 2·(23500 - centre))`. This never produces an illegal filter; it narrows WIDE (making it a little less deliberately leaky) only at those few far-edge positions, never at the station centres themselves (1080, 1090) where the task gameplay happens. MEDIUM and NARROW never clamp inside either window. See the Technical_Review §6a for the full measured table.
 
 ```ts
 export interface TuningMapping {
@@ -123,6 +133,25 @@ export interface StationSearchEntry { dialKhz: number; label: string; }
 export const STATION_SEARCH_VIEW: ReadonlyArray<TaggedSeries<StationSearchEntry>>; // all "illustrative"
 ```
 
+### 4a. Frequency unit conversion table (illustrative vs measured, Req 5 of this revision)
+
+Four distinct quantities appear across the two views; none may be presented as another:
+
+| Quantity | Meaning | Where shown | Data_Tag |
+|---|---|---|---|
+| Game frequency (dial kHz) | The fictional Game_Dial reading, 600-1600, step 1 | Vintage Radio View frequency readout; Station_Search_View | `illustrative` on the Station_Search_View; the live dial readout is a direct echo of player input, not a DSP result, and carries no Data_Tag |
+| Simulated RF frequency (scaled Hz) | The 48 kHz scaled-plan frequency axis of the DSP (0..24000 Hz) | Local_Spectrum_View x-axis, `filterResponse`, `rfInputSpectrum`, `rfFilteredSpectrum` | `measured` |
+| Bandwidth (Hz) | RF_Filter width on the scaled plan: WIDE 14000 (nominal, may clamp near a window edge — see §4), MEDIUM 5000, NARROW 3000 | Service_Analyzer filter panel | `measured` (the built, possibly-clamped value) |
+| FFT axis (bin index to Hz) | `freqHz[k] = k · fs / N` for the chosen FFT size `N` at `fs = 48000` | Internal to `rfInputSpectrum`/`rfFilteredSpectrum`; Codex reads `freqHz` directly and never hard-codes `N` or the bin spacing | `measured` |
+
+**Conversion formulas:**
+
+- Game dial kHz to simulated RF Hz, inside a Station_Window: `scaledHz = carrierHz + 400 * (dialKhz - stationDialKhz)` (§4).
+- Simulated RF Hz to FFT bin index: `k = round(scaledHz * N / fs)`; inverse: `scaledHz = k * fs / N`.
+- Dial-kHz tuning offset to scaled-Hz tuning offset: `offsetHz = 400 * offsetDialKhz` (used by the Task B evaluator, which works in both units; see `receiver-mvp-dsp` design.md §Task_Evaluators).
+
+**UI wording rule** (also in `.kiro/steering/project-rules.md`): never present a simulated-plan value as a real-world RF measurement. Any axis that shows scaled DSP Hz must be labelled distinctly from the Game_Dial kHz value shown alongside it — for example `"Simulated RF (scaled Hz)"` next to `"Dial kHz"` — so a player (or a reviewer) cannot mistake 8000 Hz for a real AM carrier frequency.
+
 **RF filter settings (real band-pass once P0 lands):**
 
 | Setting | Bandwidth | Sections | Notes |
@@ -135,7 +164,7 @@ Until P0 lands these buttons do not change any DSP. Nothing may describe them as
 
 ## 5. DSP data interface [P0 / P1]
 
-All arrays are at the 48 kHz scaled plan. `freqHz` axes are scaled DSP Hz (0..24000), not Game_Dial kHz.
+All arrays are at the 48 kHz scaled plan. `freqHz` axes are scaled DSP Hz (0..24000), not Game_Dial kHz. **UI wording rule**: any axis or readout built from these arrays must label itself as simulated, never as a real-world RF measurement — for example an axis pair labelled `"Simulated RF (scaled Hz)"` alongside `"Dial kHz"`, not `"Frequency (kHz)"` alone. See §4a for the full frequency-unit conversion table and this wording rule in the steering document.
 
 ```ts
 export interface Spectrum { freqHz: Float64Array; dbfs: Float64Array; }       // Hann FFT, <= 5.86 Hz/bin, floor <= -100 dBFS
@@ -292,8 +321,8 @@ Stage mapping: A and B in `static`, C in `storm`, D then E in `wait`. The evalua
 
 | Task | Beat | Evaluator input | PASS when | Reason keys when NOT_YET |
 |---|---|---|---|---|
-| A Antenna Alignment | `static` | `snrDb`, `rfBandwidthSetting` | `snrDb >= 20` with correct tuning and a MED or NARROW RF filter (provisional) | `taskA.snrLow`, `taskA.filterTooWide` (proposed) |
-| B Frequency Tuning | `static` | `tuningOffsetHz`, `bpfBandwidthHz`, `qualityDb` | `abs(tuningOffsetHz) <= 0.05 * bpfBandwidthHz` and `qualityDb` at its documented threshold | `taskB.offBand`, `taskB.offsetTooLarge`, `taskB.qualityLow` (proposed) |
+| A Antenna Alignment | `static` | `snrDb` | `snrDb >= 20` with correct tuning (provisional). **No RF_Filter condition** (corrected: the earlier MED-or-NARROW requirement is dropped so Task A never pre-empts Task C) | `taskA.snrLow` (proposed) |
+| B Frequency Tuning | `static` | `tuningOffsetHz`, `bpfBandwidthHz`, `retention1700DeltaDb` | `abs(tuningOffsetHz) <= 0.05 * bpfBandwidthHz` AND `retention1700DeltaDb >= -3` (the 1700 Hz retention relative to its value at perfect tuning; corrected from a single `qualityDb` threshold — see Technical_Review §6a/T5 for the measured per-setting Pass_Region in dial-kHz) | `taskB.offBand`, `taskB.offsetTooLarge`, `taskB.qualityLow` (proposed) |
 | C RF Filtering | `storm` | `dirDb`, `retentionOk` | `dirDb >= 30` (provisional) and target retention holds for the chosen setting | `taskC.interferenceHigh`, `taskC.targetLost` (proposed) |
 | D Envelope Detector Calibration | `wait` (first) | `DetectorMetrics` | `trackingErrorPost <= 0.08`, `efficiency >= 0.708`, `broadcastTrackingErrorPost <= 0.10`, `broadcastEfficiency >= 0.708`. Raw values are ignored. Measured pass region [158, 335] us (provisional, phase 0). | `taskD.tooSmallWeak`, `taskD.tooLargeClipping`, `taskD.broadcastDistorted`, `taskD.noSignal`, `taskD.broadcastUnavailable` |
 | E Audio Low-pass Filtering | `wait` (second) | `hissReductionDb`, `voiceLossDb1000`, `voiceLossDb1700`, `DetectorMetrics` | `hissReductionDb >= 20`, both voice losses `<= 3`, and the broadcast check re-run with the player's cutoff passes (`broadcastIncludesAudioLpf` true, TE <= 0.10, eta >= 0.708). Measured pass region 1725..2425 Hz (provisional). | `taskE.tooDull`, `taskE.tooMuchHiss`, `taskE.broadcastDistorted` |
@@ -353,7 +382,7 @@ Gating rules:
 
 **`static` (Tasks A and B).** The analyzer is available from entry. Presentation order is Codex's choice; the evaluators are independent. Bobo fades in while `tuned` as before; the beat completes when both tasks have passed and the station has been tuned for 2 s.
 
-**`storm` (Task C).** "Play the tape" starts the deck. The station A voice and the station B whistle interferer are rendered by the DSP through the player's RF filter, so the whistle level is the measured one. WIDE is the default and leaves the whistle loud; MED lowers it; NARROW removes it. The pre-recorded Nov. 3 sign-off (`vo.nov3.signoff`, about 20 s, rain baked in, ends at "good n--") is a pre-recorded asset. The whistle under it is the DSP-rendered, demodulated Station B component (`rx.whistle.leak`, level set by the real RF filter, so it is the measured level); mixing it under the pre-recorded voice is a playback mix and is labelled so (see open issue O-3). Replaced behaviour: the old `narrowAtLast` test and the "second miss advances anyway" rule are removed, because `farewell` stays locked until Task C passes. If the tape reaches the cut without Task C PASS, the director offers "rewind" (replay from the start, no limit) and the clue ladder; there is no game over. Task C passes on any setting that meets the measured DIR and retention thresholds, not only NARROW.
+**`storm` (Task C).** "Play the tape" starts the deck. The player's `rfBandwidthSetting` and `antennaAngleDeg` are **carried over unchanged from `static`**, never reset (§0a item 2). The station A voice and the station B whistle interferer are rendered by the DSP through the player's current RF filter and antenna angle, so the whistle level is the measured one for whatever the player left those controls at. Measured (Technical_Review §6a/T6): MEDIUM passes Task C's DIR condition at nearly every antenna angle; WIDE only passes in a narrow wedge of antenna angles; NARROW, despite its very high rejection, fails Task C's own retention condition everywhere in this scenario because of its measured 1.7 kHz fidelity loss (§6a) — so the player is not steered toward one "correct" setting by construction. The pre-recorded Nov. 3 sign-off (`vo.nov3.signoff`, about 20 s, rain baked in, ends at "good n--") is a pre-recorded asset. The whistle under it is the DSP-rendered, demodulated Station B component (`rx.whistle.leak`, level set by the real RF filter, so it is the measured level); mixing it under the pre-recorded voice is a playback mix and is labelled so (see open issue O-3). Replaced behaviour: the old `narrowAtLast` test and the "second miss advances anyway" rule are removed, because `farewell` stays locked until Task C passes. If the tape reaches the cut without Task C PASS, the director offers "rewind" (replay from the start, no limit) and the clue ladder; there is no game over. Task C passes on any setting that meets the measured DIR and retention thresholds, not only NARROW.
 
 **`wait` (Tasks D and E, then companionship wait).** On entry the director sets `detectorMode: "rc"` (latched) and opens the analyzer in service mode. Task D uses the Service Test Signal (8000 Hz carrier, 1200 Hz tone, modulation index 0.6) fed through the existing receive chain; no separate signal generator device exists. Task E follows with the audio low-pass. When both have passed the analyzer closes and the player returns to the radio view for the hidden 12 s wait with Bobo, unchanged from the earlier design (blank tape hiss, record click at about 9 s, Bobo waiting pose, no timer).
 
@@ -391,10 +420,10 @@ Optional cues from `audio-cue-sheet.md` section 4 attach to the same events.
 
 | Id | Issue | Proposed handling |
 |---|---|---|
-| O-1 | With dial step 10 and +-5 windows, the only on-band dial values are 1080 and 1090, so the Task B `tuningOffsetHz` is 0 whenever the player is on-station. Task B is then "find the station", not graded fine tuning. | Developer decision: keep step 10 (Task B = find the station using the local spectrum and meter), or give the dial a finer step (for example 1) inside the windows. Needs Codex agreement; the mapping math already supports it. |
+| O-1 | ~~With dial step 10 and +-5 windows, the only on-band dial values are 1080 and 1090, so Task B had no graded offset.~~ | **Resolved.** The developer approved the dial step correction to 1 kHz (§0a item 1). Each Station_Window now has 10 on-band dial positions, and Task B is judged on a graded offset (Technical_Review §6a/T5). Closed. |
 | O-2 | `design.md` lists evaluator inputs but not named `RenderResult` fields for `qualityDb`, `dirDb`, `retentionOk`, hiss and voice-loss figures. | Grouped as `receptionMetrics` here; confirm in the tasks document. |
 | O-3 | The Nov. 3 sign-off is pre-recorded, while Task C is judged on a DSP render. Mixing them needs a rule. | Proposed: whistle leak level follows the measured whistle level of the current RF setting, labelled as playback mix. Confirm. |
-| O-5 | Task A passes only with a MED or NARROW RF filter (design.md `evaluateTaskA`), which would already remove the neighbour's whistle before `storm` and empty Task C. | Proposed: the director resets `rfBandwidthSetting` to `"wide"` on entering `storm` (story: the rig is back on its wide test setting). Alternative: drop the filter condition from Task A. Needs a developer decision. |
+| O-5 | ~~Task A passed only with a MED or NARROW RF filter, which would already remove the neighbour's whistle before `storm` and empty Task C.~~ | **Resolved.** The developer chose the alternative: Task A's filter condition is dropped (`evaluateTaskA` depends only on SNR and tuning). No reset of any control parameter happens on entry to `storm` or any other beat. Task C's interferer scenario was measured and confirmed genuinely new under a carried-over WIDE or a typical antenna angle (Technical_Review §6a/T6, requirements.md Requirement 21). Closed. |
 | O-4 | Which signal Task E measures (Station A speech reception or the service signal) is not fixed in design.md. | Decide in the tasks document. The evaluator inputs do not depend on it. |
 
 ## 15. First implementation batches for Codex

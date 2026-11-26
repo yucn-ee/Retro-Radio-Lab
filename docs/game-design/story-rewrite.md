@@ -74,7 +74,7 @@ The seven beats are story states, not seven systems. Each beat reuses the radio,
 | 5 | `farewell` | One more good night | Ending | The Nov. 4 sign-off | 1:00 |
 | 6 | `ending` | A place to stay | Ending | Switch off; Bobo stays | 0:45 |
 
-Total about 7 minutes; a fast player about 5. The five engineering tasks sit inside these beats: Tasks A and B in `static`, Task C in `storm`, Tasks D and E at the start of `wait` (followed by the hidden companionship wait). `farewell` has no engineering operation. Their lines are in the script below, marked "Task".
+The target times above are story/dialogue pacing only; they do not include the time a player spends operating the five engineering tasks (Tasks A and B in `static`, Task C in `storm`, Tasks D and E at the start of `wait`, followed by the hidden companionship wait). With task time included, total play time is about 10-15 minutes (revised from an earlier about-7-minute estimate that predated the five tasks); see `gameplay-flow.md` section 6 for the breakdown. `farewell` has no engineering operation. Task lines are in the script below, marked "Task".
 
 Speaker labels: NARRATION (italic, no name), YOU (player inner voice, label "You"), BOBO (reaction text, label "Bobo"), HOST (caption, label "Moonlight Radio"), OBJECT (item text, shown in the narration area or the note reader). Bobo never speaks words.
 

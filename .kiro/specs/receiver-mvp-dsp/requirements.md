@@ -22,7 +22,9 @@ Requirements carry a priority tag. P0 delivers the documentation updates (first,
 
 Hard constraints: reuse verified Milestone 1 modules and do not reimplement them; do not modify `src/game-preview/*`, `game-preview.html` or Codex art; add no eighth story beat, no sixth engineering task and no Signal Generator; use at most six story illustrations; show no mock data as a formal DSP result; no merge to `main`, no deployment.
 
-**Scaled simulation note:** all frequencies in this feature are on the 48 kHz scaled plan of Milestone 1. The real 530-1700 kHz AM band is background reference only. The Game_Dial range in code is 600-1600 kHz.
+**Scaled simulation note:** all frequencies in this feature are on the 48 kHz scaled plan of Milestone 1. The real 530-1700 kHz AM band is background reference only. The Game_Dial range in code is 600-1600 kHz, step 1 kHz (corrected from the step 10 of the first design pass; see Requirement 4 and the Technical_Review).
+
+**Play time:** the target play time is about 10-15 minutes (revised from the original about 7 minutes), to hold five engineering tasks, seven beats and no story cuts. See Requirement 13 and `gameplay-flow.md`.
 
 **Threshold note:** every numeric threshold marked *provisional* in this document is a candidate. The design phase SHALL confirm or replace it from measured results before implementation relies on it.
 
@@ -36,8 +38,10 @@ Hard constraints: reuse verified Milestone 1 modules and do not reimplement them
 - **Service_Analyzer**: The Modern SDR View: spectrum, waveform and parameter displays. It reads only DSP_Data_Interface data.
 - **Service_Mode**: A mode of the existing receiver, not a separate device, in which the receiver can select the Service_Test_Signal as its input for Task D. It is closed after Task E passes.
 - **Service_Test_Signal**: The AM calibration signal provided by Service_Mode for Task D. Its carrier is 8000 Hz, the same as Station A, so that the calibration transfers to the Final_Broadcast. The message tone and modulation index are fixed by the design phase by numerical verification (Requirement 10).
-- **Game_Dial**: The fictional dial in `src/game-preview/radio-settings.ts` (currently 600-1600, step 10, kHz).
-- **Tuning_Mapper**: The Receiver_Core function that maps a Game_Dial value to the scaled DSP carrier plan and to the band-pass centre.
+- **Game_Dial**: The fictional dial in `src/game-preview/radio-settings.ts`, 600-1600 kHz, step 1 kHz (corrected from the step 10 of the first design pass).
+- **Tuning_Mapper**: The Receiver_Core function that maps a Game_Dial value to the scaled DSP carrier plan and to the band-pass centre, using the two Station_Window ranges and the Guard_Position.
+- **Station_Window**: The 10 dial-kHz-wide local window around each station (A: 1075-1084; B: 1086-1095) inside which the mapping is linear at 400 Hz per dial-kHz.
+- **Guard_Position**: The single dial value (1085) equidistant between the two Station_Windows, defined as off-band, so the two windows never touch or overlap.
 - **Station_Search_View**: An optional schematic full-band view of the Game_Dial range with station markers. Every datum in it is tagged `illustrative`.
 - **Local_Spectrum_View**: The Service_Analyzer spectrum of the real FFT around the tuned centre. Every datum in it is tagged `measured`.
 - **Data_Tag**: A field attached to every displayed datum with the value `measured` (computed from a render of the receiver) or `illustrative` (schematic, not computed from a render).
@@ -177,20 +181,23 @@ Normative list of the data that Receiver_Core exports. Ranges and rates here are
 
 #### Acceptance Criteria
 
-1. THE Tuning_Mapper SHALL map each Game_Dial value in the range 600-1600 kHz to one scaled band-pass centre in Hz or to an off-band result, with a documented formula, a documented table of the two station dial values and the stated Nyquist margin.
-2. THE Tuning_Mapper SHALL map the Station A dial value (1080) to a centre of 8000 Hz and the Station B dial value (1090) to a centre of 16000 Hz, so that the mapping stays consistent with the existing station plan.
-3. WHEN the dial moves by one dial step inside the on-band range, THE Tuning_Mapper SHALL change the centre by the same scaled amount at every dial value, so that the Local_Spectrum_View shows a linear frequency axis.
-4. THE design phase SHALL document the mismatch between the 10 kHz dial spacing of the two stations and the 8000 Hz scaled spacing, SHALL state the scaled Hz per dial step, and SHALL show that a linear mapping of the full 600-1600 kHz range leaves most dial positions off-band.
-5. THE design phase SHALL evaluate at least two mapping options for the 600-1600 kHz range (for example a linear window around the stations, and a piecewise or per-station mapping), SHALL record for each option the on-band dial interval, the Hz per step and the filter-edge result, and SHALL select one before implementation.
-6. IF the mapped centre or either filter edge for the selected RF_Filter setting falls outside (0, 24000) Hz with the documented margin, THEN THE Tuning_Mapper SHALL report the dial value as an off-band position that renders noise only, and SHALL NOT throw during normal dial movement.
-7. THE design phase SHALL evaluate separating a full-band Station_Search_View (schematic, every datum tagged `illustrative`) from the Local_Spectrum_View (real FFT, every datum tagged `measured`), and SHALL record the decision and the reason.
-8. WHERE a Station_Search_View is built, THE Receiver_Core SHALL label it as illustrative and SHALL NOT present any of its data as a measurement.
-9. THE Local_Spectrum_View SHALL show a correct scaled frequency axis, the carrier and both sidebands of each station present, and the current RF_Filter passband, all computed from the render.
-10. WHEN the receiver is tuned off-station, THE Receiver_Core SHALL render the Noise_Source through the receive chain, so that the player hears static produced by the DSP.
-11. WHEN a render resolves, THE Receiver_Core SHALL report the tuned Game_Dial value, the scaled centre and a reception-quality value derived from measured SNR and DIR.
-12. THE Receiver_Core SHALL expose a tuning offset in scaled Hz, defined as the measured carrier frequency offset from the band-pass centre, from the FFT peak of the RF input spectrum.
-13. FOR ALL dial values on a station position, the measured spectral carrier peaks SHALL lie within 1 Hz of the mapped carrier (consistency with Core Test 1 of `am-receiver-prototype`).
-14. THE Technical_Review SHALL tabulate, for every valid tuning position and each of WIDE, MED and NARROW, the lower edge, the upper edge and the margin to 0 Hz and to the 24000 Hz Nyquist limit.
+1. THE Game_Dial step SHALL be 1 kHz (corrected from the step 10 of the first design pass), inside the unchanged 600-1600 kHz range and the unchanged radio art; THE Doc_Set SHALL record this as a Codex action item (knob gesture granularity, frequency display precision) in the integration contract.
+2. THE Tuning_Mapper SHALL map each Game_Dial value in the range 600-1600 kHz to one scaled band-pass centre in Hz or to an off-band result, with a documented formula, a documented table of the two station dial values and the stated Nyquist margin.
+3. THE Tuning_Mapper SHALL map the Station A dial value (1080) to a centre of 8000 Hz and the Station B dial value (1090) to a centre of 16000 Hz, so that the mapping stays consistent with the existing station plan.
+4. THE Tuning_Mapper SHALL define two local windows, one 10 dial-kHz wide centred on each station (A: 1075-1084; B: 1086-1095), linear inside each window at 400 Hz per dial-kHz, and SHALL define the single guard position 1085 (equidistant between the two windows) as off-band, so that no dial value belongs to both windows and the mapping never has a discontinuity a player can tune into.
+5. WHEN the dial moves by one dial step inside an on-band window, THE Tuning_Mapper SHALL change the centre by the same scaled amount (400 Hz) at every dial value, so that the Local_Spectrum_View shows a linear frequency axis.
+6. THE design phase SHALL document the mismatch between the 10 kHz dial spacing of the two stations and the 8000 Hz scaled spacing, SHALL state the scaled Hz per dial step, and SHALL show that a linear mapping of the full 600-1600 kHz range leaves most dial positions off-band.
+7. THE design phase SHALL evaluate at least two mapping options for the 600-1600 kHz range (for example a linear window around the stations, and a piecewise or per-station mapping), SHALL record for each option the on-band dial interval, the Hz per step and the filter-edge result, and SHALL select one before implementation.
+8. IF the mapped centre or either filter edge for the selected RF_Filter setting falls outside (0, 24000) Hz with the documented margin, THEN THE Tuning_Mapper SHALL report the dial value as an off-band position that renders noise only, and SHALL NOT throw during normal dial movement. Off-band dial values, including the guard position 1085 and every position outside both windows, SHALL still resolve to a valid (if informationally unused) filter centre so that the Service_Analyzer overlay never breaks.
+9. THE design phase SHALL evaluate separating a full-band Station_Search_View (schematic, every datum tagged `illustrative`) from the Local_Spectrum_View (real FFT, every datum tagged `measured`), and SHALL record the decision and the reason.
+10. WHERE a Station_Search_View is built, THE Receiver_Core SHALL label it as illustrative and SHALL NOT present any of its data as a measurement.
+11. THE Local_Spectrum_View SHALL show a correct scaled frequency axis, the carrier and both sidebands of each station present, and the current RF_Filter passband, all computed from the render.
+12. WHEN the receiver is tuned off-station, THE Receiver_Core SHALL render the Noise_Source through the receive chain, so that the player hears static produced by the DSP.
+13. WHEN a render resolves, THE Receiver_Core SHALL report the tuned Game_Dial value, the scaled centre and a reception-quality value derived from measured SNR and DIR.
+14. THE Receiver_Core SHALL expose a tuning offset in scaled Hz, defined as the measured carrier frequency offset from the band-pass centre, from the FFT peak of the RF input spectrum, and SHALL also expose the same offset in dial-kHz for the Task B evaluator and the clue text.
+15. FOR ALL dial values on a station position, the measured spectral carrier peaks SHALL lie within 1 Hz of the mapped carrier (consistency with Core Test 1 of `am-receiver-prototype`).
+16. THE Task_Evaluator for Task B SHALL report PASS only when the tuning offset is at most 5% of the current `bpfBandwidthHz` (equivalently, at most one dial step inside the WIDE and MEDIUM windows, or at most half a dial step inside the NARROW window; the design phase records the exact per-setting dial-step tolerance) AND a quality-based measure (near-sideband retention of the 1700 Hz component under the current RF_Filter setting, measured relative to perfect tuning) does not fall more than 3 dB below its value at perfect tuning.
+17. THE Technical_Review SHALL tabulate, for every valid tuning position on the 1 kHz dial and each of WIDE, MED and NARROW, the lower edge, the upper edge and the margin to 0 Hz and to the 24000 Hz Nyquist limit, per Requirement 5 criterion 13.
 
 ### Requirement 5: Selectable real RF bandwidths, Task C DSP (P0)
 
@@ -198,18 +205,19 @@ Normative list of the data that Receiver_Core exports. Ranges and rates here are
 
 #### Acceptance Criteria
 
-1. THE RF_Filter SHALL implement WIDE, MED and NARROW as three distinct Butterworth band-pass designs from `src/dsp/sos.ts`, each with a documented `bpfBandwidthHz` and `bpfSections`.
-2. THE RF_Filter SHALL order the bandwidths strictly as WIDE > MED > NARROW.
-3. THE Receiver_Core SHALL keep every filter edge of every setting, at every valid tuning position, inside (0, 24000) Hz with a documented margin, and SHALL document the scale relationship.
+1. THE RF_Filter SHALL implement WIDE, MED and NARROW as three distinct Butterworth band-pass designs from `src/dsp/sos.ts`, each with a documented nominal `bpfBandwidthHz` and `bpfSections`.
+2. THE RF_Filter SHALL order the nominal bandwidths strictly as WIDE > MED > NARROW.
+3. THE Receiver_Core SHALL keep every filter edge of every setting, at every valid 1 kHz-step tuning position across the full 600-1600 kHz Game_Dial, inside (0, 24000) Hz with a margin of at least 500 Hz to 0 Hz and to the 24000 Hz Nyquist limit, and SHALL document the scale relationship. WHERE the nominal bandwidth of a setting, applied at the mapped centre of a legal on-band or held off-band dial position, would place an edge outside this legal range, THE RF_Filter SHALL apply a documented boundary policy (clamping the effective bandwidth for that centre to the widest value that keeps both edges inside the legal range, never throwing and never silently building an illegal filter) rather than construct an invalid filter.
 4. THE RF_Filter SHALL retain the Station_Target: FOR ALL three settings, the filter gain at the target carrier ± 1000 Hz SHALL be within 3 dB of the gain at the target carrier.
 5. WHEN tuned to Station A with NARROW selected, THE RF_Filter SHALL give an ACR of at least 30 dB and a DIR of at least 30 dB (provisional).
 6. WHEN tuned to Station A with WIDE selected, THE RF_Filter SHALL pass the Station B lower sideband strongly enough that the measured DIR is at most 20 dB (provisional), so that the 1400 Hz whistle is measurable.
 7. WHEN tuned to Station A with WIDE selected, THE Receiver_Core SHALL measure the level of the demodulated 1400 Hz whistle in `audioOutput` relative to the voice level, and the design phase SHALL confirm from that measurement that the whistle is audible after demodulation, recording the level and the audibility threshold used.
 8. THE Receiver_Core SHALL report the ACR, DIR, target retention and demodulated whistle level measured for each of the three settings at each of the two station tunings.
-9. THE Receiver_Core SHALL NOT designate NARROW as the only passing setting by construction; the pass judgement in Requirement 12 SHALL depend on measured DIR and retention.
+9. THE Receiver_Core SHALL measure and report, for MEDIUM and NARROW at perfect tuning on both stations, the retention of the near-sideband speech components at the carrier ± 1700 Hz (both as an analytic filter-gain figure and as a demodulated-amplitude figure relative to the 1000 Hz tone), because the voice content extends to 1700 Hz (Milestone 1 speech pre-filter). THE Receiver_Core SHALL NOT designate NARROW as the only passing setting by construction; the pass judgement in Requirement 12 SHALL depend on measured DIR and retention, and IF the measurement shows that NARROW's 1700 Hz retention is markedly worse than MEDIUM's, THEN the design phase SHALL record this as a legitimate fidelity-versus-rejection trade-off rather than treat NARROW as automatically correct.
 10. WHEN the RF_Filter setting changes, THE Receiver_Core SHALL build a new filter graph for the next render and SHALL NOT change coefficients inside a render.
-11. THE analytic filter response of each setting SHALL match `IIRFilterNode.getFrequencyResponse` within 0.1 dB on a 5 Hz grid, and SHALL match a SciPy reference design within 0.1 dB.
+11. THE analytic filter response of each setting SHALL match `IIRFilterNode.getFrequencyResponse` within 0.1 dB on a 5 Hz grid, and SHALL match a SciPy or NumPy reference design within 0.1 dB where that reference is available in the development environment; IF it is not available, THEN the Technical_Review SHALL record the environment limitation and mark the cross-check pending without blocking P0 (see Requirement 17 criterion 3).
 12. IF a candidate bandwidth set cannot meet criteria 4 to 7 on the scaled plan, THEN the design phase SHALL propose a corrected set or plan and SHALL record the measured values before implementation proceeds.
+13. THE Technical_Review SHALL tabulate, for every valid 1 kHz dial position and each of WIDE, MED and NARROW, the lower edge, the upper edge, the effective bandwidth actually built (nominal or clamped by criterion 3) and the margin to 0 Hz and to the 24000 Hz Nyquist limit, explicitly covering the dial positions nearest Station A and Station B where the nominal WIDE bandwidth would otherwise go negative on the low side or exceed Nyquist on the high side.
 
 ### Requirement 6: Demodulation and audio playback through the game receiver (P0)
 
@@ -332,9 +340,9 @@ Normative list of the data that Receiver_Core exports. Ranges and rates here are
 #### Acceptance Criteria
 
 1. THE Receiver_Core SHALL provide one Task_Evaluator per engineering task A to E, each returning PASS or NOT_YET with the measured metrics and one plain-language reason key.
-2. THE Task_Evaluator for Task A SHALL report PASS only when the measured SNR is at least 20 dB (provisional) with the correct tuning and the NARROW or MED RF_Filter in place.
-3. THE Task_Evaluator for Task B SHALL report PASS only when the scaled tuning offset is at most 5% of the current `bpfBandwidthHz` and the reception-quality value reaches its documented threshold.
-4. THE Task_Evaluator for Task C SHALL report PASS only when the measured DIR is at least 30 dB (provisional) and the target retention of Requirement 5 criterion 4 holds.
+2. THE Task_Evaluator for Task A SHALL report PASS only when the measured SNR is at least 20 dB (provisional) with the correct tuning, regardless of the current RF_Filter setting. THE Task_Evaluator for Task A SHALL NOT require any particular RF_Filter setting (removing the earlier MED-or-NARROW condition), so that Task A is judged on antenna alignment and signal strength alone and does not pre-empt Task C's adjacent-channel problem.
+3. THE Task_Evaluator for Task B SHALL report PASS only when the scaled tuning offset is at most 5% of the current `bpfBandwidthHz` and the reception-quality value reaches its documented threshold, per Requirement 4 criterion 16.
+4. THE Task_Evaluator for Task C SHALL report PASS only when the measured DIR is at least 30 dB (provisional) and the target retention of Requirement 5 criterion 4 holds, for whichever RF_Filter setting and Antenna_Angle the player currently has; Task C's interferer (Requirement 5a) SHALL be introduced so that it is a genuinely new problem regardless of the RF_Filter setting and Antenna_Angle the player leaves `static` with, per Requirement 5a criterion 3.
 5. THE Task_Evaluator for Task D SHALL report PASS only when, on the Service_Test_Signal, the Post_Chain Tracking_Error and the Detector_Efficiency meet their Requirement 10 limits, AND the Broadcast_Safety_Check of Requirement 10 holds. The Raw_Metrics SHALL NOT enter the judgement.
 6. THE Task_Evaluator for Task E SHALL report PASS only when the conditions of Requirement 11 criteria 7 and 13 hold.
 7. THE Task_Evaluator SHALL report PASS for any parameter value that meets the measured quality thresholds of its task, and SHALL NOT require a particular parameter value.
@@ -409,14 +417,16 @@ Normative list of the data that Receiver_Core exports. Ranges and rates here are
 
 #### Acceptance Criteria
 
-1. THE Receiver_Core SHALL provide unit tests for the Tuning_Mapper, Antenna_Model, RC_Detector, Hiss_Source, Audio_LPF design, Task_Evaluators, SNR superposition, render generation handling and Receiver_State, running in Node with Vitest.
-2. THE project SHALL provide SciPy or NumPy reference data for the new band-pass bandwidths, the RC recurrence, the Audio_LPF and the loop gain formula, stored as JSON, and SHALL have the Node tests compare against that data.
-3. IF the SciPy distribution is unavailable on the developer's machine, THEN THE Technical_Review SHALL state which references are computed by an independent plain-Python implementation and which by SciPy.
+1. THE Receiver_Core SHALL provide unit tests for the Tuning_Mapper, Antenna_Model, RC_Detector, Hiss_Source, Audio_LPF design, Task_Evaluators, SNR superposition, render generation handling and Receiver_State, running in Node with Vitest, using the approved `fast-check` library for every property-based test (installed as a devDependency in the task phase, not in this design phase).
+2. THE project SHALL provide SciPy or NumPy reference data for the new band-pass bandwidths, the RC recurrence, the Audio_LPF and the loop gain formula, stored as JSON, and SHALL have the Node tests compare against that data, using reproducible scripts under `scripts/reference/*.py`.
+3. THE design phase SHALL check whether Python, NumPy and SciPy are available in the current development environment and SHALL record the result (version numbers if present, the exact error if absent) in the Technical_Review, without fabricating a cross-check result. IF SciPy or NumPy is unavailable, THEN THE Technical_Review SHALL mark the independent cross-check **pending** (not done, not skipped) and SHALL record the reproducible `scripts/reference/*.py` script(s) and the manual procedure to run them once the dependency is installed; this pending status SHALL NOT block P0 or P1 implementation, and SHALL be scheduled as its own task in the tasks document.
 4. THE Receiver_Core SHALL extend the m1-report regression (`runCoreTests`) so that Milestone 1 results still pass after this feature (ACR 43.5 dB tolerance of 1 dB with the original 5000 Hz setting).
 5. THE tests SHALL pass typecheck, the test suite and the build, before any change is proposed for merge.
 6. THE Receiver_Core SHALL label each cue and displayed value as AM pipeline render, pre-generated DSP output, pre-recorded audio or playback mix, and no label SHALL describe the playback mix as receiver DSP.
-7. THE Technical_Review SHALL state which measurements run in Chrome manually and which run in Node.
+7. THE Technical_Review SHALL state which measurements run in Chrome manually and which run in Node, and SHALL classify every verification item into exactly one of: feasibility verification (Node scripts, already run in this design phase), formal implementation (Vitest unit and property tests, not yet started), or browser acceptance (manual Chrome procedure, pending). The 35 s Final_Broadcast render-time test, the short-block interactive-render latency test and the `IIRFilterNode.getFrequencyResponse` comparison SHALL each have a written, reproducible procedure recorded before implementation, even though they cannot be executed in this design phase.
 8. THE Technical_Review SHALL record every threshold marked provisional in this document together with the measured value that confirms or replaces it.
+9. THE Receiver_Core's property-based tests SHALL cover at least: legal filter parameters and Nyquist margins for every dial position and RF_Filter setting (Requirement 5 criterion 3); FFT frequency-axis correctness (bin `k` corresponds to `k·fs/N`, and the measured peak of a synthesized tone falls within one bin of its true frequency); Antenna_Model bounds, 180-degree symmetry and independence from the Noise_Source (Requirement 8 criteria 4 and 9); RC_Detector numerical stability (finite output bounded by the input peak, Detector_Efficiency non-decreasing in Tau); Receiver_State valid ranges (RangeError and unchanged state on invalid input, JSON round trip); and the Render_Generation stale-result guard under arbitrary interleavings of render requests and resolutions (Requirement 18 criteria 5 to 7).
+10. THE design phase and the task phase SHALL record, in `docs/development-log.md`, every property test's pass/fail result and any shrunk counterexample `fast-check` reports during development, kept separate from narrative or design notes, for the Kiroween technical write-up.
 
 ### Requirement 18: Performance, responsiveness and update policy (P0)
 
@@ -444,8 +454,21 @@ Normative list of the data that Receiver_Core exports. Ranges and rates here are
 
 1. THE feature SHALL leave `src/game-preview/*`, `game-preview.html`, Codex art and Codex's separate branches unmodified.
 2. THE feature SHALL keep the seven story beats, the five engineering tasks A to E, at most six story illustrations and the single warm ending, and SHALL add no story beat, no further engineering task and no Signal Generator.
-3. THE feature SHALL add no npm package without the developer's approval.
+3. THE feature SHALL add no npm package without the developer's approval. `fast-check` is approved as a devDependency for property-based testing and SHALL be installed only in the task phase, not during requirements or design.
 4. THE feature SHALL include no commit, push, merge to `main` or deployment performed by an agent.
 5. THE feature SHALL start implementation of a task only after the developer approves the requirements, the design and the tasks documents, and after the Doc_Set update of Requirement 19 is confirmed.
 6. THE implementation SHALL be delivered in batches in the order P0, P1, P2, P3, and within P0 the Requirement 19 documentation update SHALL come first; P3 SHALL be cut first when time is short.
 7. THE Receiver_Core SHALL contain no mock or fabricated value presented as a DSP result.
+
+### Requirement 21: Honest Task A / Task C split and the storm interference scenario (P0, P1)
+
+**User Story:** As a player, I want `static` and `storm` to each ask a genuinely different question, so that passing Task A does not quietly solve Task C for me and the game never resets a setting I chose.
+
+#### Acceptance Criteria
+
+1. THE Task_Evaluator for Task A (Requirement 12 criterion 2) SHALL depend only on measured SNR and correct tuning and SHALL NOT depend on `rfBandwidthSetting`, so that any RF_Filter setting the player used to pass Task A carries forward into `storm` unchanged.
+2. THE Story_Director SHALL NOT reset `antennaAngleDeg`, `rfBandwidthSetting` or any other control parameter on entry to `storm` or at any other beat transition. Open issue O-5 of `docs/game-design/integration-contract.md` (the proposal to reset `rfBandwidthSetting` to `"wide"` on entering `storm`) is withdrawn and replaced by this requirement.
+3. THE design phase SHALL verify, by measurement, that the Station_Interferer introduced in `storm` (the alignment-whistle channel) presents a DIR and retention problem under at least one combination of `rfBandwidthSetting` and `antennaAngleDeg` that a player could plausibly carry over from a passed Task A, so that Task C (Requirement 12 criterion 4) is not automatically already passed for every player.
+4. THE design phase SHALL record, from measurement, which RF_Filter setting or settings and which Antenna_Angle ranges let Task C PASS in the storm scenario, and SHALL document any setting for which Task C's DIR or retention condition cannot be met (for example if NARROW's near-sideband retention loss, per Requirement 5 criterion 9, is severe enough that NARROW itself fails Task C's retention condition) as an honest trade-off, not as a defect to hide.
+5. WHEN the player enters `storm` with a RF_Filter setting and Antenna_Angle that already pass Task C's conditions, THE Story_Director SHALL report Task C as passing on the first qualifying pair of consecutive commit renders inside `storm`, exactly as Requirement 12 criterion 11 requires for any other starting point, and SHALL NOT treat this as a special case.
+6. IF a change in Receiver_State (RF_Filter setting, Antenna_Angle, tuning or the interference scenario) changes the measured reception quality, THEN THE Story_Director SHALL give the player an observable story and operation response (a caption line, a Bobo reaction, or a Signal_Meter / interference-number change), per the existing cue system, and SHALL NEVER change a control parameter silently.

@@ -2,7 +2,7 @@
 
 **Project Type:** Short narrative puzzle game  
 **Target Event:** Kiroween 2026 — Resurrection category  
-**Play Time:** 5–10 minutes (target about 7)  
+**Play Time:** about 10–15 minutes (revised from the original 5–10 minute target to keep all five engineering tasks, seven beats and no story cuts)  
 **Platform:** Desktop browser (no installation required)
 
 ---
@@ -53,7 +53,7 @@ This is not magic or nostalgia fiction. The game simulates a real signal process
 - Antenna directivity model (figure-eight loop pattern) with a seeded noise source and measured SNR
 - RC envelope detector with an adjustable time constant, judged after the fixed post-detector filter
 - Adjustable audio low-pass filter against a seeded high-frequency hiss source
-- Dial-to-carrier mapping: piecewise per-station windows (dial 1080 to 8000 Hz, 1090 to 16000 Hz, 400 Hz per dial-kHz, off-band dial positions give noise only)
+- Dial-to-carrier mapping: piecewise per-station windows, 1 kHz dial step (corrected from an earlier 10 kHz step), 10 dial-kHz-wide window per station (dial 1080 to 8000 Hz, 1090 to 16000 Hz, 400 Hz per dial-kHz, dial 1085 an explicit off-band guard position between the two, off-band dial positions give noise only); real RF band-pass bandwidths clamp their effective width near the few dial positions closest to a window's outer edge, so no filter is ever built outside the legal frequency range
 
 Inside the story, the radio receives Granddad's tape through his bench test rig (tape on channel 1 at 1080, an alignment whistle on channel 2 at 1090), which matches the two simulated stations. The game does not claim AM broadcasting is dead, nor that the player is literally receiving 1978 signals from the air. The signal exists within the simulation, grounded in real physics.
 
@@ -67,9 +67,9 @@ The player solves five real reception problems on the same radio and a Service A
 
 | Task | Beat | Topic | What the player does |
 |------|------|-------|----------------------|
-| A | `static` | Antenna Alignment | Rotate the antenna to raise the signal above the noise and away from the interferer |
-| B | `static` | Frequency Tuning | Find the station on the dial using the meter and the local spectrum |
-| C | `storm` | RF Band-pass Filtering | Choose the RF bandwidth that removes the adjacent whistle without losing the voice |
+| A | `static` | Antenna Alignment | Rotate the antenna to raise the signal above the noise, judged on measured signal-to-noise ratio alone (no required filter setting) |
+| B | `static` | Frequency Tuning | Fine-tune the dial (1 kHz step) using the meter and the local spectrum |
+| C | `storm` | RF Band-pass Filtering | Choose the RF bandwidth that removes the adjacent whistle without losing the voice; the player's antenna and filter settings carry over unchanged from `static`, so this is a genuinely new problem, not pre-solved by Task A |
 | D | `wait` (first part) | Envelope Detector Calibration | Set the RC time constant on a service test signal |
 | E | `wait` (second part) | Audio Low-pass Filtering | Cut high-frequency hiss without making the voice dull |
 
@@ -168,4 +168,4 @@ Existing art is reused. New art is limited to the picture-book illustrations (at
 
 ## Success Criteria
 
-A player with no radio knowledge can complete the game in under 10 minutes, feel the warmth of Bobo's story, and understand — at a surface level — what AM reception actually does.
+A player with no radio knowledge can complete the game in about 10-15 minutes, feel the warmth of Bobo's story, and understand — at a surface level — what AM reception actually does.

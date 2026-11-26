@@ -16,7 +16,7 @@ Receiver feature: `.kiro/specs/receiver-mvp-dsp/` (requirements and design) and 
 
 - Game: *Retro Radio Lab: Ghosts in the Frequency*
 - Event: Kiroween 2026, Resurrection category
-- Target: browser-playable in 5–10 minutes, warm ending, Bobo stays
+- Target: browser-playable in about 10-15 minutes (revised from 5-10 minutes to hold five engineering tasks, seven beats and no story cuts), warm ending, Bobo stays
 
 ---
 
@@ -51,10 +51,12 @@ These apply to any code that touches signal generation, filtering, or demodulati
    - **Pre-generated DSP output**: produced earlier by the same pipeline and shipped as a file.
    - **Pre-recorded audio**: TTS lines, sound effects and ambience made outside the DSP.
    - **Playback mix**: gain, crossfade and ducking applied at playback; not part of the receiver.
-6. **Do not overstate the filter.** WIDE / MED / NARROW will select real Butterworth band-pass bandwidths (14000 / 5000 / 3000 Hz on the scaled plan) once the feature `receiver-mvp-dsp` implements them (batch P0). Until that code exists and is verified, nothing may describe them as changing the DSP band-pass; today they are fictional UI values. Do not claim real-time demodulation, continuous tuning or live filtering. All receiver DSP runs as offline renders on commit events.
+6. **Do not overstate the filter.** WIDE / MED / NARROW select real Butterworth band-pass bandwidths once `receiver-mvp-dsp` implements and verifies them (batch P0): nominal 14000 / 5000 / 3000 Hz on the scaled plan, with the *effective* bandwidth clamped at a few dial positions nearest each station window's outer edge so that no filter edge ever falls outside (0, 24000) Hz (see the dial-to-carrier mapping below and `receiver-mvp-dsp`'s design and Technical_Review §6a). Until that code exists and is verified, nothing may describe the buttons as changing the DSP band-pass; until then they are fictional UI values. Do not claim real-time demodulation, continuous tuning or live filtering. All receiver DSP runs as offline renders on commit events.
 7. **Data tags.** Every displayed datum is `measured` (computed from a render of the current Receiver_State snapshot) or `illustrative` (schematic). Never tag a value `measured` unless it comes from such a render, and never present mock, constant or random data as a DSP result. The full-band station strip is `illustrative`; the local spectrum is `measured`.
 8. **Final broadcast.** The Nov. 4 sign-off is always rendered through the player's calibrated receive chain. The clean source file is never played directly.
 9. **Task D wording.** The raw RC detector trace shows carrier ripple and is display only. Task D is judged after the fixed post-detector filter (diagonal clipping at a large time constant, weak output at a small one). Do not say a ripple alone makes a time constant wrong.
+10. **Dial-to-carrier mapping.** The Game_Dial step is 1 kHz (corrected from an earlier step-10 draft), range 600-1600 kHz, unchanged radio art. Two 10 dial-kHz-wide windows map linearly to the scaled DSP plan (Station A: dial 1075-1084 to 6000-9600 Hz; Station B: dial 1086-1095 to 14400-18000 Hz, both at 400 Hz per dial-kHz); the dial value 1085 is an explicit guard position, always off-band, between the two windows. Every other dial value is off-band and renders noise only. Never present a scaled DSP frequency as a real-world RF frequency: label any axis that shows scaled Hz distinctly from the Game_Dial kHz value shown with it (for example `"Simulated RF (scaled Hz)"` next to `"Dial kHz"`), per `docs/game-design/integration-contract.md` §4a.
+11. **Task A and Task C are independent problems.** Task A (antenna alignment) is judged on measured SNR and tuning only, never on the RF_Filter setting. No control parameter (RF_Filter setting, antenna angle, or any other) is ever reset by the Story_Director on a beat transition; Task C's interferer problem must remain genuinely new regardless of what the player carries over from `static`. If a reception-quality-affecting parameter changes, the player must see an observable response (caption, Bobo reaction, meter or interference-number change) — never a silent change.
 
 ---
 
@@ -72,7 +74,7 @@ Gameplay stages are fixed: Prologue → Stage 1 (Tune) → Stage 2 (Filter) → 
 | Beat | Stage | Engineering tasks |
 |---|---|---|
 | `intro` | Prologue | none |
-| `static` | Stage 1 Tune | Task A (Antenna Alignment), Task B (Frequency Tuning) |
+| `static` | Stage 1 Tune | Task A (Antenna Alignment, SNR/tuning only, no filter requirement), Task B (Frequency Tuning, 1 kHz dial step) |
 | `listener` | Stage 1 Tune | none |
 | `storm` | Stage 2 Filter | Task C (RF Filtering) |
 | `wait` | Stage 2 Filter, second half | Task D (Envelope Detector Calibration), then Task E (Audio Low-pass), then the hidden ~12 s companionship wait |

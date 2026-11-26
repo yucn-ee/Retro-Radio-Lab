@@ -19,7 +19,8 @@ Out of this design: Requirement 14 (picture-book asset spec), 15 (Notebook conte
 
 | Decision | Choice | Reason | Requirements |
 |---|---|---|---|
-| Dial mapping | Piecewise per-station window, 400 Hz/dial-kHz, ±5 dial-kHz half-width per station | Linear global map leaves 97.5%+ of the dial off-band (Technical_Review §6); piecewise keeps Req 4.3 linearity inside each window with a usable 10 kHz window | Req 4.1–4.8 |
+| Dial mapping | Piecewise per-station window, 400 Hz/dial-kHz, ±5 dial-kHz half-width per station, **dial step corrected from 10 kHz to 1 kHz** so the window has 10 distinct on-band positions per station instead of 2 | Linear global map leaves 97.5%+ of the dial off-band (Technical_Review §6); piecewise keeps Req 4.5 linearity inside each window; step 1 gives Task B a graded offset to judge instead of only "on/off station" (developer correction, see Technical_Review §6a) | Req 4.1–4.17 |
+| RF_Filter boundary policy | Clamp the *effective* bandwidth of a setting at a given centre to the widest value whose edges both stay inside [500, 23500] Hz; never build an illegal filter | WIDE's nominal 14000 Hz would put the lower edge negative near the low end of the A window (centre 6000-7200 Hz) and the upper edge above Nyquist near the high end of the B window (centre 16800-18000 Hz); clamping degrades WIDE at those few dial positions to a narrower-but-still-legal band-pass instead of throwing or silently exceeding Nyquist (Technical_Review §6a/T2-T3) | Req 5.3 |
 | RF_Filter set | NARROW 3000 Hz×4, MEDIUM 5000 Hz×4 (= Milestone 1 default, unchanged), WIDE 14000 Hz×3 | Measured ACR/DIR/retention satisfy Req 5.4–5.7 with margin (Technical_Review §7) | Req 5.1–5.9 |
 | Detector scope (developer decision, Option B) | One RC_Detector for the Service_Test_Signal AND for all reception from Task D onward, including the Final_Broadcast, at the player's `detectorTauUs`. `detectorMode` `"ideal"` (Milestone 1 rectifier) before Task D, `"rc"` from Task D on | The player's own calibration must be the one the final broadcast uses; no separate fixed detector for `farewell` | Req 10.3, 6.2, 6.9 |
 | What is shown vs judged | Raw RC output (ripple, clipping, raw metrics) is shown. Task D is judged after the Detector_Chain (M1 2500 Hz LPF + 20 Hz HPF): Post_Chain Tracking_Error and Detector_Efficiency | Real receivers remove carrier ripple by later audio filtering; the time constant is judged on what survives: diagonal clipping at large Tau, weak output level at small Tau | Req 10.8, 10.10–10.12 |
@@ -29,6 +30,8 @@ Out of this design: Requirement 14 (picture-book asset spec), 15 (Notebook conte
 | Audio_LPF order | 8th-order Butterworth (reuses `designButterworthLowpass`, same as the Milestone 1 speech pre-filter) | Widest measured Pass_Region, [1725, 2425] Hz, for the 20 dB/3 dB thresholds (Technical_Review §10) | Req 11.1, 11.9 |
 | Render scheduling | Offline renders only, on commit, with debounce + `renderGeneration` guard; no AudioWorklet, no continuous tuning | Reuses the validated Milestone 1 offline architecture; continuous tuning is explicitly out of scope (Req 18.2, 18.11) | Req 18 |
 | State ownership | One extended `ReceiverState` object; Receiver_Core holds no second copy | Steering rule: Receiver_Core owns receiver state; both views read one object | Req 2.5, 19.4 |
+| Task A / Task C independence | `evaluateTaskA` reads only `snrDb` and tuning, never `rfBandwidthSetting`; the Story_Director never resets any control parameter on a beat transition | The earlier `evaluateTaskA` (MED-or-NARROW required) would already remove the Station B whistle before `storm`, emptying Task C; a silent reset on beat entry would also contradict "never silently reset parameters" | Req 12.2, 21 |
+| Play time | Target revised from "about 7 minutes" to "about 10-15 minutes" | Five real engineering tasks and the Service_Analyzer workflow take longer to learn than the original tune-and-filter prototype; the developer chose to keep the full scope (seven beats, five tasks, six illustrations, one ending) rather than cut content to hit the old target | project-brief.md, gameplay-flow.md §6 |
 
 ### Research summary (carried from `receiver-mvp-technical-review.md`)
 
@@ -257,25 +260,45 @@ Every `measured` field is produced from an actual render of the snapshot passed 
 
 ### Tuning_Mapper (Req 4)
 
+**Correction from the first design pass:** the Game_Dial step is **1 kHz**, not 10 kHz (the radio art and the 600-1600 kHz range are unchanged). This is a Codex action item: the knob gesture must quantise to 1 kHz steps (ten times finer than before) and the frequency display must show the extra digit. Recorded in `integration-contract.md` §0a.
+
 ```ts
 // src/receiver/tuningMapper.ts
-export const GAME_DIAL = { min: 600, max: 1600, step: 10 } as const; // mirrors src/game-preview/radio-settings.ts values; equality asserted by test
+export const GAME_DIAL = { min: 600, max: 1600, step: 1 } as const; // mirrors src/game-preview/radio-settings.ts values; equality asserted by test
 export const STATION_WINDOWS = [
-  { dialKhz: 1080, carrierHz: 8000, halfWidthKhz: 5, hzPerDialKhz: 400 },
-  { dialKhz: 1090, carrierHz: 16000, halfWidthKhz: 5, hzPerDialKhz: 400 },
+  { dialKhz: 1080, carrierHz: 8000, lowerKhz: 1075, upperKhz: 1084, hzPerDialKhz: 400 },
+  { dialKhz: 1090, carrierHz: 16000, lowerKhz: 1086, upperKhz: 1095, hzPerDialKhz: 400 },
 ] as const;
+export const GUARD_DIAL_KHZ = 1085; // equidistant between the two windows; always off-band
 
 export interface TuningMapping {
   onBand: boolean;
-  centreHz: number;        // valid only if onBand; otherwise the nearest window's centre, for continuity of the BPF graph only
+  centreHz: number;        // held at the nearest window edge when off-band, so the BPF graph and the overlay stay continuous
   stationId: "A" | "B" | null;
 }
 
 export function mapDialToScaled(dialKhz: number): TuningMapping;
-export function scaledOffsetHz(dialKhz: number): number; // for the linear-inside-window check (Req 4.3)
+export function scaledOffsetHz(dialKhz: number): number; // for the linear-inside-window check (Req 4.5)
 ```
 
-`mapDialToScaled` returns `onBand = true` with `centreHz = carrierHz + hzPerDialKhz * (dialKhz - dialKhz0)` whenever `dialKhz` falls inside `[dialKhz0 - halfWidthKhz, dialKhz0 + halfWidthKhz]` for exactly one window (the two windows do not overlap: 1075–1085 for A, 1085–1095 for B, touching only at the single point 1085, which this function assigns to the B window by convention `>=`). Everywhere else `onBand = false`. This is linear within each window (Req 4.3), satisfies Req 4.1/4.2 (1080→8000, 1090→16000 exactly), and Req 4.6 (off-band is a normal return value, never a throw).
+**Windows (Req 4.4).** Each window is 10 dial-kHz wide: A = [1075, 1084] (10 integer positions at 1 kHz step, offsets -5..+4 relative to 1080), B = [1086, 1095] (offsets -4..+5 relative to 1090). The single **Guard_Position** 1085 sits exactly between the two windows (5 kHz from 1080, 5 kHz from 1090) and is always off-band; it is not assigned to either station, so the two windows never touch and a player can never tune into a discontinuity between them. Inside a window, `mapDialToScaled` returns `onBand = true` with `centreHz = carrierHz + 400 * (dialKhz - stationDialKhz)`, linear by construction (Req 4.5). Everywhere else (the Guard_Position and every dial value in neither window, including 600-1074 and 1096-1600) `onBand = false`.
+
+**Held centre for off-band and Nyquist-adjacent positions (Req 4.8).** An off-band `centreHz` is clamped to the nearest window's own edge value (A's off-band neighbours hold at the A-window edge centre, 6000 or 9600 Hz; B's hold at 14400 or 18000 Hz), not extrapolated beyond it, so the BPF graph built from it is always legal and the Service_Analyzer overlay never shows a centre outside a window's own range. This is informational continuity only; the receiver still renders the Noise_Source only when `onBand` is false (Req 4.12).
+
+**Boundary policy for the RF_Filter at every centre (Req 5.3).** Given a centre and a nominal `[bandwidthHz, sections]` pair from `RF_FILTER_TABLE`, the *effective* bandwidth built is:
+
+```ts
+export const EDGE_MARGIN_HZ = 500;
+export function effectiveBandwidthHz(centreHz: number, nominalBandwidthHz: number): number {
+  return Math.min(
+    nominalBandwidthHz,
+    2 * (centreHz - EDGE_MARGIN_HZ),          // keeps the lower edge >= 500 Hz
+    2 * (NYQUIST_HZ - EDGE_MARGIN_HZ - centreHz), // keeps the upper edge <= 23500 Hz
+  );
+}
+```
+
+This never produces a negative or zero bandwidth for any `centreHz` inside a Station_Window (the narrowest case, WIDE at the A window's low edge centre 6000 Hz, still clamps to 11000 Hz, comfortably above MEDIUM's 5000 Hz; see Technical_Review §6a/T2-T3) and removes two previously unhandled cases without exception: at centre 6000-7200 Hz (dial 1075-1078) the nominal WIDE lower edge (centre - 7000) would be negative; at centre 16800-18000 Hz (dial 1092-1095) the nominal WIDE upper edge (centre + 7000) would exceed the 24000 Hz Nyquist limit. `bpfSosForSetting` always designs from the *effective*, not the nominal, bandwidth, so `designButterworthBandpass` never receives an illegal edge pair and never throws during ordinary dial movement. MEDIUM and NARROW never clamp inside either Station_Window (their nominal bandwidths are already narrow enough); WIDE clamps at both windows' outer two or three positions (Technical_Review §6a/T3 tabulates every position). The player-visible consequence of a clamp is a WIDE that is narrower (hence less deliberately leaky) exactly at the few dial positions nearest either window's far edge; this is documented, not hidden, and is far from the stations' own centres (1080, 1090) where the task gameplay happens.
 
 ### RF_Filter table (Req 5)
 
@@ -397,9 +420,16 @@ Applied strictly after the detector/normalisation stage, independent of `detecto
 export type TaskStatus = "PASS" | "NOT_YET";
 export interface TaskResult { status: TaskStatus; reasonKey: string; metrics: Record<string, number>; }
 
-export function evaluateTaskA(snrDb: number, rfBandwidthSetting: "wide"|"medium"|"narrow"): TaskResult; // PASS: snrDb >= 20 && setting !== "wide"
-export function evaluateTaskB(tuningOffsetHz: number, bpfBandwidthHz: number, qualityDb: number): TaskResult; // PASS: |offset| <= 0.05 * bpfBandwidthHz && qualityDb >= threshold
-export function evaluateTaskC(dirDb: number, retentionOkAllThree: boolean): TaskResult; // PASS: dirDb >= 30 && retentionOkAllThree
+/** PASS: snrDb >= 20, with correct tuning. No dependency on rfBandwidthSetting (Req 21.1): the earlier
+ *  MED-or-NARROW condition is removed so that passing Task A never pre-empts Task C's interferer problem. */
+export function evaluateTaskA(snrDb: number): TaskResult;
+/** PASS: |tuningOffsetHz| <= 0.05 * bpfBandwidthHz AND retention1700DeltaDb >= -3, where retention1700DeltaDb is the
+ *  demodulated 1700 Hz amplitude (relative to 1000 Hz) at the current tuning, minus the same ratio at perfect tuning
+ *  (0 dial-kHz offset), under the current rfBandwidthSetting (Req 4.16; Technical_Review §6a/T5). Both conditions
+ *  must hold; a tuning close enough in raw Hz but with the fidelity already collapsing (as happens just past the
+ *  NARROW passband) still reports NOT_YET. */
+export function evaluateTaskB(tuningOffsetHz: number, bpfBandwidthHz: number, retention1700DeltaDb: number): TaskResult;
+export function evaluateTaskC(dirDb: number, retentionOkAllThree: boolean): TaskResult; // PASS: dirDb >= 30 && retentionOkAllThree; unchanged by Req 21, but now genuinely reachable or not depending on the carried-over antennaAngleDeg/rfBandwidthSetting
 export const TASK_D = { serviceTeMax: 0.08, broadcastTeMax: 0.10, etaMin: 0.708 } as const;
 /** PASS: m.trackingErrorPost <= 0.08 && m.efficiency >= 0.708
  *        && m.broadcastTrackingErrorPost <= 0.10 && m.broadcastEfficiency >= 0.708.
@@ -493,123 +523,135 @@ Reflection notes: the three Receiver_State extension properties (range validatio
 
 ### Property 1: Tuning_Mapper linearity and station anchors
 
-For any dial value inside a station's window, the mapped scaled centre shall equal `carrierHz + hzPerDialKhz · (dialKhz − dialKhz0)`; for `dialKhz = 1080` the result shall be exactly 8000 Hz and for `dialKhz = 1090` exactly 16000 Hz; for any dial value in neither window, `onBand` shall be `false` and `mapDialToScaled` shall never throw.
+For any dial value in `[600, 1600]` on the 1 kHz grid inside a station's window (A: 1075-1084; B: 1086-1095), the mapped scaled centre shall equal `carrierHz + 400 · (dialKhz − dialKhz0)`; for `dialKhz = 1080` the result shall be exactly 8000 Hz and for `dialKhz = 1090` exactly 16000 Hz; for the Guard_Position (1085) and for any dial value in neither window, `onBand` shall be `false` and `mapDialToScaled` shall never throw; for any two distinct on-band dial values, their `centreHz` shall be distinct (the finer 1 kHz step gives Task B a graded, non-degenerate offset to judge).
 
-**Validates: Requirements 4.1, 4.2, 4.3, 4.6**
+**Validates: Requirements 4.2, 4.3, 4.5, 4.8**
 
-### Property 2: RF_Filter ordering and edge containment
+### Property 2: RF_Filter legality and Nyquist margin for every dial position and setting
 
-For all three RF_Filter settings at any valid tuning centre, the designed band-pass shall have poles strictly inside the unit circle (reusing Milestone 1 Property 2's stability check) and both edges strictly inside (0, 24000) Hz with at least a 500 Hz margin; and `wide.bandwidthHz > medium.bandwidthHz > narrow.bandwidthHz` shall hold.
+For all three RF_Filter settings, for any dial value on the full 600-1600 kHz 1 kHz grid (on-band, Guard_Position, or any other off-band position, using the held `centreHz` of Property 1), the *effective* bandwidth computed by `effectiveBandwidthHz` shall be strictly positive and at most the nominal bandwidth; the resulting designed band-pass shall have poles strictly inside the unit circle (reusing Milestone 1 Property 2's stability check); and both edges shall lie strictly inside (0, 24000) Hz with at least the 500 Hz `EDGE_MARGIN_HZ` margin to 0 Hz and to Nyquist, for every one of the 1001 dial positions, never throwing. Separately, at any one centre, `wide.effectiveBandwidthHz ≥ medium.effectiveBandwidthHz` and `medium.bandwidthHz > narrow.bandwidthHz` shall hold (the nominal ordering WIDE > MEDIUM > NARROW holds unconditionally; WIDE's effective bandwidth can clamp down near MEDIUM's only at the few centres closest to a window edge, per the Technical_Review boundary table, and never below it in the measured table).
 
 **Validates: Requirements 5.1, 5.2, 5.3, 5.10**
 
-### Property 3: RF_Filter target retention
+### Property 3: FFT frequency-axis correctness
+
+For any FFT size `N` used by `fftHann`, bin index `k` shall correspond to frequency `k · fs / N`; for any synthesized pure tone at a frequency below Nyquist and any amplitude, the measured spectral peak bin of its FFT shall lie within one bin of the tone's true frequency.
+
+**Validates: Requirements 7.1, 7.2, 7.5**
+
+### Property 4: RF_Filter target retention
 
 For all three RF_Filter settings and both station tunings (A, B), the filter gain at the target carrier ± 1000 Hz shall be within 3 dB of the gain at the target carrier.
 
 **Validates: Requirements 5.4**
 
-### Property 4: Antenna gain bounds and symmetry
+### Property 5: Antenna gain bounds, symmetry and noise independence
 
-For any antenna angle and any bearing, the gain shall lie in [G_FLOOR, 1]; and for any angle, `antennaGain(angle + 180, bearing)` shall equal `antennaGain(angle, bearing)`.
+For any antenna angle and any bearing, the gain shall lie in [G_FLOOR, 1]; for any angle, `antennaGain(angle + 180, bearing)` shall equal `antennaGain(angle, bearing)`; for any two distinct antenna angles, the Noise_Source buffer generated for the same seed and parameters shall be identical (antenna angle has no effect on noise amplitude, Req 8.4); and the SIR between the Station_Target bearing and the Station_Interferer bearing shall be monotonically related to the antenna angle on each side of the angle that maximises it (no spurious extra peak within one sweep of 0 to 180 degrees).
 
-**Validates: Requirements 8.1, 8.9**
+**Validates: Requirements 8.1, 8.4, 8.9**
 
-### Property 5: Noise and hiss determinism
+### Property 6: Noise and hiss determinism
 
 For any sample length, seed and level parameters, calling `generateNoise` (or `generateHiss`) twice with the same arguments shall produce bit-identical buffers.
 
 **Validates: Requirements 9.2, 11.4**
 
-### Property 6: SNR superposition linearity
+### Property 7: SNR superposition linearity
 
 For any Receiver_State and any pair of station/noise gains, the SNR computed from three separate renders (target-only, noise-only, combined) shall equal the SNR implied by rendering the combined signal directly, within 0.5 dB.
 
 **Validates: Requirements 9.4**
 
-### Property 7: Noise power scales with bandwidth
+### Property 8: Noise power scales with bandwidth
 
 For the three RF_Filter settings, the measured RF noise power shall decrease from WIDE to MEDIUM to NARROW in proportion to the bandwidth ratio, within 1.5 dB.
 
 **Validates: Requirements 9.5**
 
-### Property 8: RC_Detector boundedness and finiteness
+### Property 9: RC_Detector boundedness and finiteness
 
 For any `tauUs` in the valid range and any finite input buffer (bipolar, as the RF_Filter output is), `rcDetect` shall produce a finite, non-negative output; every output sample shall be at most the running maximum of `max(x, 0)` seen so far and at least the previous output multiplied by `exp(-1/(tauUs·1e-6·fs))`.
 
 **Validates: Requirements 10.1, 10.19**
 
-### Property 9: RC_Detector matches the reference recurrence
+### Property 10: RC_Detector matches the reference recurrence
 
 For any `tauUs` and any input buffer, `rcDetect`'s output shall match an independently written reference implementation of the same recurrence within 1e-6 of the input peak.
 
 **Validates: Requirements 10.20**
 
-### Property 10: Receiver_State extension validation and round trip
+### Property 11: Receiver_State extension validation and round trip
 
 For any new control parameter (including `detectorMode` outside `"ideal" | "rc"` and `detectorTauUs` outside [20, 2000] µs) set outside its documented range, `set` shall throw `RangeError` and leave the state unchanged; for any valid patch, `get()` after `set(patch)` shall return the patched values; for any valid state, serialising then loading (JSON round trip) shall produce an equal state; for any patch with unknown keys, the unknown keys shall be ignored; and if one subscriber throws, every other subscriber shall still be notified.
 
 **Validates: Requirements 2.3, 2.4, 2.6, 2.7, 2.8**
 
-### Property 11: Audio_LPF and RC_Detector independence
+### Property 12: Audio_LPF and RC_Detector independence
 
 For any two values of `audioLpfCutoffHz`, `detectorOutput`, `postChainOutput` and the Task D metrics (`efficiency`, `trackingErrorPost`, and the broadcast metrics while `broadcastIncludesAudioLpf` is false) computed from the same input shall be unchanged; for any two values of `detectorTauUs`, the Audio_LPF's analytic response shall be unchanged.
 
 **Validates: Requirements 11.2, 10.14**
 
-### Property 12: Task_Evaluator threshold boundaries
+### Property 13: Task_Evaluator threshold boundaries
 
 For each of the five Task_Evaluators, for any metric values on either side of its documented threshold(s), the evaluator shall return `PASS` only when every threshold condition holds and `NOT_YET` otherwise, with a `reasonKey` naming a failing metric whenever the result is `NOT_YET`. For Task D the conditions are `trackingErrorPost ≤ 0.08`, `efficiency ≥ 0.708`, `broadcastTrackingErrorPost ≤ 0.10` and `broadcastEfficiency ≥ 0.708`, and for any metrics the result shall not change when `rippleRaw` or `trackingErrorRaw` is replaced by any other value. For Task E the Req 11.7 conditions apply together with `broadcastIncludesAudioLpf = true` and the same two broadcast thresholds.
 
 **Validates: Requirements 10.8, 10.12, 11.13, 12.2, 12.3, 12.4, 12.5, 12.6, 12.10**
 
-### Property 13: Two consecutive passes required
+### Property 14: Two consecutive passes required
 
 For any sequence of evaluator results and any evaluator wrapped by `withConsecutivePass`, the wrapped evaluator shall report `PASS` if and only if the two most recent results both independently satisfy the evaluator's `PASS` condition.
 
 **Validates: Requirements 12.11**
 
-### Property 14: Render_Generation stale-result guard
+### Property 15: Render_Generation stale-result guard
 
 For any interleaving of render requests and resolutions, a result published to the UI shall always carry the generation that was the latest requested generation at the time that result's render started; any render that resolves after a newer request was made shall be discarded and shall never overwrite the last published result.
 
 **Validates: Requirements 18.5, 18.6, 18.7**
 
-### Property 15: Data_Tag faithfulness
+### Property 16: Data_Tag faithfulness
 
 For any field published in a `RenderResult`, if its tag is `measured`, the value shall be traceable to the output of a render of the exact `ReceiverStateData` snapshot passed to that render call; the `STATION_SEARCH_VIEW` export shall always carry the tag `illustrative` for every entry.
 
 **Validates: Requirements 3.8, 3.9, 4.8**
 
-### Property 16: One detector pipeline for every input in rc mode
+### Property 17: One detector pipeline for every input in rc mode
 
 For any RF_Filter output buffer (Station A/B reception, Service_Test_Signal, or Final_Broadcast), any `detectorTauUs` and any `audioLpfCutoffHz`, the `"rc"`-mode pipeline output shall equal `audioLpf(normalize(detectorChain(rcDetect(bpf, tau)) + hiss))` composed by hand from the pure functions, and `postChainOutput` shall equal `detectorChain(detectorOutput)` of the same render.
 
 **Validates: Requirements 6.2, 6.9, 10.4, 10.5, 11.1**
 
-### Property 17: Detector output grows with Tau
+### Property 18: Detector output grows with Tau
 
 For any finite input buffer and any `tau1 < tau2` in the valid range, every sample of `rcDetect(x, tau1)` shall be less than or equal to the same sample of `rcDetect(x, tau2)`; consequently `detectorEfficiency` is non-decreasing in Tau, which makes the small-Tau failure region a single interval below the lower edge.
 
 **Validates: Requirements 10.10**
 
-### Property 18: Delay-aligned Tracking_Error ignores delay, gain and offset
+### Property 19: Delay-aligned Tracking_Error ignores delay, gain and offset
 
 For any band-limited reference buffer, any constant delay in [−8, 8] samples on the 0.1-sample grid, any gain in [0.1, 10] and any DC offset, `alignedTrackingError(gain · delay(ref) + offset, ref)` shall be below 0.02 (the delayed signal is generated as an exact sum of sinusoids below 2500 Hz evaluated at `t − d`; 0.02 bounds the linear-interpolation error `(π·f/fs)²/8 ≈ 0.013` at f = 2500 Hz), and for any `y` the error shall be non-negative.
 
 **Validates: Requirements 10.15**
 
-### Property 19: detectorMode latch
+### Property 20: detectorMode latch
 
 For any sequence of Story_Director events and control patches, `detectorMode` shall be `"ideal"` in every state before the Task D entry event and `"rc"` in every state after it.
 
 **Validates: Requirements 10.3**
 
-### Property 20: Hiss level is fixed, not taken from the detector output
+### Property 21: Hiss level is fixed, not taken from the detector output
 
 For any two detector outputs computed from the same Reference_Envelope (for example two different Tau values), the hiss buffer added before `normalizeDetectorOutput` shall be identical, so the voice-to-hiss ratio before normalisation differs by exactly the ratio of the two voice levels.
 
 **Validates: Requirements 11.5, 10.10**
+
+### Property 22: Task A is independent of the RF_Filter setting; no silent parameter reset
+
+For any `snrDb` value and any `rfBandwidthSetting`, `evaluateTaskA(snrDb)` shall depend only on `snrDb` (and correct tuning, fixed in this property), and its result shall be identical for all three `rfBandwidthSetting` values; and for any sequence of beat-transition events applied to a `ReceiverStateData`, no control parameter's value after the transition shall differ from its value immediately before the transition unless a `set` call explicit to that transition is in the sequence (the Story_Director never resets a control parameter as a side effect of a beat change).
+
+**Validates: Requirements 21.1, 21.2**
 
 ---
 
@@ -618,7 +660,7 @@ For any two detector outputs computed from the same Reference_Envelope (for exam
 | Condition | Error / behaviour | Requirements |
 |---|---|---|
 | New control parameter outside its range | `RangeError`, state unchanged (same pattern as Milestone 1 fields) | 2.3 |
-| `rcDetect` input is bipolar (RF_Filter output) | Normal case: the half-wave diode ignores negative samples, output stays ≥ 0 and bounded (Property 8) | 10.1, 10.19 |
+| `rcDetect` input is bipolar (RF_Filter output) | Normal case: the half-wave diode ignores negative samples, output stays ≥ 0 and bounded (Property 9) | 10.1, 10.19 |
 | `rcDetect` or a metric receives NaN/Infinity, or `detectorTauUs` outside [20, 2000] | `StageError("detector")` / `RangeError` at the state boundary | 2.3, 10.19 |
 | Detector output silent (power off mid-render, off-band with zero noise) | `alignedTrackingError` returns `te = Infinity` instead of dividing by zero; evaluators report NOT_YET with reason `taskD.noSignal` | 12.10 |
 | Broadcast_Check_Clip missing | `SpeechClipMissingError` (Milestone 1 pattern); Task D and Task E stay NOT_YET with reason `taskD.broadcastUnavailable`; no fabricated metric is published | 3.7, 20.7 |
@@ -628,7 +670,7 @@ For any two detector outputs computed from the same Reference_Envelope (for exam
 | `power` is false | No render, no audio output | 6.3 |
 | Final_Broadcast render exceeds the measured 10 s threshold | Pre-render once with a loading state before `farewell` | 6.12, 6.13 |
 | Live `AudioContext` creation | Deferred until a user gesture (reuses `createPlayer`'s lazy pattern) | 6.14 |
-| Stale render resolves | Discarded silently, generation mismatch (Property 14) | 18.6 |
+| Stale render resolves | Discarded silently, generation mismatch (Property 15) | 18.6 |
 
 ---
 
@@ -639,14 +681,18 @@ Property-based testing applies to the new pure-logic modules under `src/receiver
 ### Tooling
 
 - **Vitest**, consistent with Milestone 1, for all Node-runnable unit and property tests.
-- **fast-check**, the same property-testing library approach Milestone 1 reserved for its "later hardening" tier — here it is used from the start for the 20 properties above (minimum 100 iterations each), since `receiver-mvp-dsp` is new code, not a hardening pass on already-shipped code. No new dependency: `fast-check` is listed in Milestone 1's design as the intended tool and needs the developer's install approval before first use (no npm package has been added by this design phase; Req 20.3).
+- **fast-check**, approved by the developer as a devDependency, for the 22 properties above (minimum 100 iterations each), since `receiver-mvp-dsp` is new code, not a hardening pass on already-shipped code. Installation happens only in the task phase (`npm.cmd install --save-dev --save-exact fast-check@<version>`), never during requirements or design (Req 20.3); no package is installed by this document.
 - Tag format for every property test: `Feature: receiver-mvp-dsp, Property {number}: {property_text}`.
 - The non-shipped `scripts/feasibility/*.mjs` scripts used for this design's numeric work are not test files; they inform the constants and thresholds above but are not wired into `npm.cmd test`.
+- The non-shipped `scripts/reference/*.py` scripts (new in this revision, to be added in the task phase) hold the SciPy/NumPy independent cross-check of the band-pass, RC recurrence, Audio_LPF and loop-gain formulas (Req 17.2). This machine has Python 3.14.7 (`py` launcher, `-V:3.14`) but no `numpy`/`scipy` installed (`ModuleNotFoundError`); see Technical_Review §1 and §14a. The cross-check stays **pending**, scheduled as its own task, and does not block P0/P1 (Req 17.3).
+- Every property test's pass/fail result and any shrunk counterexample `fast-check` reports during development is recorded in `docs/development-log.md` under its own "Property test results" subsection per task, separate from design narrative (Req 17.10).
 
 ### Unit and example tests
 
 - `deriveM1State` maps every `(tuningKhz, rfBandwidthSetting)` combination used by the two stations and by the off-band case to the expected Milestone 1 fields, and `runCoreTests` continues to pass with `rfBandwidthSetting = "medium"` at the Station A/B tunings (Req 17.4 regression).
-- `GAME_DIAL` constant equals `src/game-preview/radio-settings.ts`'s `dial` object (value-level equality test, since `src/receiver` does not import `src/game-preview`).
+- `GAME_DIAL` constant (`{ min: 600, max: 1600, step: 1 }`) equals `src/game-preview/radio-settings.ts`'s `dial` object (value-level equality test, since `src/receiver` does not import `src/game-preview`; Codex updates `radio-settings.ts`'s `step` to 1 separately, per the integration contract action item).
+- Storm scenario regression (Req 21.3/21.4, Technical_Review §6a/T6): with the antenna at angle 0 (a plausible carry-over from passing Task A) and `rfBandwidthSetting = "wide"` carried over unchanged, Task C's measured DIR is below 30 dB (NOT_YET), confirming the interferer is a genuine new problem; with `rfBandwidthSetting = "medium"` at the same angle, Task C passes; with `rfBandwidthSetting = "narrow"` at any antenna angle, the 1700 Hz retention condition of Req 5.4 fails before DIR is even checked, confirming and documenting the NARROW fidelity trade-off rather than treating NARROW as the default right answer.
+- Task B offset regression (Technical_Review §6a/T5): at dial offset 0 every setting passes; MEDIUM and WIDE still pass at ±1 dial-kHz (±400 Hz); NARROW only passes at 0 and +1 dial-kHz given its measured 1700 Hz retention collapse one step to either side.
 - Structural: with `detectorMode = "rc"`, Service_Mode, Station A reception and the Final_Broadcast all call `rcDetect` on the `bpf` tap with the same `detectorTauUs`; with `detectorMode = "ideal"` none of them calls `rcDetect`. Changing `detectorTauUs` changes the Final_Broadcast `audioOutput` in `"rc"` mode (Option B regression).
 - Task D measured regression (clean service tone 8000/1200/0.6 and the Broadcast_Check_Clip, carrier phase 0): Tau 200 µs PASS; Tau 100 µs NOT_YET `taskD.tooSmallWeak` (eta 0.64); Tau 400 µs NOT_YET `taskD.tooLargeClipping` (Post_Chain TE 0.11); edges within one grid step of [158, 335] µs. Re-measured with the real RF_Filter (MED) and noise once Tasks A to C settings are in place.
 - Task E with Tau 300 µs and cutoff 2000 Hz: broadcast check PASS; with Tau 400 µs (broadcast TE 0.11–0.12 at every cutoff) the result is NOT_YET `taskE.broadcastDistorted`.
@@ -656,10 +702,20 @@ Property-based testing applies to the new pure-logic modules under `src/receiver
 
 ### Manual / Chrome-only tests (pending, procedure specified, not invented)
 
+Each item below is **browser acceptance**: not run in this design phase, scheduled as its own task, with a written procedure so it is reproducible once `src/receiver/` exists. None blocks P0 or P1 implementation (Req 17.7, 20.6).
+
 - `IIRFilterNode.getFrequencyResponse` vs the analytic `sosResponse` for all three RF_Filter settings and for the Audio_LPF, within 0.1 dB (Req 5.11, 11.11).
-- Final_Broadcast render time and peak memory in Chrome, deciding the Req 6.11/6.12 pre-render branch (Technical_Review §11 procedure).
-- Interactive-preview median render time, deciding the Req 18.4 debounce constant and the Req 18.9 size/section reduction if >1500 ms.
+- **35 s Final_Broadcast render-time and peak-memory test** in Chrome, deciding the Req 6.11/6.12 pre-render branch (procedure: Technical_Review §11, three numbered steps; result recorded in Technical_Review §11 and `docs/handoff.md` per Req 6.11).
+- **Short-block interactive-render latency test**: median render time of a 1 s-or-less preview render in Chrome, deciding the Req 18.4 debounce constant and the Req 18.9 size/section reduction if the median exceeds 1500 ms.
 - WIDE-setting whistle audibility judged by ear at Station A tuning (Req 5.7's audibility half; the dB level itself is already measured).
+
+**Verification categories (Req 17.7).** Every verification item in this feature falls into exactly one of three categories, and the Technical_Review and `docs/development-log.md` keep them visibly separate:
+
+| Category | Status | Examples |
+|---|---|---|
+| Feasibility verification | Done (Node scripts, double precision, this design phase) | `scripts/feasibility/*.mjs`: dial mapping, RF boundary policy, antenna, RC detector Option B, hiss, 1 kHz step, storm scenario |
+| Formal implementation | Not started | Vitest unit tests and `fast-check` property tests under `tests/unit/` once `src/receiver/` is written |
+| Browser acceptance | Pending | The four items above, run manually in Chrome once the code exists |
 
 ---
 
@@ -667,7 +723,7 @@ Property-based testing applies to the new pure-logic modules under `src/receiver
 
 Performed before any implementation task, in this order:
 
-1. **`docs/game-design/integration-contract.md`** (first, highest priority): replace §6 "Mapping game values to the DSP" with the full Receiver_State field table (Interface Catalogue), the Data_Tag rule, the Update_Policy (commit events, `renderGeneration`, stale-result rule), the five task-to-Story_Director events, and the `wait` beat change (Task D → Task E → companionship wait). It also states the Option B detector contract: `detectorMode` timeline and latch, `detectorTauUs` as a live receiver parameter that the Final_Broadcast uses, raw (`detectorOutput`, `rippleRaw`, `trackingErrorRaw`) versus judged (`postChainOutput`, `efficiency`, `trackingErrorPost`, broadcast metrics) fields, and the D/E reason keys. Gives Codex typed, mock-free stubs to build against immediately (Req 19.2, 19.3).
+1. **`docs/game-design/integration-contract.md`** (first, highest priority): replace §6 "Mapping game values to the DSP" with the full Receiver_State field table (Interface Catalogue), the Data_Tag rule, the Update_Policy (commit events, `renderGeneration`, stale-result rule), the five task-to-Story_Director events, and the `wait` beat change (Task D → Task E → companionship wait). It also states the Option B detector contract: `detectorMode` timeline and latch, `detectorTauUs` as a live receiver parameter that the Final_Broadcast uses, raw (`detectorOutput`, `rippleRaw`, `trackingErrorRaw`) versus judged (`postChainOutput`, `efficiency`, `trackingErrorPost`, broadcast metrics) fields, and the D/E reason keys. Gives Codex typed, mock-free stubs to build against immediately (Req 19.2, 19.3). It records, as an explicit **Codex action item**, that the Game_Dial step changes from 10 to 1 kHz: the dial knob gesture must quantise ten times finer and the frequency display needs one more digit of precision; and it records the Req 21 rule that no control parameter is ever reset on a beat transition, replacing open issue O-5.
 2. **`.kiro/steering/project-rules.md`**: add the stage mapping (Task A/B→`static`, C→`storm`, D/E→`wait`), the rule that `src/receiver/` owns receiver state, and revise DSP correctness rule 6 to state that WIDE/MED/NARROW now drive the real band-pass (replacing the current "only change playback mix levels" wording) (Req 19.4).
 3. **`docs/project-brief.md`**: MVP scope, five engineering tasks, six-illustration picture-book plan, scope freeze wording; also fix the 540→600 kHz dial-range discrepancy found in `audio-cue-sheet.md` (Technical_Review §5) wherever it is repeated (Req 19.5).
 4. **`docs/game-design/story-rewrite.md`**, **`gameplay-flow.md`**: insert Task D then Task E before the ~12 s companionship wait inside `wait`; no new beat, no new stage (Req 19.6, 13.1–13.3). Record the `detectorMode` timeline and the plain-language raw-versus-judged explanation of the Task D design section (Req 13.12, 13.13, 15.6).

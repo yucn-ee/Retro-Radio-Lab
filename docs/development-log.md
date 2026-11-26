@@ -707,3 +707,45 @@ No speech clip exists in the repository (Task 13.3 blocked on licence). Browser 
 - Commands (logs in `.tmp-logs/task14-*.log`): `npm.cmd run typecheck` exit 0; `npm.cmd run test` exit 0, 22 files, 356 tests passed; `npm.cmd run build` exit 0, 22 modules transformed.
 - Task 14 marked done. Milestone 1 (AM receiver technical prototype) is complete. Task 15 is optional later hardening and not started.
 - No Chrome re-run was needed. No code, WAV, SOURCE.md or m1-report changed in this step.
+
+## 2026-11-20 revision (developer-approved corrections to `receiver-mvp-dsp`)
+
+Spec, design and Doc_Set revision only. No code under `src/` was changed. New file: `scripts/feasibility/tuning.mjs` (non-shipped, plain Node ESM, same pattern as the other `scripts/feasibility/*.mjs` scripts). Full numbered output: `.tmp-logs/tuning-1khz.log`.
+
+### Category split (Req 17.7)
+
+- **Feasibility verification (done, Node scripts, this revision):** `scripts/feasibility/tuning.mjs` sections T1-T6 below. Double precision, no Web Audio, no new dependency.
+- **Formal implementation (not started):** Vitest unit tests and `fast-check` property tests for `src/receiver/` (22 correctness properties in `design.md`). `fast-check` is approved as a devDependency but is installed only in the task phase, not in this revision.
+- **Browser acceptance (pending):** the 35 s Final_Broadcast render-time/peak-memory test, the short-block interactive-render latency test, and the `IIRFilterNode.getFrequencyResponse` cross-check. Procedures are specified (Technical_Review §11, design.md Testing Strategy); none has been run, because no `src/receiver/` code exists yet.
+
+### RC detector numerical verification, both rounds (carried forward as history, unchanged by this revision)
+
+From the first design pass (`receiver-mvp-technical-review.md` §9.1, kept here for the write-up per item 9 of the developer's instruction, not re-measured):
+
+- **Round 1 (unaligned, superseded).** Judged Ripple_Ratio and Tracking_Error on the raw RC output without delay alignment. The 8000 Hz/450 Hz/0.5 service-signal candidate had no pass region; the widest raw pass region found was on 16000 Hz/150 Hz/0.4, [842, 2928] µs; the Final_Broadcast post-LPF Tracking_Error was 0.093-0.157 for tau 70-300 µs, which looked like a fail.
+- **Round 2 (delay-aligned, current).** Re-measurement showed Round 1's error was dominated by the constant group delay of the detector and the 2500 Hz LPF, not by distortion: the same broadcast post-chain TE at tau 152 µs, m 0.8, is 0.117 unaligned but 0.014 aligned. With best-lag search (±8 samples) plus 0.1-sample fractional refinement, then DC removal and least-squares gain fit, the measured joint Pass_Region for the chosen service signal (fc 8000, fm 1200, m 0.6) and the Broadcast_Check_Clip (m 0.8) is **[158, 335] µs** at carrier phase 0, stable across phases 0°-45°. Round 1's numbers are explicitly marked superseded in the Technical_Review and must not be used.
+
+### Frequency mapping decisions (this revision)
+
+- **Linear-global vs piecewise mapping**: unchanged from the first design pass — piecewise per-station windows chosen (Option B), because a single global linear map over 600-1600 kHz leaves 97.5%+ of the dial off-band.
+- **Dial step 10 -> 1 kHz (new, this revision).** At step 10, each Station_Window had only 2 on-band positions total (1080, 1090), so Task B's offset was always exactly 0 or off-band — no graded signal to judge. At step 1, each window has 10 on-band positions (A: 1075-1084, B: 1086-1095), giving Task B a real, measured offset-vs-fidelity curve (`tuning.mjs` T5). The two windows are separated by one explicit guard position, 1085, equidistant between the stations, always off-band, so there is no discontinuity a player can tune into.
+
+### Filter boundary decisions (this revision)
+
+- **Problem found:** the nominal WIDE bandwidth (14000 Hz) would require a centre in [7500, 16500] Hz to keep both edges inside [500, 23500] Hz; eight of the twenty on-band or held positions (1075-1078, centres 6000-7200 Hz, and 1092-1095, centres 16800-18000 Hz) fall outside that range, which would mean a negative lower edge or an upper edge above Nyquist if built naively.
+- **Decision:** clamp the *effective* bandwidth per centre to `min(nominal, 2·(centre-500), 2·(23500-centre))`, never the nominal value directly. Verified over all 1001 dial positions x 3 settings (`tuning.mjs` T3): zero build errors, zero margin violations, for every setting. The narrowest clamp (WIDE at dial 1075, centre 6000 Hz) still gives an effective bandwidth of 11000 Hz, well above MEDIUM's 5000 Hz. MEDIUM and NARROW never clamp inside either Station_Window.
+- **1.7 kHz retention measured** (perfect tuning, Station A, `tuning.mjs` T4): WIDE -0.19 dB, MEDIUM -0.49 dB, NARROW -6.62 dB (demodulated, relative to 1000 Hz). This is reported as a real trade-off: NARROW's much higher adjacent-channel rejection costs voice fidelity at the top of the speech band. The design keeps NARROW at 3000 Hz (rather than widening it to fix this) because 3000 Hz also gives Task D/E their already-measured Pass_Regions.
+
+### Human design decisions recorded in this revision (developer choices)
+
+- `wait` = Stage 2 second half: Task D, then Task E, then the hidden ~12 s companionship wait (unchanged from the first design pass, restated here for completeness).
+- Task E uses a seeded hiss source (high-frequency electronic hiss) rather than mains hum, injected after the Detector_Chain and before normalisation and the Audio_LPF (unchanged, restated).
+- Task D uses the shared-detector "Option B": one RC_Detector, at the player's own Tau, for the Service_Test_Signal and for every reception from Task D onward including the Final_Broadcast (unchanged, restated).
+- **Task A / Task C split (new this revision).** Task A's RF_Filter condition is dropped; Task A now judges only measured SNR and tuning. No control parameter (`rfBandwidthSetting`, `antennaAngleDeg`, or any other) is ever reset by the Story_Director on a beat transition. Measured consequence (`tuning.mjs` T6): with a carried-over antenna angle and WIDE filter, Task C's DIR is 5.8-25.8 dB across the sampled angles, well under the 30 dB threshold, confirming the storm interferer stays a genuine, unsolved problem instead of being pre-empted by Task A.
+- 3 dB Detector_Efficiency threshold (eta >= 0.708) kept unchanged from the first design pass.
+- Play time target: about 10-15 minutes (revised from about 7 minutes / "5-10 minutes"), to keep all five tasks, seven beats, six illustrations and one ending without cutting story.
+- `fast-check` approved as a devDependency for property-based testing; installation deferred to the task phase.
+
+### Documents touched in this revision
+
+`requirements.md` (Requirement 4, 5, 12, new Requirement 21, Requirement 17, Requirement 20, Glossary), `design.md` (Tuning_Mapper, RF_Filter boundary policy, Task_Evaluators, Correctness Properties 1-2 rewritten and property 2a/21/22 added with renumbering, Testing Strategy, Doc_Set update plan §1), `docs/receiver-mvp-technical-review.md` (§6a added, §1/§13/§14 updated, §14a added), `docs/game-design/integration-contract.md` (§0a added, §3/§4/§4a/§9/§11/§14 updated), `docs/game-design/gameplay-flow.md` (§3, Task A/B/C tables, §6 play-time table), `docs/game-design/story-rewrite.md` (§5 total-time note), `docs/game-design/audio-cue-sheet.md` (§1, whistle leak row, §5), `docs/project-brief.md` (play time, dial mapping, MVP scope table, success criteria), `.kiro/steering/project-rules.md` (Project Identity, DSP correctness rules 6/10/11, stage mapping table), `docs/handoff.md` (Next task section), this file.
