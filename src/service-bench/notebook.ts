@@ -1,7 +1,7 @@
 const pages = [
   {
     title: "Receiver Architecture",
-    principle: "A loop picks up the radio signal. The RF filter selects a channel, the envelope detector recovers the modulation, and the audio filter shapes the output.",
+    principle: "The radio receives a mixture of signals. The RF filter selects a channel, the envelope detector recovers the modulation, and the audio filter shapes the output.",
     tip: "Follow the signal in order: Station search, Local RF spectrum, AM Waveform, Detector Output, then Audio Output.",
     advanced: "The established receiver uses a direct, tunable band-pass. The M1 design has no local oscillator or mixer.",
   },
@@ -12,16 +12,10 @@ const pages = [
     advanced: "Changing mode, loading a task preview or switching analyzer power clears Hold. The radio has its own power switch.",
   },
   {
-    title: "Antenna Alignment",
-    principle: "A loop’s orientation affects how strongly it couples to a signal. Turning it can improve reception or bring a station closer to a null.",
-    tip: "Drag the loop or turn its orientation knob. Use the arrow keys for small changes.",
-    advanced: "The receiver stores the angle. Antenna gain and SNR measurements arrive in P1.",
-  },
-  {
     title: "Signal and Noise",
-    principle: "Signal strength is the displayed level. Signal-to-noise ratio describes the desired signal relative to the noise around it.",
-    tip: "Compare the peak and the floor in Local RF spectrum as you rotate the loop.",
-    advanced: "Off-band static is rendered through the receiver. Signal strength and SNR are unavailable until the P1 antenna and noise model.",
+    principle: "A station appears as a peak above the noise floor. Signal-to-noise ratio describes the desired signal relative to the noise around it.",
+    tip: "In Local RF spectrum, compare a station’s peaks with the noise floor between stations.",
+    advanced: "Off-band static is rendered through the receiver. The CRT shows levels in dBFS; an SNR readout is unavailable in this preview.",
   },
   {
     title: "Frequency Tuning",
@@ -67,7 +61,7 @@ const pages = [
   },
   {
     title: "Engineer’s Reference",
-    principle: "The radio, antenna, service controls and CRT share one set of bench settings. Each developer task loads a named example for inspection.",
+    principle: "The radio, service controls and CRT share one receiver state. Debug previews show different parts of the story with the current settings.",
     tip: "Repeat a task on different displays. Switching Radio, Analyzer and Notebook tabs retains current settings.",
     advanced: "The bench plays P0 receiver renders. Debug previews change the scene without advancing a task.",
   },

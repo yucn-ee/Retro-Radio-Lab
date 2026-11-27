@@ -1,7 +1,11 @@
 import type { MeasurementMode } from "./measurements";
 
+export const storyBeatOrder = ["intro", "static", "listener", "storm", "wait", "farewell", "ending"] as const;
+type StoryBeat = typeof storyBeatOrder[number];
+
 export const benchTasks = {
   intro: {
+    beat: "intro",
     title: "Intro",
     chapter: "Prologue",
     objective: "Switch on Granddad’s radio at the bench.",
@@ -12,19 +16,9 @@ export const benchTasks = {
     present: false,
     mode: "rf-spectrum",
   },
-  antenna: {
-    title: "Static — Antenna Alignment",
-    chapter: "Stage 1 · Tune",
-    objective: "Turn the loop to set its angle. Signal and SNR measurements arrive in P1.",
-    shortObjective: "Set the loop angle · measurements in P1.",
-    suggestion: "Loop orientation",
-    controls: ["antenna"],
-    bobo: "An empty spot by the speaker. The voice is still buried in static.",
-    present: false,
-    mode: "rf-spectrum",
-  },
   tuning: {
-    title: "Static — Frequency Tuning",
+    beat: "static",
+    title: "Task B — Frequency Tuning",
     chapter: "Stage 1 · Tune",
     objective: "Sweep the AM dial until the stronger peak sits under the tuning marker.",
     shortObjective: "Tune to the stronger peak.",
@@ -35,6 +29,7 @@ export const benchTasks = {
     mode: "rf-filter",
   },
   listener: {
+    beat: "listener",
     title: "Listener",
     chapter: "Stage 1 · Tune",
     objective: "Keep the station in view and open Granddad’s notebook.",
@@ -46,7 +41,8 @@ export const benchTasks = {
     mode: "am-waveform",
   },
   filtering: {
-    title: "Storm — RF Filtering",
+    beat: "storm",
+    title: "Task C — RF Band-pass Filtering",
     chapter: "Stage 2 · Filter",
     objective: "Compare WIDE, MED and NARROW and watch the nearby peak drop.",
     shortObjective: "Compare the three bandwidths.",
@@ -57,7 +53,8 @@ export const benchTasks = {
     mode: "rf-filter",
   },
   detector: {
-    title: "Wait — Envelope Detector Calibration",
+    beat: "wait",
+    title: "Task D — Envelope Detector Calibration",
     chapter: "Stage 2 · Filter",
     objective: "Compare the M1 detector and post-chain traces. RC calibration arrives in P1.",
     shortObjective: "Inspect the M1 traces · RC in P1.",
@@ -68,7 +65,8 @@ export const benchTasks = {
     mode: "detector-output",
   },
   audio: {
-    title: "Wait — Audio Filtering",
+    beat: "wait",
+    title: "Task E — Audio Low-pass Filtering",
     chapter: "Stage 2 · Filter",
     objective: "Inspect the receiver’s playback waveform. Audio LPF calibration arrives in P1.",
     shortObjective: "Inspect the waveform · LPF in P1.",
@@ -79,6 +77,7 @@ export const benchTasks = {
     mode: "audio-output",
   },
   farewell: {
+    beat: "farewell",
     title: "Farewell",
     chapter: "Ending",
     objective: "Review the output. The farewell broadcast arrives in P1.",
@@ -90,6 +89,7 @@ export const benchTasks = {
     mode: "audio-output",
   },
   ending: {
+    beat: "ending",
     title: "Ending",
     chapter: "Ending",
     objective: "Inspect the receiver in standby and the space Bobo keeps on the bench.",
@@ -101,6 +101,7 @@ export const benchTasks = {
     mode: "rf-spectrum",
   },
 } as const satisfies Record<string, {
+  beat: StoryBeat;
   title: string;
   chapter: string;
   objective: string;

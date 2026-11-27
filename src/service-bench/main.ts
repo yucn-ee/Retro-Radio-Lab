@@ -4,16 +4,15 @@ import { mountIllustrations } from "../game-preview/illustrations";
 import { mountObjectiveHud } from "../game-preview/objective-hud";
 import { mountRadio } from "../game-preview/radio";
 import { getElement } from "../game-preview/dom";
-import { GAME_DIAL, RF_FILTER_TABLE, createReceiverState, type RfBandwidthSetting, type TaggedSeries } from "../receiver";
-import { assetLayout } from "./asset-layout";
-import { sameRFSettings, toggleHold, wrapAntennaAngle } from "./bench-state";
+import { GAME_DIAL, RF_FILTER_TABLE, createReceiverState, type RfBandwidthSetting } from "../receiver";
+import { sameRFSettings, toggleHold } from "./bench-state";
 import { mountBenchRotaries } from "./controls";
 import { createMeasurementFeed, type MeasurementDisplay, type MeasurementPublication } from "./measurement-feed";
 import { measurementModes, stationSearch, type MeasurementMode } from "./measurements";
 import { createBenchPlayback } from "./playback";
 import { readRadioSettings, setRadioSettings } from "./receiver-control-adapter";
 import { mountScope } from "./scope";
-import { benchTasks, taskOrder, type TaskId } from "./tasks";
+import { benchTasks, storyBeatOrder, taskOrder, type TaskId } from "./tasks";
 import { mountBenchViews } from "./views";
 import "../game-preview/styles.css";
 import "./styles.css";
@@ -47,9 +46,6 @@ const tuneDown = getElement<HTMLButtonElement>("tune-down");
 const tuneUp = getElement<HTMLButtonElement>("tune-up");
 const shortcutFrequency = getElement<HTMLOutputElement>("shortcut-frequency");
 const frequencyDial = getElement<HTMLButtonElement>("tune-scale");
-const loop = document.querySelector<SVGGElement>("#loop-rotor")!;
-const loopSignal = getElement("antenna-signal");
-const loopSnr = getElement("antenna-snr");
 const crt = getElement("crt");
 const crtMode = getElement("crt-mode");
 const crtState = getElement("crt-state");
@@ -91,7 +87,7 @@ for (const [bandwidth, { bandwidthHz }] of Object.entries(RF_FILTER_TABLE)) {
   const label = bandwidth === "medium" ? "Med" : bandwidth[0].toUpperCase() + bandwidth.slice(1);
   shortcutBandwidth.add(new Option(`${label} · ${bandwidthHz / 1000} kHz`, bandwidth));
 }
-progress.max = taskOrder.length - 1;
+progress.max = storyBeatOrder.length - 1;
 
 function commitMeasurement() {
   if (!receiver.get().power) return;
@@ -99,12 +95,7 @@ function commitMeasurement() {
   feed.request(receiver.get());
 }
 
-const rotaries = mountBenchRotaries((angle) => {
-  const antennaAngleDeg = wrapAntennaAngle(angle);
-  if (!Number.isFinite(antennaAngleDeg) || antennaAngleDeg === receiver.get().antennaAngleDeg) return false;
-  receiver.set({ antennaAngleDeg });
-  return true;
-});
+const paintRotaries = mountBenchRotaries();
 const objective = mountObjectiveHud(() => {});
 mountDeskNote(() => {});
 const bobo = mountBobo((greeted) => {
@@ -124,10 +115,6 @@ const radio = mountRadio({
   volumeDescription: "playback only",
 }, mountIllustrations({ positionSceneObjects: false }));
 
-function finishGestures() {
-  rotaries.finish();
-  radio.cancelGestures();
-}
 const highlighted = [...document.querySelectorAll<HTMLElement>("[data-control]")];
 
 function renderObjective() {
@@ -152,12 +139,12 @@ function renderTask() {
   reaction.textContent = task.bobo;
   speaker.textContent = task.present ? "Bobo" : "Inner voice";
   speaker.closest(".narration")!.setAttribute("data-speaker", task.present ? "bobo" : "inner");
-  const waiting = taskId === "detector" || taskId === "audio";
+  const waiting = task.beat === "wait";
   repair.hidden = waiting;
   progress.hidden = waiting;
-  progress.value = taskOrder.indexOf(taskId);
+  progress.value = storyBeatOrder.indexOf(task.beat);
   bobo.show(task.present ? ({
-    intro: undefined, antenna: undefined, tuning: "free", listener: "bobo",
+    intro: undefined, tuning: "free", listener: "bobo",
     filtering: "bobo", detector: "free", audio: "free", farewell: "broadcast", ending: "ending",
   } as const)[taskId] : undefined);
   const recommended: readonly string[] = task.controls;
@@ -171,10 +158,7 @@ function setPressed(button: HTMLButtonElement, value: boolean) {
 function render() {
   const settings = receiver.get();
   const live = currentPublication()?.result;
-  const formatReading = (reading: TaggedSeries<number> | null | undefined) =>
-    reading?.tag === "measured" ? `${reading.data.toFixed(1)} ${reading.unit}` : "P1";
   const currentFrequency = `${settings.tuningKhz} kHz`;
-  const [loopX, loopY] = assetLayout.indicators.loopPivotInViewBox;
   const isSearch = mode === "rf-spectrum";
   const publication = analyzerOn && settings.power ? held ?? measurements.publication : null;
 
@@ -191,10 +175,7 @@ function render() {
   tuneDown.disabled = !settings.power || settings.tuningKhz <= GAME_DIAL.min;
   tuneUp.disabled = !settings.power || settings.tuningKhz >= GAME_DIAL.max;
   shortcutFrequency.value = currentFrequency;
-  loop.setAttribute("transform", `rotate(${settings.antennaAngleDeg}, ${loopX}, ${loopY})`);
-  loopSignal.textContent = formatReading(live?.signalStrengthDb);
-  loopSnr.textContent = formatReading(live?.snrDb);
-  rotaries.paint(settings);
+  paintRotaries(settings);
 
   const frame = !analyzerOn ? null : mode === "rf-spectrum" ? stationSearch : publication?.frames[mode] ?? null;
   const status = !analyzerOn ? "off" : isSearch ? "guide" : held ? "hold"
@@ -262,7 +243,7 @@ receiver.subscribe((next) => {
 
 taskSelect.addEventListener("change", () => {
   if (!(taskSelect.value in benchTasks)) return;
-  finishGestures();
+  radio.cancelGestures();
   taskId = taskSelect.value as TaskId;
   mode = benchTasks[taskId].mode;
   held = null;
@@ -270,7 +251,7 @@ taskSelect.addEventListener("change", () => {
   render();
 });
 radioPower.addEventListener("click", () => {
-  finishGestures();
+  radio.cancelGestures();
   const cycle = ++powerCycle;
   if (receiver.get().power) {
     receiver.set({ power: false });
@@ -336,6 +317,6 @@ renderTask();
 mountBenchViews((compactFace) => {
   handset = compactFace;
   renderObjective();
-  finishGestures();
+  radio.cancelGestures();
   render();
 });

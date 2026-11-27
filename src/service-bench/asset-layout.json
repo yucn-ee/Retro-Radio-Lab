@@ -3,26 +3,14 @@
     "size": [1672, 941],
     "arrangement": "side-by-side",
     "parts": {
-      "antenna": [0.0328947, 0.6053587, 0.1088517, 0.2448007],
-      "receiver": [0.1566986, 0.4814028, 0.3337321, 0.3337321],
-      "analyzer": [0.5287081, 0.3675877, 0.3917464, 0.4315622],
-      "bobo": [0.4294258, 0.725727, 0.1363636, 0.2147619],
+      "receiver": [0.1363636, 0.4750266, 0.3343301, 0.3343301],
+      "analyzer": [0.5645933, 0.3719447, 0.3833732, 0.4223379],
+      "bobo": [0.4736842, 0.6673751, 0.0885167, 0.1394068],
       "notebook": [0.1501196, 0.7970244, 0.2559809, 0.1434644]
     },
     "boboHit": [0.11, 0.16, 0.74, 0.84]
   },
   "panels": {
-    "antenna": {
-      "standard": {
-        "size": [207, 262],
-        "parts": {
-          "loop": [0, 0, 1, 0.6],
-          "base": [0.05, 0.52, 0.89, 0.48],
-          "orientation": [0.11, 0.625, 0.8, 0.165],
-          "reception": [0.065, 0.855, 0.87, 0.135]
-        }
-      }
-    },
     "analyzer": {
       "standard": {
         "size": [1000, 620],
@@ -69,10 +57,6 @@
     }
   },
   "rotaries": {
-    "antennaDegrees": {
-      "pivot": [0.21, 0.5],
-      "stopDegrees": 150
-    },
     "detectorRcMs": {
       "pivot": [0.19, 0.52],
       "stopDegrees": 150
@@ -83,9 +67,7 @@
     }
   },
   "indicators": {
-    "analyzerPowerLamp": [0.1, 0.42, 0.075, 0.16],
-    "loopPivotInViewBox": [120, 81],
-    "loopViewBox": [0, 0, 240, 182]
+    "analyzerPowerLamp": [0.1, 0.42, 0.075, 0.16]
   },
   "reused": {
     "workshop": {
@@ -114,13 +96,6 @@
     }
   },
   "artLayers": [
-    {
-      "z": 0,
-      "file": "bench-loop-mount.png",
-      "part": "antenna",
-      "transparent": true,
-      "purpose": "Antenna foot, stem and base, registered to the entire antenna slot"
-    },
     {
       "z": 0,
       "file": "bench-analyzer-base.png",
@@ -162,13 +137,6 @@
       "part": "rotaries",
       "transparent": true,
       "purpose": "Reusable knob face with no direction mark"
-    },
-    {
-      "z": 4,
-      "file": "bench-loop-rotor.png",
-      "part": "antenna.loop",
-      "transparent": true,
-      "purpose": "Pivoted loop and direction indicator"
     },
     {
       "z": 5,

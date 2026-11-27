@@ -82,12 +82,10 @@
   width: var(--scene-width);
 }
 .bench-desk .bench-receiver,
-.bench-desk .analyzer-face,
-.bench-desk .antenna-face { isolation: isolate; }
+.bench-desk .analyzer-face { isolation: isolate; }
 .bench-room { z-index: -1; }
 .bench-desk { isolation: isolate; }
 
-.antenna-face { z-index: 1; }
 .analyzer-face { z-index: 2; }
 .bench-receiver { z-index: 3; }
 .bench #bobo { z-index: 4; aspect-ratio: 176 / 156; pointer-events: none; }
@@ -114,42 +112,6 @@
 
 .face, .service-strip, .crt { position: relative; }
 .bench [data-asset-part] { position: absolute; }
-.antenna-base {
-  display: grid;
-  align-content: start;
-  justify-items: center;
-  padding-top: .24rem;
-  border: 1px solid #816679;
-  border-radius: 18% 18% .55rem .55rem;
-  background: linear-gradient(#ccb0a9, #ddc2b3 47%, #b09096);
-  color: #49384d;
-  box-shadow: 0 .38rem .45rem #4b334d42, inset 0 .17rem 0 #ecddc5;
-  font: 700 clamp(.52rem, .95vw, .71rem) Nunito, sans-serif;
-  letter-spacing: .12em;
-}
-.loop-graphic {
-  z-index: 1;
-  cursor: grab;
-  touch-action: none;
-  -webkit-tap-highlight-color: transparent;
-}
-.loop-graphic[data-turning] { cursor: grabbing; }
-.loop-graphic svg { width: 100%; height: 100%; }
-.bench .antenna-face .rotary { z-index: 2; grid-template-columns: 46% minmax(0, 1fr); }
-.antenna-readings {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: .15rem;
-  margin: 0;
-  white-space: nowrap;
-  text-align: center;
-  color: #322637;
-}
-.antenna-readings div { border-radius: .25rem; background: #f4ddc8; }
-.antenna-readings dt { font: 800 .6rem/1.18 Nunito, sans-serif; }
-.antenna-readings dd { margin: 0; font: 700 clamp(.72rem, 1.02vw, .92rem)/1.12 var(--mono); }
-.bench .antenna-face .rotary-value { color: #322637; font-size: clamp(.93rem, 1.2vw, 1.15rem); }
-
 .analyzer-face {
   border-radius: 5.6% / 8%;
   background: #ab8f9a;
@@ -400,7 +362,6 @@
   .bench .bench-room { position: fixed; z-index: -1; width: 100vw; height: 100svh; }
   .bench [data-scene-part] { position: relative; inset: auto; width: 100%; }
   .bench #workshop-notebook { display: none; }
-  .bench .antenna-face { width: clamp(7.568rem, 35.2vw, 9.24rem); margin: 0 0 -.4rem min(10vw, 4rem); }
   .bench .bench-receiver { width: 90%; margin-inline: auto; }
   .bench .analyzer-face { width: 93%; margin-inline: auto; }
   .bench .bench-filter-shortcuts { display: flex; justify-content: end; gap: .22rem; }
@@ -419,6 +380,8 @@
 @media (max-width: 680px) {
   .bench .bench-header { min-block-size: 10rem; justify-content: space-between; }
   .bench .bench-room { height: calc(100svh - 6.1rem); }
+  /* On taller handsets, align the receiver with the painted tabletop. */
+  .bench #radio-panel { padding-block-start: clamp(0px, calc(73svh - 45vw - 18.2rem), 10rem); }
   .bench #objective-text { font-size: 1rem; }
   .bench .bench-desk { margin-block-end: .25rem; }
   .bench-footer { margin-block-start: .3rem; }

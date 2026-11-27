@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createReceiverState, emptyReceptionMetrics, type RenderResult, type TaggedSeries } from "../../src/receiver";
-import { detectorScale, sameRFSettings, toggleHold, wrapAntennaAngle } from "../../src/service-bench/bench-state";
+import { detectorScale, sameRFSettings, toggleHold } from "../../src/service-bench/bench-state";
 import { createMeasurementFeed, type MeasurementDisplay } from "../../src/service-bench/measurement-feed";
 import { receiverFrames, stationSearch } from "../../src/service-bench/measurements";
 import { readRadioSettings, setRadioSettings } from "../../src/service-bench/receiver-control-adapter";
-import { benchTasks, taskOrder } from "../../src/service-bench/tasks";
+import { benchTasks, storyBeatOrder, taskOrder } from "../../src/service-bench/tasks";
 
 const scheduler = vi.hoisted(() => {
   const results = new Set<(result: RenderResult) => void>();
@@ -66,10 +66,16 @@ describe("service bench receiver integration", () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => feed?.clear());
 
-  it("leaves all nine Debug preview choices available as presentation-only data", () => {
+  it("previews the four MVP engineering tasks across the original seven beats", () => {
     expect(taskOrder.map((task) => benchTasks[task].mode)).toEqual([
-      "rf-spectrum", "rf-spectrum", "rf-filter", "am-waveform", "rf-filter",
+      "rf-spectrum", "rf-filter", "am-waveform", "rf-filter",
       "detector-output", "audio-output", "audio-output", "rf-spectrum",
+    ]);
+    expect([...new Set(taskOrder.map((task) => benchTasks[task].beat))]).toEqual(storyBeatOrder);
+    const engineering = taskOrder.map((task) => benchTasks[task].title).filter((title) => title.startsWith("Task "));
+    expect(engineering).toEqual([
+      "Task B — Frequency Tuning", "Task C — RF Band-pass Filtering",
+      "Task D — Envelope Detector Calibration", "Task E — Audio Low-pass Filtering",
     ]);
     expect(benchTasks.detector.objective).toContain("RC calibration arrives in P1");
   });
@@ -89,9 +95,7 @@ describe("service bench receiver integration", () => {
     expect(sameRFSettings(before, store.get())).toBe(false);
   });
 
-  it("keeps the physical orientation wrap and the RC artwork's logarithmic calibration", () => {
-    expect(wrapAntennaAngle(-1)).toBe(179);
-    expect(wrapAntennaAngle(180)).toBe(0);
+  it("keeps the RC artwork's logarithmic calibration", () => {
     expect(detectorScale.fromFraction(0)).toBe(20);
     expect(detectorScale.fromFraction(.5)).toBe(200);
     expect(detectorScale.fromFraction(1)).toBe(2000);

@@ -49,7 +49,7 @@
             <div class="bench-debug-content" id="bench-debug-content">
               <label for="task-select">Task preview</label>
               <select id="task-select" aria-describedby="task-help"></select>
-              <p id="task-help">Selection loads sample settings.</p>
+              <p id="task-help">Previews a story moment with the current receiver settings.</p>
             </div>
           </details>
         </nav>
@@ -67,29 +67,6 @@
         </svg>
 
         <div id="radio-panel">
-          <section class="face antenna-face" aria-labelledby="antenna-title" data-scene-part="antenna" data-asset-panel="antenna">
-            <h2 id="antenna-title" class="visually-hidden">AM loop antenna</h2>
-            <div class="loop-graphic" id="loop-graphic" data-asset-part="loop" aria-hidden="true">
-              <svg viewBox="0 0 240 182" fill="none">
-                <ellipse cx="120" cy="166" rx="88" ry="10" fill="#4d3c5038"/>
-                <path d="M104 146h32l14 16H90z" fill="#aa8c88" stroke="#5b485b" stroke-width="3"/>
-                <path d="M120 103v45" stroke="#5b485b" stroke-width="7"/>
-                <g id="loop-rotor">
-                  <ellipse cx="120" cy="81" rx="58" ry="29" stroke="#4d3d52" stroke-width="6"/>
-                  <ellipse cx="120" cy="81" rx="49" ry="21" stroke="#d5ae93" stroke-width="2.5"/>
-                  <path d="M120 81V35m-5 7 5-7 5 7" stroke="#9a504c" stroke-width="3"/>
-                  <circle cx="120" cy="81" r="4" fill="#513f57"/>
-                </g>
-              </svg>
-            </div>
-            <div class="antenna-base" data-asset-part="base" aria-hidden="true">AM LOOP</div>
-            <div class="rotary rotary-inline" data-asset-part="orientation" data-rotary="antennaAngleDeg" data-control="antenna"></div>
-            <dl class="antenna-readings" data-asset-part="reception" aria-label="Signal strength and SNR unavailable until P1" title="Signal and SNR measurements require P1">
-              <div><dt>Signal strength</dt><dd id="antenna-signal"></dd></div>
-              <div><dt>SNR</dt><dd id="antenna-snr"></dd></div>
-            </dl>
-          </section>
-
           <section class="bench-receiver" id="radio" data-scene-part="receiver" aria-labelledby="radio-title">
             <h2 class="visually-hidden" id="radio-title">AM receiver</h2>
             <svg class="radio-art" viewBox="0 0 1672 941" role="img" aria-label="Illustrated AM receiver">
@@ -191,7 +168,7 @@
         <div class="bench-status">
           <span class="mock-label" id="bench-audio-status" role="status">P0 · Receiver standby</span>
           <div class="repair" id="repair">
-            <progress id="repair-progress" value="0" max="8" aria-label="Preview repair progress"></progress>
+            <progress id="repair-progress" value="0" max="8" aria-label="Story preview position"></progress>
           </div>
         </div>
       </footer>
