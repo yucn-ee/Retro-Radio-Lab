@@ -1,11 +1,13 @@
 import { mountBobo } from "../game-preview/bobo";
 import { mountDeskNote } from "../game-preview/desk-note";
+import serviceBenchBackground from "../game-preview/assets/service-bench/service-bench-bg.png";
 import { mountIllustrations } from "../game-preview/illustrations";
 import { mountObjectiveHud } from "../game-preview/objective-hud";
 import { mountRadio } from "../game-preview/radio";
 import { getElement } from "../game-preview/dom";
 import { GAME_DIAL, RF_FILTER_TABLE, createReceiverState, type RfBandwidthSetting } from "../receiver";
 import { sameRFSettings, toggleHold } from "./bench-state";
+import { mountAnalyzerArt } from "./analyzer-art";
 import { mountBenchRotaries } from "./controls";
 import { createMeasurementFeed, type MeasurementDisplay, type MeasurementPublication } from "./measurement-feed";
 import { measurementModes, stationSearch, type MeasurementMode } from "./measurements";
@@ -96,6 +98,7 @@ function commitMeasurement() {
 }
 
 const paintRotaries = mountBenchRotaries();
+mountAnalyzerArt();
 const objective = mountObjectiveHud(() => {});
 mountDeskNote(() => {});
 const bobo = mountBobo((greeted) => {
@@ -113,7 +116,7 @@ const radio = mountRadio({
     };
   },
   volumeDescription: "playback only",
-}, mountIllustrations({ positionSceneObjects: false }));
+}, mountIllustrations({ positionSceneObjects: false, workshopBackground: serviceBenchBackground }));
 
 const highlighted = [...document.querySelectorAll<HTMLElement>("[data-control]")];
 

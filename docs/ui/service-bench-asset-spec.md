@@ -2,87 +2,50 @@
 
 Open `/service-bench.html` from Vite. The competition MVP uses **A · Side by side** with the illustrated receiver and the Vintage Service Analyzer. The **Debug** menu previews Tasks B–E within the original seven story beats. Tasks D and E share the Wait beat. Preview position reflects the selected beat.
 
-The existing workshop painting, illustrated receiver, Bobo, notebook and UI styles supply the scene. The analyzer uses the current placeholder artwork. The original antenna front view remains in the art archive. The analyzer uses one cabinet with a separate service bay on its face. The CRT displays the integrated P0 receiver output. The position marker is hidden during both Wait previews. The dedicated Service Bench background is pending. The available Workshop paintings and their notebook registration supply the interim backdrop.
+The dedicated Service Bench backdrop and illustrated analyzer are loaded on the bench page. The original Workshop keeps its paintings. The compact analyzer keeps its previous face and controls. Original PNGs are stored under `src/game-preview/assets/service-bench/`.
 
 ## Coordinate system and composition
 
-[asset-layout.json](../../src/service-bench/asset-layout.json) is the machine-readable layout used by the scene. Each `[x, y, w, h]` rectangle is normalized to the top-left origin of its named parent. Multiply x and w by the parent width, and y and h by the parent height. Sketches and exports may use the 1× sizes below or uniform whole-frame multiples. Leave transparent registration margins in place. The front views label both the native device canvases and their parts in native pixels. [Standard analyzer](diagrams/service-analyzer-front.svg) · [Compact analyzer](diagrams/service-analyzer-compact-front.svg)
+[asset-layout.json](../../src/service-bench/asset-layout.json) is the machine-readable layout used by the scene. Each `[x, y, w, h]` rectangle is normalized to the top-left origin of its named parent. Multiply x and w by the parent width, and y and h by the parent height. Sketches and exports may use the 1× sizes below or uniform whole-frame multiples. Leave transparent registration margins in place. The [original standard wireframe](diagrams/service-analyzer-front.svg) records the prototype. The [compact wireframe](diagrams/service-analyzer-compact-front.svg) still describes the compact face.
 
-### Painted tabletop cleanup handoff
+### Workbench registration
 
-The tools and their shadows are painted into both `workshop_bg2.png` and `workshop_bg.png`. The following regions use approximate pixel bounds `[left, top]–[right, bottom]` on the 1672 × 941 shared scene. Desktop source art is 1670 × 941. Its fit adds a one-pixel horizontal inset. Retouch the listed objects and their contact shadows locally while matching the neighboring tabletop grain and light.
-
-| Painted item | Location | Approximate region |
-| --- | --- | --- |
-| Loose screw and two nuts | Immediately to the right of the pencil | `[775, 774]–[922, 858]` |
-| White wire coil | In front of the small parts tray | `[1162, 765]–[1312, 840]` |
-| Red-handled pliers | Right side of the desk | `[1315, 700]–[1591, 806]` |
-| Purple-handled screwdriver | Front right edge of the desk | `[1278, 814]–[1518, 873]` |
-
-Preserve the painted notebook, pencil, left tool cup and the small parts tray as the remaining working props. Preserve the desk edge, lamp and light cone, window, wall and painted palette. These rectangles mark the pending retouch. The preview references the two source paintings directly.
-
-### MVP widescreen layout
-
-The widescreen desk uses the **1672 × 941** workshop projection. The following rectangles are design pixels rounded to the nearest pixel. The JSON records their normalized values.
+The desk uses the native **1670 × 942** background. Boxes below are in scene pixels and use a top-left origin.
 
 | Object | Scene box [x, y, w, h] |
 | --- | --- |
-| Illustrated receiver | [228, 447, 559, 315] |
-| Analyzer | [944, 350, 641, 397] |
-| Bobo slot | [792, 628, 148, 131] |
-| Painted notebook hotspot | [251, 750, 428, 135] |
+| Illustrated receiver | [215, 454, 569, 320] |
+| Analyzer | [927, 363, 644, 399] |
+| Bobo slot | [791, 690, 130, 115] |
+| Painted notebook hotspot | [59, 747, 426, 141] |
 
-The receiver’s painted feet meet the tabletop at design y≈746 and the analyzer’s lower edge sits at y≈747. The silhouettes leave a 157 px gap for Bobo. The sprite’s bottom anchor sits in front of the devices, with a separate pointer zone of `[.11, .16, .74, .84]` relative to its slot. The notebook polygon retains its registration to the existing painting. Measure it again when the dedicated Service Bench background arrives. The objective, dialogue and Debug controls occupy independent UI layers.
+The receiver’s painted feet and the analyzer’s visible lower edge meet the tabletop near y=757. Bobo’s pose slot is registered in the gap between the two cabinets. The notebook polygon follows the painted pages and cover, excluding the pencil. Positions share the background’s scene coordinates on the desktop. At **1199 CSS px and below** the Radio, Analyzer and Notebook tabs remain. At **680 CSS px and below** the analyzer uses the existing **720 × 700** compact face. The new background crops proportionally on the compact views.
 
-At **1199 CSS px and below**, the **Radio, Analyzer and Notebook** tabs use the same receiver state. The receiver occupies 90% and the analyzer 93% of the tab’s available width. Bobo has a separate space below each device view. At **680 CSS px and below**, the analyzer uses the compact face. The workshop background uses the handset image at **620 CSS px and below**. Keep at least 44 CSS px for handset controls and shortcuts. The painted filter keys use their original registration, with touch shortcuts below the radio.
+### Standard analyzer registration
 
-## Single analyzer cabinet
+The original **1593 × 987** analyzer PNG supplies the cabinet, glass, control recesses and service bay. The main openings are measured as follows.
 
-| Profile | Recommended 1× face | CRT normalized [x, y, w, h] | CRT design pixels [x, y, w, h] |
-| --- | --- | --- | --- |
-| Standard | 1000 × 620, 50:31 | [.041, .108, .918, .550] | [41, 66.96, 918, 341] |
-| Compact | 720 × 700, 36:35 | [.032, .087, .936, .480] | [23.04, 60.9, 673.92, 336] |
+| Part | Native box [x, y, w, h] |
+| --- | --- |
+| Instrument name | [98, 103, 1370, 59] |
+| CRT glass | [94, 184, 1407, 437] |
+| Power | [94, 659, 236, 98] |
+| Compare | [356, 659, 225, 98] |
+| Hold | [606, 659, 225, 98] |
+| Mode selector | [874, 665, 615, 83] |
+| Service bay | [94, 786, 1410, 119] |
 
-| Bank or control | Standard [x, y, w, h] | Compact [x, y, w, h] |
-| --- | --- | --- |
-| Instrument name | [.055, .030, .880, .065] | [.055, .022, .880, .052] |
-| Power and state lamp | [.047, .695, .151, .108] | [.040, .587, .280, .124] |
-| Compare | [.216, .695, .151, .108] | [.360, .587, .280, .124] |
-| Hold | [.385, .695, .151, .108] | [.680, .587, .280, .124] |
-| Mode Select label and selector | [.568, .665, .379, .134] | [.040, .729, .920, .110] |
-| Lower service bay | [.047, .846, .900, .114] | [.040, .874, .920, .108] |
-
-Detector RC has the bounds `[.025, 0, .450, 1]` in the lower bay and Audio LPF has `[.510, 0, .460, 1]`. Both knob pivots are `[.19, .52]` within their respective control bounds. Keep the service bay recess and engraved bank heading on the case art. Keep the cap marker, focus target, numeric value and state overlays separate. The power lamp occupies `[.10, .42, .075, .16]` within the power key. The key and lamp remain within the same control rectangle.
-
-The CRT header is `[.040, .039, .920, .145]` in the opening. Canvas fills `[0, .184, 1, .690]` and the legend occupies `[.040, .875, .920, .115]`. Inside Canvas, the nominal trace rectangle is `[.120, .140, .825, .640]`. Measured tick labels can widen the gutters on narrow displays. Clip trace strokes, comparison tint and tuning markers to the measured plot. Keep the CRT opening free of art that obscures the axes or traces. The axis font is 12 CSS px below 395 CSS px of canvas width and 14 CSS px otherwise. At 360 CSS px of viewport width or less, the legend uses shorter swatches and tighter gaps to keep the trace names visible. Backing-store dimensions follow the screen's CSS size and device pixel ratio.
-
-### Mode select decision
-
-The final front reserves one selector in the existing Mode Select rectangle. The native select exposes all five named modes for touch and keyboard. Annotated artwork should leave its face open.
-
-- A five-button bank needs at least 236 CSS px for five 44 px touch targets and four 4 px gaps. The compact face has about 313 px of total mode width at 390 px viewport width. It could fit numbered or short labels across the full row. The desktop mode zone is about 203 px at 1366 px viewport width, so a shared single-row bank would need new space or another row.
-- A five-detent rotary can share the same mode state and a 44–58 px cap. Its cap could fit in the current row, but five distinct labels, a readable pointer arc and space to grip or tap it would require more vertical room or moving the labels. The compact mode zone is about 36 CSS px of allocated height.
-- The dropdown remains in the frozen layout. Its face is a dynamic layer and is drawn over the cabinet. Any physical alternative can be evaluated separately if the final cabinet geometry changes.
+The calibrated RC and LPF axes on the cabinet are `(277.5, 844)` and `(925.5, 844)`. The CRT header, transparent Canvas and trace legend occupy independent regions within the glass. The existing axes, frequency mapping, waveform data, readouts, HOLD and COMPARE remain tied to P0. The mode selector is still a native select.
 
 ## Receiver and Bobo
 
-- **New rotary caps** can use 192 × 192 transparent canvases. The cap and its marker share a center. The assembled knobs use −150° through +150°, with zero pointing up and clockwise motion positive. Keep the rotation center inside the associated input target independently of the label.
+- **Rotary caps** use the real 1254 × 1254 sources with one square registration crop `[151, 167, 931, 931]` and center `(616.5, 632.5)`. The marker rotates around that center; the cap itself stays fixed. The assembled knobs use −150° through +150°, with zero pointing up and clockwise motion positive. Keep the rotation center inside the associated input target independently of the label.
 - **AM receiver** uses the original 1670 × 942 `radio_static.png` fitted uniformly to the game's 1672 × 941 viewBox. All original PNG overlays, crop boxes, hotspot positions and pivots are used directly by [illustrations.ts](../../src/game-preview/illustrations.ts). The dial travels from x=819 to x=1433 in the receiver artwork. The native tuning pivot is (1188.5, 626), volume is (1460.5, 657), and signal is (468.4, 739). The receiver uses the game's ±150° tuning, ±74° volume, and ±44° signal arcs with the original marker calibration. Its selected filter, pressed power and Tuned images use the measured native boxes in the same module.
 - **Bobo** uses the game's registered sprite set and 176 × 156 pose slot. Scale the whole slot and retain the sprite anchors and transparent crop margins via [bobo.ts](../../src/game-preview/bobo.ts). Render the sprite in front of the furniture and outside equipment and notebook hit targets.
 
-## Exports and stacking
+## Layer order
 
-At scene level, render the existing room first, then analyzer, receiver, the notebook hotspot and Bobo. Ground each device with a separate soft shadow at its contact point. The receiver shadow sits beneath the painted feet and the analyzer shadow beneath the enclosure. Keep dialogue and the objective in their own foreground layers. For each device, the following order is bottom to top. File names are proposals for later illustration work.
-
-| Order | Files | Export and usage |
-| --- | --- | --- |
-| 0 | `bench-analyzer-base.png`, `bench-analyzer-compact-base.png` | Transparent outside each silhouette. Include fixed seams, bevels, feet and the analyzer service bay. |
-| 1 | `bench-crt-glass.png` | Optional backing tint. Transparent outside the CRT footprint. |
-| 2 | Canvas and DOM | CRT header, readouts, axes, traces, markers and legend. |
-| 3 | `bench-crt-bezel.png` | Optional bezel with fully transparent screen opening and outer edge. |
-| 4 | `bench-knob-cap.png` | Fixed knob caps with transparent registration margins. |
-| 5 | `bench-knob-marker.png`, `bench-key-up.png`, `bench-key-pressed.png`, `bench-power-lamp.png` | Transparent overlays. Align active and default states to the same rectangle. A 144 × 96 button export and 64 × 64 lamp export are adequate at 1×. |
-| 6 | HTML labels, values, focus and hit targets | Interactive layer. The artwork below it does not intercept pointer input. |
+The bench renders the backdrop, devices, notebook hotspot, Bobo and foreground dialogue. The analyzer draws its original cabinet PNG beneath the transparent CRT and interactive elements. Power, Compare and Hold share a `[113, 161, 1548, 564]` crop on their 1774 × 887 originals. CSS swaps the two images in that fixed crop for pointer presses and `aria-pressed` states. The original PNG bytes and alpha channels are retained.
 
 ## P0 receiver preview
 

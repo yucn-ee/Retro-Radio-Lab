@@ -41,10 +41,27 @@ export function applyAssetLayout(compact: boolean) {
     const variant = (compact && variants.compact) || variants.standard;
     element.style.aspectRatio = variant.size.join(" / ");
     placeChildren(element, variant.parts);
+    element.toggleAttribute("data-illustrated", !compact);
   }
 
+  const outline = assetLayout.scene.notebookOutline.map(([x, y]) => `${100 * x}% ${100 * y}%`);
+  document.querySelector<HTMLElement>(".notebook-hit")!.style.clipPath = `polygon(${outline.join(", ")})`;
+
   placeChildren(document.querySelector<HTMLElement>("#crt")!, assetLayout.screen);
-  placeChildren(document.querySelector<HTMLElement>(".service-strip")!, assetLayout.service);
+  const serviceBay = document.querySelector<HTMLElement>(".service-strip")!;
+  placeChildren(serviceBay, compact ? assetLayout.service : assetLayout.illustratedService);
+  const { size: [width, height], parts: { service: [x, y, w, h] } } = assetLayout.panels.analyzer.standard;
+  for (const [part, [px, py]] of Object.entries(assetLayout.analyzerSprites.pivots)) {
+    const control = serviceBay.querySelector<HTMLElement>(`[data-asset-part="${part}"]`)!;
+    if (compact) {
+      control.style.removeProperty("--art-pivot-x");
+      control.style.removeProperty("--art-pivot-y");
+      continue;
+    }
+    const [left, top, spanX, spanY] = assetLayout.illustratedService[part as keyof typeof assetLayout.illustratedService];
+    control.style.setProperty("--art-pivot-x", `${100 * ((px / width - x) / w - left) / spanX}%`);
+    control.style.setProperty("--art-pivot-y", `${100 * ((py / height - y) / h - top) / spanY}%`);
+  }
   place(document.querySelector<HTMLElement>(".power-lamp")!, assetLayout.indicators.analyzerPowerLamp);
   place(document.querySelector<HTMLElement>(".bench-bobo-hit")!, assetLayout.scene.boboHit);
 }

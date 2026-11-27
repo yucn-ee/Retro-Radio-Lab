@@ -66,15 +66,19 @@ function rotate(element: SVGGElement, degrees: number, [x, y]: readonly [number,
   element.setAttribute("transform", `rotate(${degrees} ${x} ${y})`);
 }
 
-export function mountIllustrations({ positionSceneObjects = true } = {}) {
+export function mountIllustrations({ positionSceneObjects = true, workshopBackground }: { positionSceneObjects?: boolean; workshopBackground?: string } = {}) {
   const workshopArt = document.querySelector<SVGImageElement>("#workshop-art");
   if (!workshopArt) throw new Error("Game preview is missing #workshop-art");
   const mobileWorkshop = window.matchMedia("(max-width: 620px)");
-  const updateWorkshopBackground = () => {
-    workshopArt.setAttribute("href", mobileWorkshop.matches ? workshopMobileUrl : workshopDesktopUrl);
-  };
-  updateWorkshopBackground();
-  mobileWorkshop.addEventListener("change", updateWorkshopBackground);
+  if (workshopBackground) {
+    workshopArt.setAttribute("href", workshopBackground);
+  } else {
+    const updateWorkshopBackground = () => {
+      workshopArt.setAttribute("href", mobileWorkshop.matches ? workshopMobileUrl : workshopDesktopUrl);
+    };
+    updateWorkshopBackground();
+    mobileWorkshop.addEventListener("change", updateWorkshopBackground);
+  }
   const artwork = document.querySelector<SVGSymbolElement>("#receiver-artwork");
   if (!artwork) throw new Error("Game preview is missing #receiver-artwork");
   svg("image", { href: receiverUrl, width: receiver[0], height: receiver[1] }, artwork);
