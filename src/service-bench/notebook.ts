@@ -79,6 +79,17 @@ export function mountNotebook() {
   const pageNumber = document.querySelector<HTMLElement>("#notebook-page-number")!;
   const previous = document.querySelector<HTMLButtonElement>("#notebook-previous")!;
   const next = document.querySelector<HTMLButtonElement>("#notebook-next")!;
+  const recording = document.createElement("button");
+  recording.type = "button";
+  recording.className = "ui-button";
+  recording.setAttribute("aria-haspopup", "dialog");
+  recording.textContent = "View Granddad’s recording photograph";
+  details.after(recording);
+  let player: Promise<ReturnType<typeof import("../storybook/player").mountStorybook>> | undefined;
+  recording.addEventListener("click", async () => {
+    player ??= import("../storybook/player").then(({ mountStorybook }) => mountStorybook());
+    await (await player).openRecordingPhoto();
+  });
   let current = 0;
 
   const topicButtons = pages.map((page, index) => {
@@ -100,6 +111,7 @@ export function mountNotebook() {
     tip.textContent = page.tip;
     advanced.textContent = page.advanced;
     details.open = false;
+    recording.hidden = page.title !== "Engineer’s Reference";
     pageNumber.textContent = `${index + 1} / ${pages.length}`;
     select.value = String(index);
     for (let i = 0; i < topicButtons.length; i += 1) {

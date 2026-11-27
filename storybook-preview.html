@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Storybook Preview · Ghosts in the Frequency</title>
+  </head>
+  <body class="storybook-preview">
+    <main class="storybook-cover">
+      <header>
+        <p class="storybook-kicker">Retro Radio Lab · Development preview</p>
+        <h1>Ghosts in the<br>Frequency</h1>
+        <p class="storybook-cover-copy">Read six illustrations from Bobo’s story.</p>
+        <button class="storybook-start" type="button" id="read-storybook">Read the storybook <span aria-hidden="true">→</span></button>
+      </header>
+      <section class="storybook-contents" aria-labelledby="contents-title">
+        <h2 id="contents-title">Illustrations</h2>
+        <ol id="storybook-scenes"></ol>
+        <button type="button" id="recording-photo" aria-haspopup="dialog">Granddad’s notebook <span aria-hidden="true">↗</span></button>
+      </section>
+    </main>
+    <script type="module" src="/src/storybook/preview.ts"></script>
+  </body>
+</html>
