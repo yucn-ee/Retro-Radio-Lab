@@ -5,7 +5,7 @@ import "./player.css";
 
 type Cutscene = ReturnType<typeof resolveCutscene>;
 
-export function mountStorybook({ assetAudio = false } = {}) {
+export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?: boolean; stormDock?: HTMLElement } = {}) {
   const dialog = document.createElement("dialog");
   dialog.className = "storybook-player";
   dialog.innerHTML = `
@@ -40,7 +40,7 @@ export function mountStorybook({ assetAudio = false } = {}) {
         </div>
         <div class="storybook-turn">
           <button type="button" data-skip>Skip scene</button>
-          <button type="button" data-continue autofocus>Continue</button>
+          <button type="button" data-continue>Continue</button>
         </div>
       </footer>
     </section>`;
@@ -147,6 +147,11 @@ export function mountStorybook({ assetAudio = false } = {}) {
       return pending!.promise;
     }
 
+    const dock = !photo && scene.id === "ill3" ? stormDock : undefined;
+    if (dialog.parentElement !== (dock ?? document.body)) {
+      if (dialog.open) dialog.close();
+      (dock ?? document.body).append(dialog);
+    }
     pending?.resolve("interrupted");
     let resolve!: (outcome: CutsceneOutcome) => void;
     const promise = new Promise<CutsceneOutcome>((complete) => { resolve = complete; });
@@ -166,8 +171,16 @@ export function mountStorybook({ assetAudio = false } = {}) {
     } else image.removeAttribute("src");
 
     paint(false);
-    if (!dialog.open) dialog.showModal();
-    next.focus();
+    if (dock) {
+      const origin = document.activeElement;
+      const pageOffset = window.scrollY;
+      if (!dialog.open) dialog.show();
+      if (origin instanceof HTMLElement && !dialog.contains(origin)) origin.focus({ preventScroll: true });
+      window.scrollTo(0, pageOffset);
+    } else {
+      if (!dialog.open) dialog.showModal();
+      next.focus();
+    }
     return promise;
   }
 
@@ -178,10 +191,19 @@ export function mountStorybook({ assetAudio = false } = {}) {
     event.preventDefault();
     finish(active?.photo ? "finished" : "skipped");
   });
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && dialog.parentElement === stormDock) {
+      event.preventDefault();
+      finish("skipped");
+    }
+  });
 
   return {
     showCutscene: (request: CutsceneRequest) => open(resolveCutscene(request), false),
     openRecordingPhoto: () => open({ scene: photoScene, index: 0 }, true),
+    updateStormCut: () => !active?.photo && active?.scene.id === "ill3" && dialog.open
+      ? open(resolveCutscene({ id: "ill3", captionId: "cap.ill3.cut", mode: "storm-cut" }), false) : undefined,
+    focusStorm() { if (dialog.open && dialog.parentElement === stormDock) next.focus(); },
     dismiss: () => finish("interrupted"),
   };
 }

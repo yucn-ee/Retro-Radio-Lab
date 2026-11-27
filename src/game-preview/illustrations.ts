@@ -66,19 +66,24 @@ function rotate(element: SVGGElement, degrees: number, [x, y]: readonly [number,
   element.setAttribute("transform", `rotate(${degrees} ${x} ${y})`);
 }
 
-export function mountIllustrations({ positionSceneObjects = true, workshopBackground }: { positionSceneObjects?: boolean; workshopBackground?: string } = {}) {
-  const workshopArt = document.querySelector<SVGImageElement>("#workshop-art");
+export function mountWorkshopArtwork({ imageId = "workshop-art", notebookId = "workshop-notebook", boboId = "bobo" } = {}) {
+  const workshopArt = document.querySelector<SVGImageElement>(`#${imageId}`);
   if (!workshopArt) throw new Error("Game preview is missing #workshop-art");
   const mobileWorkshop = window.matchMedia("(max-width: 620px)");
+  const updateWorkshopBackground = () => {
+    workshopArt.setAttribute("href", mobileWorkshop.matches ? workshopMobileUrl : workshopDesktopUrl);
+  };
+  updateWorkshopBackground();
+  mobileWorkshop.addEventListener("change", updateWorkshopBackground);
+  setHotspot("inspect-radio", [552, 429, 576, 302], false);
+  setHotspot(notebookId, [251, 750, 428, 135], false);
+  setHotspot(boboId, [326, 547, 226, 200], false);
+}
+
+export function mountIllustrations({ positionSceneObjects = true, workshopBackground }: { positionSceneObjects?: boolean; workshopBackground?: string } = {}) {
   if (workshopBackground) {
-    workshopArt.setAttribute("href", workshopBackground);
-  } else {
-    const updateWorkshopBackground = () => {
-      workshopArt.setAttribute("href", mobileWorkshop.matches ? workshopMobileUrl : workshopDesktopUrl);
-    };
-    updateWorkshopBackground();
-    mobileWorkshop.addEventListener("change", updateWorkshopBackground);
-  }
+    document.querySelector<SVGImageElement>("#workshop-art")!.setAttribute("href", workshopBackground);
+  } else if (positionSceneObjects) mountWorkshopArtwork();
   const artwork = document.querySelector<SVGSymbolElement>("#receiver-artwork");
   if (!artwork) throw new Error("Game preview is missing #receiver-artwork");
   svg("image", { href: receiverUrl, width: receiver[0], height: receiver[1] }, artwork);
@@ -115,12 +120,6 @@ export function mountIllustrations({ positionSceneObjects = true, workshopBackgr
   const tuned = sprite(artwork, tunedOnUrl, [1263, 1245], [475, 487, 305, 302], [609, 637, 39, 39]);
   tuned.id = "art-tuned";
 
-  if (positionSceneObjects) {
-    // Scene objects share the background's design coordinates.
-    setHotspot("inspect-radio", [552, 429, 576, 302], false);
-    setHotspot("workshop-notebook", [251, 750, 428, 135], false);
-    setHotspot("bobo", [326, 547, 226, 200], false);
-  }
   setHotspot("receiver-power", [146, 596, 128, 131]);
   setHotspot("tune-scale", [scaleLeft, 247, scaleRight - scaleLeft, 149]);
   setHotspot("dial", [1059, 495, 259, 262]);

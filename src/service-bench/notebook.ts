@@ -67,7 +67,10 @@ const pages = [
   },
 ] as const;
 
-export function mountNotebook() {
+export function mountNotebook({ openRecordingPhoto, openedNotebookPage }: {
+  openRecordingPhoto?: () => void;
+  openedNotebookPage?: (page: string) => void;
+} = {}) {
   const reader = document.querySelector<HTMLElement>("#notebook-reader")!;
   const select = document.querySelector<HTMLSelectElement>("#notebook-topic")!;
   const topics = document.querySelector<HTMLElement>("#notebook-topics")!;
@@ -87,6 +90,7 @@ export function mountNotebook() {
   details.after(recording);
   let player: Promise<ReturnType<typeof import("../storybook/player").mountStorybook>> | undefined;
   recording.addEventListener("click", async () => {
+    if (openRecordingPhoto) return openRecordingPhoto();
     player ??= import("../storybook/player").then(({ mountStorybook }) => mountStorybook());
     await (await player).openRecordingPhoto();
   });
@@ -102,7 +106,7 @@ export function mountNotebook() {
     return button;
   });
 
-  function show(index: number) {
+  function show(index: number, notify = true) {
     const page = pages[index];
     if (!page) return;
     current = index;
@@ -124,12 +128,18 @@ export function mountNotebook() {
     next.disabled = index === pages.length - 1;
     if (focusWasPrevious && previous.disabled) next.focus();
     if (focusWasNext && next.disabled) previous.focus();
+    if (notify) visit();
+  }
+
+  function visit() {
+    const page = pages[current].title.toLowerCase().replaceAll("’", "").replaceAll(" ", "-");
+    openedNotebookPage?.(page);
   }
 
   select.addEventListener("change", () => show(Number(select.value)));
   previous.addEventListener("click", () => show(current - 1));
   next.addEventListener("click", () => show(current + 1));
-  show(0);
+  show(0, false);
 
-  return { reader, heading };
+  return { reader, heading, visit, reset: () => show(0, false) };
 }

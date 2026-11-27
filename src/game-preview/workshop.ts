@@ -3,14 +3,18 @@ import { getElement } from "./dom";
 
 type View = "workshop" | "radio";
 
-export function mountWorkshop(cancelGestures: () => void) {
+export function mountWorkshop(cancelGestures: () => void, { radioId = "radio", recallId = "recall-note", onView }: {
+  radioId?: string;
+  recallId?: string;
+  onView?: (view: View) => void;
+} = {}) {
   const workshop = getElement("workshop");
   const room = getElement("workshop-scene");
-  const radio = getElement("radio");
+  const radio = getElement(radioId);
   const background = getElement("radio-background");
   const inspect = getElement("inspect-radio");
   const back = getElement("return-workshop");
-  const recallNote = getElement("recall-note");
+  const recallNote = getElement(recallId);
   let noteDiscovered = false;
   const radioTitle = getElement("radio-title");
   const menu = getElement<HTMLDetailsElement>("scene-menu");
@@ -34,6 +38,7 @@ export function mountWorkshop(cancelGestures: () => void) {
     radio.hidden = background.hidden = !closeUp;
     back.hidden = assist.hidden = !closeUp;
     recallNote.hidden = !closeUp || !noteDiscovered;
+    onView?.(view);
     if (focus) (closeUp ? radioTitle : inspect).focus({ preventScroll: true });
   }
 
@@ -62,6 +67,7 @@ export function mountWorkshop(cancelGestures: () => void) {
   });
 
   return {
+    show,
     reset() {
       noteDiscovered = false;
       show("workshop", false);

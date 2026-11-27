@@ -28,7 +28,7 @@ export function createBenchPlayback(createContext = () => new AudioContext()) {
       context ??= createContext();
       if (context.state === "suspended") await context.resume();
     },
-    play(buffer: AudioBuffer, volume: number) {
+    play(buffer: AudioBuffer, volume: number, { loop = true, ended }: { loop?: boolean; ended?: () => void } = {}) {
       if (context?.state !== "running") return false;
       if (active?.source.buffer === buffer) return true;
       stop();
@@ -38,17 +38,18 @@ export function createBenchPlayback(createContext = () => new AudioContext()) {
       const skip = Math.min(Math.round(rate * .1), Math.floor(buffer.length / 2));
       let start = skip;
       let end = buffer.length;
-      try {
-        const seam = findLoopPoints(buffer.getChannelData(0), {
-          startMin: skip, startMax: skip + 100,
-          endMin: buffer.length - Math.round(rate * .02), endMax: buffer.length,
-        });
-        ({ start, end } = seam);
-      } catch {
-        // A short or quiet buffer can lack a matching seam. Use the available samples unchanged.
+      if (loop) {
+        try {
+          ({ start, end } = findLoopPoints(buffer.getChannelData(0), {
+            startMin: skip, startMax: skip + 100,
+            endMin: buffer.length - Math.round(rate * .02), endMax: buffer.length,
+          }));
+        } catch {
+          // A short or quiet buffer can lack a matching seam. Use the available samples unchanged.
+        }
       }
       source.buffer = buffer;
-      source.loop = true;
+      source.loop = loop;
       source.loopStart = start / rate;
       source.loopEnd = end / rate;
       const now = context.currentTime;
@@ -59,8 +60,12 @@ export function createBenchPlayback(createContext = () => new AudioContext()) {
       source.onended = () => {
         source.disconnect();
         gain.disconnect();
+        if (active?.source === source) {
+          active = null;
+          ended?.();
+        }
       };
-      source.start(0, source.loopStart);
+      source.start(0, loop ? source.loopStart : 0);
       active = { source, gain };
       return true;
     },

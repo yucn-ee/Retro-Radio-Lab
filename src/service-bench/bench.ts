@@ -1,0 +1,407 @@
+import type { GameEvent, Presence, StoryPresentation } from "../game-host/contracts";
+import { mountBobo } from "../game-preview/bobo";
+import { mountDeskNote } from "../game-preview/desk-note";
+import serviceBenchBackground from "../game-preview/assets/service-bench/service-bench-bg.png";
+import { mountIllustrations } from "../game-preview/illustrations";
+import { mountObjectiveHud } from "../game-preview/objective-hud";
+import { mountRadio } from "../game-preview/radio";
+import { getElement } from "../game-preview/dom";
+import { GAME_DIAL, RF_FILTER_TABLE, createReceiverState, type ReceiverState, type RfBandwidthSetting } from "../receiver";
+import { sameReceiverSettings, toggleHold } from "./bench-state";
+import { mountAnalyzerArt } from "./analyzer-art";
+import { mountBenchRotaries } from "./controls";
+import { createMeasurementFeed, type MeasurementDisplay, type MeasurementPublication } from "./measurement-feed";
+import { measurementModes, stationSearch, type MeasurementMode } from "./measurements";
+import { createBenchPlayback } from "./playback";
+import { readRadioSettings, setRadioSettings } from "./receiver-control-adapter";
+import { mountScope } from "./scope";
+import { benchTasks, storyBeatOrder, taskOrder, type TaskId } from "./tasks";
+import { mountBenchViews } from "./views";
+import "../game-preview/styles.css";
+import "./styles.css";
+
+type BenchHost = {
+  receiver: ReceiverState;
+  audio: Pick<ReturnType<typeof createBenchPlayback>, "unlock" | "play" | "setVolume" | "stop">;
+  onEvent(event: GameEvent): void;
+  onPowerOff(): void;
+  onMeasurement(): void;
+  openRecordingPhoto(): void;
+};
+
+export function mountServiceBench(host?: BenchHost) {
+  const receiver = host?.receiver ?? createReceiverState();
+  let story: StoryPresentation | undefined;
+  const emit = (event: GameEvent) => host?.onEvent(event);
+  let taskId: TaskId = "intro";
+  let analyzerOn = true;
+  let mode: MeasurementMode = benchTasks.intro.mode;
+  let compare = true;
+  let held: MeasurementPublication | null = null;
+  let measurements: MeasurementDisplay = { status: "unavailable", publication: null };
+  let audioBlocked = false;
+  let powerCycle = 0;
+  let handset = false;
+
+  const taskSelect = getElement<HTMLSelectElement>("task-select");
+  const chapter = getElement("task-chapter");
+  const fullObjective = getElement("task-objective-full");
+  const reaction = getElement("bobo-reaction");
+  const speaker = getElement("bench-speaker");
+  const repair = getElement("repair");
+  const progress = getElement<HTMLProgressElement>("repair-progress");
+  const operation = getElement("operation-feedback");
+  const radioPower = getElement<HTMLButtonElement>("receiver-power");
+  const analyzerPower = getElement<HTMLButtonElement>("analyzer-power");
+  const modeSelect = getElement<HTMLSelectElement>("mode-select");
+  const compareButton = getElement<HTMLButtonElement>("compare");
+  const holdButton = getElement<HTMLButtonElement>("hold");
+  const shortcutBandwidth = getElement<HTMLSelectElement>("shortcut-bandwidth");
+  const tuneDown = getElement<HTMLButtonElement>("tune-down");
+  const tuneUp = getElement<HTMLButtonElement>("tune-up");
+  const shortcutFrequency = getElement<HTMLOutputElement>("shortcut-frequency");
+  const frequencyDial = getElement<HTMLButtonElement>("tune-scale");
+  const crt = getElement("crt");
+  const crtMode = getElement("crt-mode");
+  const crtState = getElement("crt-state");
+  const crtMetrics = getElement("crt-metrics");
+  const crtMessage = getElement("crt-message");
+  const legend = getElement("crt-legend");
+  const audioLabel = getElement("bench-audio-status");
+  const canvas = getElement<HTMLCanvasElement>("crt-canvas");
+  const scope = mountScope(canvas);
+  const playback = host?.audio ?? createBenchPlayback();
+
+  function currentPublication() {
+    const settings = receiver.get();
+    const { status, publication } = measurements;
+    return settings.power && status === "ready" && publication && sameReceiverSettings(settings, publication.settings)
+      ? publication : null;
+  }
+
+  function playCurrent() {
+    const publication = currentPublication();
+    const audio = publication?.result.audioOutput;
+    if (audio?.tag !== "measured") return;
+    try {
+      if (playback.play(audio.data, receiver.get().volume)) audioBlocked = false;
+    } catch {
+      audioBlocked = true;
+    }
+  }
+
+  const feed = createMeasurementFeed((display) => {
+    measurements = display;
+    playCurrent();
+    render();
+    host?.onMeasurement();
+  });
+
+  if (!host) for (const id of taskOrder) taskSelect.add(new Option(benchTasks[id].title, id));
+  for (const [value, label] of Object.entries(measurementModes)) modeSelect.add(new Option(label, value));
+  for (const [bandwidth, { bandwidthHz }] of Object.entries(RF_FILTER_TABLE)) {
+    const label = bandwidth === "medium" ? "Med" : bandwidth[0].toUpperCase() + bandwidth.slice(1);
+    shortcutBandwidth.add(new Option(`${label} · ${bandwidthHz / 1000} kHz`, bandwidth));
+  }
+  progress.max = storyBeatOrder.length - 1;
+
+  function commitMeasurement(kind?: "tuning" | "filter") {
+    if (!receiver.get().power) return;
+    playback.stop();
+    const settings = receiver.get();
+    feed.request(settings);
+    if (kind === "tuning") emit({ type: "tuning.committed", frequencyKhz: settings.tuningKhz, locked: isLocked() });
+    if (kind === "filter") emit({ type: "filter.changed", bandwidth: settings.rfBandwidthSetting });
+  }
+
+  function isLocked() {
+    return currentPublication()?.result.tuningOffsetHz.tag === "measured";
+  }
+
+  const paintRotaries = mountBenchRotaries();
+  mountAnalyzerArt();
+  const objective = mountObjectiveHud(() => {});
+  if (!host) mountDeskNote(() => {});
+  const bobo = mountBobo((greeted) => {
+    if (host) {
+      const presence: Presence = story?.bobo?.presence ?? "hidden";
+      if (greeted) emit({ type: "bobo.clicked", presence });
+      return;
+    }
+    reaction.textContent = greeted && taskId !== "ending" ? "Bobo lifts a paw toward you." : benchTasks[taskId].bobo;
+  }, host ? ["bobo", "host-bobo", "bobo-closeup"] : ["bobo"]);
+  const radio = mountRadio({
+    onChange: (settings) => setRadioSettings(receiver, settings),
+    onCommit: commitMeasurement,
+    readTuning() {
+      const result = currentPublication()?.result;
+      const strength = result?.signalStrengthDb;
+      return {
+        strength: strength?.tag === "measured" ? Math.min(1, 10 ** (strength.data / 20)) : null,
+        locked: result?.tuningOffsetHz.tag === "measured",
+      };
+    },
+    volumeDescription: "playback only",
+  }, mountIllustrations({ positionSceneObjects: false, workshopBackground: serviceBenchBackground }));
+
+  const highlighted = [...document.querySelectorAll<HTMLElement>("[data-control]")];
+
+  function renderObjective() {
+    if (host) {
+      objective.render(story?.objective ? {
+        objective: story.objective, target: "note", clue: "", canReveal: false,
+      } : undefined);
+      return;
+    }
+    const task = benchTasks[taskId];
+    const poweredIntro = taskId === "intro" && receiver.get().power;
+    const instruction = poweredIntro ? "Sweep the dial and watch the analyzer." : task.objective;
+    fullObjective.textContent = instruction;
+    fullObjective.hidden = !handset;
+    objective.render({
+      objective: handset && !poweredIntro ? task.shortObjective : instruction,
+      target: "note",
+      clue: poweredIntro ? "Tuning dial" : task.suggestion,
+      canReveal: false,
+    });
+  }
+
+  function renderTask() {
+    const task = benchTasks[taskId];
+    taskSelect.value = taskId;
+    chapter.textContent = task.chapter;
+    renderObjective();
+    reaction.textContent = task.bobo;
+    speaker.textContent = task.present ? "Bobo" : "Inner voice";
+    speaker.closest(".narration")!.setAttribute("data-speaker", task.present ? "bobo" : "inner");
+    const waiting = task.beat === "wait";
+    repair.hidden = waiting;
+    progress.hidden = waiting;
+    progress.value = storyBeatOrder.indexOf(task.beat);
+    bobo.show(task.present ? ({
+      intro: undefined, tuning: "free", listener: "bobo",
+      filtering: "bobo", detector: "free", audio: "free", farewell: "broadcast", ending: "ending",
+    } as const)[taskId] : undefined);
+    const recommended: readonly string[] = task.controls;
+    for (const element of highlighted) element.classList.toggle("is-suggested", recommended.includes(element.dataset.control!));
+  }
+
+  function setPressed(button: HTMLButtonElement, value: boolean) {
+    button.setAttribute("aria-pressed", String(value));
+  }
+
+  function render() {
+    const settings = receiver.get();
+    const live = currentPublication()?.result;
+    const currentFrequency = `${settings.tuningKhz} kHz`;
+    const isSearch = mode === "rf-spectrum";
+    const publication = analyzerOn && settings.power ? held ?? measurements.publication : null;
+
+    radio.render(readRadioSettings(settings), settings.power);
+    setPressed(analyzerPower, analyzerOn);
+    setPressed(compareButton, compare);
+    setPressed(holdButton, held !== null);
+    modeSelect.disabled = !analyzerOn;
+    compareButton.disabled = !analyzerOn || isSearch || !publication;
+    holdButton.disabled = !analyzerOn || isSearch || !publication;
+    modeSelect.value = mode;
+    shortcutBandwidth.value = settings.rfBandwidthSetting;
+    shortcutBandwidth.disabled = !settings.power;
+    tuneDown.disabled = !settings.power || settings.tuningKhz <= GAME_DIAL.min;
+    tuneUp.disabled = !settings.power || settings.tuningKhz >= GAME_DIAL.max;
+    shortcutFrequency.value = currentFrequency;
+    paintRotaries(settings);
+
+    const frame = !analyzerOn ? null : mode === "rf-spectrum" ? stationSearch : publication?.frames[mode] ?? null;
+    const status = !analyzerOn ? "off" : isSearch ? "guide" : held ? "hold"
+      : !settings.power ? "unavailable"
+      : measurements.status === "ready" && !live ? "stale" : measurements.status;
+    const statusLabels = {
+      off: "Off", guide: "Illustrative", hold: held?.result.stale ? "Hold · Stale" : "Hold · Measured",
+      ready: "Measured", loading: publication ? "Loading · Prior" : "Loading", stale: "Stale", unavailable: "Unavailable",
+    };
+    crt.dataset.powered = String(analyzerOn);
+    crt.dataset.measurementStatus = status;
+    crtMode.textContent = measurementModes[mode];
+    crtState.textContent = statusLabels[status];
+    crtMetrics.textContent = !analyzerOn ? "" : status === "guide" ? ""
+      : mode === "detector-output" ? "RC in P1" : mode === "audio-output" ? "LPF in P1"
+      : publication && mode === "rf-filter" ? `Dial ${publication.settings.tuningKhz} kHz` : "";
+    crtMetrics.title = publication && !isSearch
+      ? `${publication.settings.tuningKhz} dial kHz · ${publication.settings.bpfBandwidthHz} Hz effective RF bandwidth`
+      : "";
+    crtMessage.hidden = frame !== null;
+    crtMessage.textContent = !analyzerOn ? "Analyzer off" : status === "loading" ? "Rendering receiver…"
+      : settings.power ? "Measurement unavailable." : "Switch on the receiver to measure.";
+    canvas.hidden = frame === null;
+    canvas.setAttribute("aria-label", `${statusLabels[status]} · ${measurementModes[mode]}`);
+    legend.replaceChildren();
+    frame?.stations?.forEach((station, index) => {
+      const entry = document.createElement("span");
+      entry.dataset.trace = index ? "reference" : "current";
+      entry.textContent = `${station.dialKhz} ${station.shortLabel}`;
+      entry.title = station.label;
+      legend.append(entry);
+    });
+    for (const trace of frame?.traces ?? []) {
+      if (trace.role === "reference" && !compare) continue;
+      const entry = document.createElement("span");
+      entry.dataset.trace = trace.role;
+      entry.textContent = trace.tag === "illustrative" ? `${trace.label} (illustr.)` : trace.label;
+      entry.title = `${trace.label} · ${trace.tag} · ${trace.unit}`;
+      legend.append(entry);
+    }
+    if (frame?.rf) {
+      const band = document.createElement("span");
+      band.dataset.trace = "band";
+      band.textContent = "−3 dB band";
+      band.title = frame.rf.edgesHz.map((hz) => String(hz / 1000)).join("–") + " scaled kHz";
+      legend.append(band);
+    }
+    scope.show(frame, compare);
+
+    const audioStatus = !settings.power ? "P0 · Receiver standby" : audioBlocked ? "P0 · Audio unavailable"
+      : live ? "P0 · DSP audio" : measurements.status === "loading" ? "P0 · Rendering" : "P0 · Awaiting measure";
+    if (audioLabel.textContent !== audioStatus) audioLabel.textContent = audioStatus;
+    operation.textContent = !settings.power ? "Receiver in standby."
+      : `${currentFrequency} · ${live?.tuningOffsetHz.tag === "measured" ? "Station received" : "Searching the dial"}${held ? " · CRT held" : ""}`;
+  }
+
+  let previous = receiver.get();
+  receiver.subscribe((next) => {
+    const before = previous;
+    previous = next;
+    if (before.power !== next.power) renderObjective();
+    if (next.tuningKhz !== before.tuningKhz) emit({
+      type: "tuning.changed", frequencyKhz: next.tuningKhz, locked: isLocked(),
+      strength: null, // P0 does not publish signal strength.
+    });
+    if (!next.power && before.power) {
+      held = null;
+      playback.stop();
+      feed.clear();
+      host?.onPowerOff();
+      return;
+    }
+    if (!sameReceiverSettings(before, next)) playback.stop();
+    if (before.volume !== next.volume) playback.setVolume(next.volume);
+    render();
+  });
+
+  if (!host) taskSelect.addEventListener("change", () => {
+    if (!(taskSelect.value in benchTasks)) return;
+    radio.cancelGestures();
+    taskId = taskSelect.value as TaskId;
+    mode = benchTasks[taskId].mode;
+    held = null;
+    renderTask();
+    render();
+  });
+  radioPower.addEventListener("click", () => {
+    radio.cancelGestures();
+    const cycle = ++powerCycle;
+    if (receiver.get().power) {
+      receiver.set({ power: false });
+      emit({ type: "power.changed", on: false });
+      return;
+    }
+    audioBlocked = false;
+    void playback.unlock().then(() => {
+      if (cycle !== powerCycle) return;
+      playCurrent();
+      render();
+    }).catch(() => {
+      if (cycle !== powerCycle) return;
+      audioBlocked = true;
+      render();
+    });
+    receiver.set({ power: true });
+    commitMeasurement();
+    emit({ type: "power.changed", on: true });
+  });
+  analyzerPower.addEventListener("click", () => {
+    analyzerOn = !analyzerOn;
+    held = null;
+    render();
+  });
+  modeSelect.addEventListener("change", () => {
+    if (!(modeSelect.value in measurementModes)) return;
+    mode = modeSelect.value as MeasurementMode;
+    held = null;
+    render();
+  });
+  compareButton.addEventListener("click", () => {
+    compare = !compare;
+    render();
+  });
+  holdButton.addEventListener("click", () => {
+    held = toggleHold(held, measurements.publication);
+    render();
+  });
+
+  shortcutBandwidth.addEventListener("change", () => {
+    const rfBandwidthSetting = shortcutBandwidth.value as RfBandwidthSetting;
+    if (rfBandwidthSetting in RF_FILTER_TABLE && rfBandwidthSetting !== receiver.get().rfBandwidthSetting) {
+      receiver.set({ rfBandwidthSetting });
+      commitMeasurement("filter");
+    }
+  });
+
+  frequencyDial.tabIndex = 0;
+  frequencyDial.addEventListener("click", (event) => {
+    if (event.detail === 0) radio.focusDial();
+  });
+  frequencyDial.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const offset = event.key === "ArrowLeft" ? -GAME_DIAL.step : GAME_DIAL.step;
+    const tuningKhz = receiver.get().tuningKhz + offset;
+    if (tuningKhz >= GAME_DIAL.min && tuningKhz <= GAME_DIAL.max) {
+      receiver.set({ tuningKhz });
+      commitMeasurement("tuning");
+    }
+  });
+
+  if (!host) renderTask();
+  else {
+    repair.hidden = true;
+    progress.hidden = true;
+  }
+  const views = mountBenchViews((compactFace) => {
+    handset = compactFace;
+    renderObjective();
+    radio.cancelGestures();
+    render();
+  }, host ? {
+    openRecordingPhoto: host.openRecordingPhoto,
+    openedNotebookPage: (page) => emit({ type: "object.opened", id: "notebook", page }),
+    selectedTab: (tab) => {
+      if (tab !== "notebook") emit({ type: "view.changed", view: tab });
+    },
+  } : undefined);
+
+  return {
+    cancelGestures: radio.cancelGestures,
+    getMeasurement: () => currentPublication()?.result ?? null,
+    showAnalyzer: () => views.selectTab("analyzer"),
+    resetView() {
+      powerCycle++;
+      held = null;
+      analyzerOn = true;
+      mode = benchTasks.intro.mode;
+      compare = true;
+      radio.cancelGestures();
+      feed.clear();
+      views.reset();
+    },
+    present(next: StoryPresentation) {
+      story = next;
+      chapter.textContent = next.title;
+      speaker.textContent = next.speaker ?? "Inner voice";
+      reaction.textContent = next.line ?? "";
+      const { presence, pose } = next.bobo ?? { presence: "hidden", pose: 1 };
+      bobo.setPresence(presence, pose);
+      renderObjective();
+    },
+  };
+}

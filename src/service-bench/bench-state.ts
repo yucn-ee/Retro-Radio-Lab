@@ -23,3 +23,9 @@ export function sameRFSettings(a: RFSettings, b: RFSettings) {
 export function toggleHold(held: MeasurementPublication | null, published: MeasurementPublication | null) {
   return held ? null : published;
 }
+
+export function sameReceiverSettings(a: Readonly<ReceiverStateData>, b: Readonly<ReceiverStateData>) {
+  return sameRFSettings(a, b) && a.antennaAngleDeg === b.antennaAngleDeg
+    && a.serviceMode === b.serviceMode && a.detectorMode === b.detectorMode
+    && a.detectorTauUs === b.detectorTauUs && a.audioLpfCutoffHz === b.audioLpfCutoffHz;
+}

@@ -5,7 +5,11 @@ import { mountNotebook } from "./notebook";
 const viewNames = ["radio", "analyzer", "notebook"] as const;
 type ViewName = typeof viewNames[number];
 
-export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void) {
+export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, options?: {
+  openRecordingPhoto: () => void;
+  openedNotebookPage: (page: string) => void;
+  selectedTab: (tab: ViewName) => void;
+}) {
   const bench = getElement("service-bench");
   const tabList = bench.querySelector<HTMLElement>(".bench-tabs")!;
   const shortcuts = bench.querySelector<HTMLElement>(".tuning-shortcuts")!;
@@ -17,7 +21,7 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void) 
   const noteShortcut = getElement("recall-note");
   const caseNoteButton = getElement("case-note-open");
   const dialog = getElement<HTMLDialogElement>("notebook-dialog");
-  const notebook = mountNotebook();
+  const notebook = mountNotebook(options);
   const compact = window.matchMedia("(max-width: 1199px)");
   const compactFace = window.matchMedia("(max-width: 680px)");
   let active: ViewName = "radio";
@@ -32,6 +36,12 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void) 
       panels[index].hidden = !selected;
       if (selected && focusTab) tabs[index].focus();
     });
+  }
+
+  function pickTab(name: ViewName, focus = false) {
+    selectTab(name, focus);
+    if (name === "notebook") notebook.visit();
+    options?.selectedTab(name);
   }
 
   function layoutFaces() {
@@ -84,7 +94,7 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void) 
   }
 
   tabs.forEach((tab, index) => {
-    tab.addEventListener("click", () => selectTab(viewNames[index]));
+    tab.addEventListener("click", () => pickTab(viewNames[index]));
     tab.addEventListener("keydown", (event) => {
       let next = index;
       if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
@@ -93,16 +103,19 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void) 
       else if (event.key === "End") next = tabs.length - 1;
       else return;
       event.preventDefault();
-      selectTab(viewNames[next], true);
+      pickTab(viewNames[next], true);
     });
   });
 
-  notebookButton.addEventListener("click", () => {
+  function openNotebook() {
     caseNote.close();
     if (compact.matches) selectTab("notebook");
     else dialog.showModal();
     notebook.heading.focus();
-  });
+    notebook.visit();
+  }
+
+  notebookButton.addEventListener("click", openNotebook);
   caseNoteButton.addEventListener("click", () => {
     switchingNotebook = dialog.open;
     if (switchingNotebook) dialog.close();
@@ -123,4 +136,14 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void) 
   compact.addEventListener("change", layout);
   compactFace.addEventListener("change", layoutFaces);
   layout();
+
+  return {
+    selectTab(name: ViewName) { if (compact.matches) selectTab(name); },
+    reset() {
+      dialog.close();
+      notebook.reset();
+      active = "radio";
+      layout();
+    },
+  };
 }

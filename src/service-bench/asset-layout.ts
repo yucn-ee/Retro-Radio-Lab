@@ -45,7 +45,7 @@ export function applyAssetLayout(compact: boolean) {
   }
 
   const outline = assetLayout.scene.notebookOutline.map(([x, y]) => `${100 * x}% ${100 * y}%`);
-  document.querySelector<HTMLElement>(".notebook-hit")!.style.clipPath = `polygon(${outline.join(", ")})`;
+  document.querySelector<HTMLElement>(".bench .notebook-hit")!.style.clipPath = `polygon(${outline.join(", ")})`;
 
   placeChildren(document.querySelector<HTMLElement>("#crt")!, assetLayout.screen);
   const serviceBay = document.querySelector<HTMLElement>(".service-strip")!;

@@ -1,0 +1,24 @@
+#game-host [data-faint] { opacity: .42; }
+
+#game-host #host-workshop-notebook { pointer-events: none; }
+#game-host #host-workshop-notebook:is(:hover, :focus-visible) .notebook-hit { opacity: .3; }
+#game-host .workshop[data-view="radio"] :is(#host-workshop-notebook, #host-bobo) { visibility: hidden; }
+#game-host .bench-receiver { position: relative; }
+#game-host .bench .bench-receiver { position: absolute; }
+#game-host .bench[data-compact] .bench-receiver { position: relative; }
+
+.game-engineering {
+  margin: .25rem auto 0;
+  width: fit-content;
+  padding: .16rem .48rem;
+  border-radius: .3rem;
+  background: #493350;
+  color: #f6ebdf;
+  font: 650 .8rem Nunito, sans-serif;
+}
+#game-host .bench-footer > #story-reading { position: static; translate: none; margin-inline: auto; }
+
+#storm-dock:not(:empty) { background: #231c27; }
+#storm-dock .storybook-player { position: static; width: min(100%, 42rem); height: auto; margin-inline: auto; }
+#storm-dock .storybook-page { width: 100%; }
+#storm-dock .storybook-art { max-width: 34rem; width: 100%; margin-inline: auto; }

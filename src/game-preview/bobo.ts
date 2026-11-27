@@ -72,13 +72,14 @@ export function mountBobo(onGreetingChange: (greeted: boolean) => void, actorIds
   const sceneTimers: number[] = [];
   let basePose: Pose | undefined;
   let greetingTimer: number | undefined;
+  let presence: "hidden" | "faint" | "visible" | undefined;
 
   function paint(pose: Pose | undefined) {
     for (const actor of actors) actor.paint(pose);
   }
 
   function greet() {
-    if (!basePose) return;
+    if (!basePose || presence === "faint") return;
     window.clearTimeout(greetingTimer);
     if (basePose !== "sleeping") paint("happy");
     onGreetingChange(true);
@@ -91,11 +92,29 @@ export function mountBobo(onGreetingChange: (greeted: boolean) => void, actorIds
 
   for (const { button } of actors) button.addEventListener("click", greet);
 
+  function clearTimers() {
+    for (const timer of sceneTimers.splice(0)) window.clearTimeout(timer);
+    window.clearTimeout(greetingTimer);
+    greetingTimer = undefined;
+  }
+
   return {
+    setPresence(next: "hidden" | "faint" | "visible", pose: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8) {
+      const poses = ["idle", "curious", "listening", "happy", "surprised", "sleeping", "sad", "resting"] as const;
+      const nextPose = next === "hidden" ? undefined : poses[pose - 1];
+      if (presence === next && basePose === nextPose) return;
+      clearTimers();
+      presence = next;
+      basePose = nextPose;
+      for (const { button } of actors) {
+        button.hidden = next === "hidden";
+        button.disabled = next === "faint";
+        button.toggleAttribute("data-faint", next === "faint");
+      }
+      paint(basePose);
+    },
     show(scene: Scene) {
-      for (const timer of sceneTimers.splice(0)) window.clearTimeout(timer);
-      window.clearTimeout(greetingTimer);
-      greetingTimer = undefined;
+      clearTimers();
 
       const sequence = scene ? poseSequences[scene] : undefined;
       basePose = sequence?.[0][1];
