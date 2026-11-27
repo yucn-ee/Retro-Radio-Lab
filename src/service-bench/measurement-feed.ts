@@ -25,7 +25,7 @@ export function createMeasurementFeed(publish: (display: MeasurementDisplay) => 
       if (result.stale || !pending || result.renderGeneration !== pending.generation) return;
       const { settings } = pending;
       pending = null;
-      last = { settings, result, frames: receiverFrames(result, settings.bpfCenterHz) };
+      last = { settings, result, frames: receiverFrames(result, settings) };
       publish({ status: "ready", publication: last });
     });
     const errorSubscription = onRenderError((_stage, kept) => {

@@ -2,38 +2,38 @@ const pages = [
   {
     title: "Receiver Architecture",
     principle: "The radio receives a mixture of signals. The RF filter selects a channel, the envelope detector recovers the modulation, and the audio filter shapes the output.",
-    tip: "Follow the signal in order: Station search, Local RF spectrum, AM Waveform, Detector Output, then Audio Output.",
+    tip: "Use Station search to find your place on the dial. Then follow the signal through RF Spectrum, AM Waveform, Detector Output and Audio Output.",
     advanced: "The established receiver uses a direct, tunable band-pass. The M1 design has no local oscillator or mixer.",
   },
   {
     title: "Using the Service Analyzer",
-    principle: "The CRT shows one measurement at a time. Compare adds a second trace; Hold freezes the displayed frame while the receiver settings remain live.",
-    tip: "Select Local RF spectrum, enable Compare, then freeze it with Hold and turn the tuning knob. Release Hold to view the new setting.",
+    principle: "Compare adds a reference to the current measurement. Hold freezes the plotted data while the receiver settings remain live.",
+    tip: "Select RF Spectrum and switch on Compare to see the signal before filtering. Use Hold, turn Tuning, then release Hold to see the new spectrum and passband.",
     advanced: "Changing mode, loading a task preview or switching analyzer power clears Hold. The radio has its own power switch.",
   },
   {
     title: "Signal and Noise",
     principle: "A station appears as a peak above the noise floor. Signal-to-noise ratio describes the desired signal relative to the noise around it.",
-    tip: "In Local RF spectrum, compare a station’s peaks with the noise floor between stations.",
-    advanced: "Off-band static is rendered through the receiver. The CRT shows levels in dBFS; an SNR readout is unavailable in this preview.",
+    tip: "In RF Spectrum, compare the station and neighboring peaks using the dBFS scale on the left.",
+    advanced: "P0 renders off-band static. Background noise within the station band and an SNR readout are unavailable.",
   },
   {
     title: "Frequency Tuning",
-    principle: "Station search locates channels on the dial scale. The local RF plot uses a different simulated frequency axis in scaled Hz.",
+    principle: "Station search locates channels in dial kHz. RF Spectrum shows the receiver’s simulation frequencies in scaled kHz.",
     tip: "Turn Tuning or use its arrow keys. In the narrow Analyzer layout use the + and − shortcuts to move 1 kHz per press.",
     advanced: "The workshop dial spans 600–1600 kHz. The M1 simulation uses scaled 8 and 16 kHz carriers at 48 kHz sample rate.",
   },
   {
     title: "Carrier and Sidebands",
     principle: "In AM, the information changes the carrier’s amplitude. Modulation creates frequencies on both sides of the carrier.",
-    tip: "Compare the center peak and its neighbors in Local RF spectrum, then view the outline of the signal in AM Waveform.",
+    tip: "Compare the center peak and its neighbors in RF Spectrum, then view the outline of the signal in AM Waveform.",
     advanced: "For single-tone AM, the two sidebands sit one modulation frequency away from the carrier. The AM waveform comes from the filtered RF tap. The comparison envelope is model-derived.",
   },
   {
     title: "RF Filtering",
     principle: "A passband is the range of frequencies the filter lets through. Signals outside it are attenuated.",
-    tip: "Choose Local RF spectrum and enable Compare. Change WIDE, MED and NARROW while watching the passband and both traces.",
-    advanced: "WIDE, MED and NARROW show nominal widths of 14, 5 and 3 kHz. The displayed response uses the filter coefficients for the committed setting.",
+    tip: "Choose RF Spectrum and enable Compare. Change WIDE, MED and NARROW and watch the shaded passband between the −3 dB cutoffs.",
+    advanced: "WIDE, MED and NARROW have nominal widths of 14, 5 and 3 kHz. The left axis shows signal level in dBFS. The right axis shows filter gain in dB for the committed setting.",
   },
   {
     title: "Bandwidth and Sound Quality",
@@ -44,7 +44,7 @@ const pages = [
   {
     title: "Envelope Detection",
     principle: "An envelope detector follows the outline of an AM signal to recover changes originally carried as modulation.",
-    tip: "Compare the Detector Output trace with the ideal envelope. Then switch back to AM Waveform to relate the envelope to the carrier.",
+    tip: "In Detector Output, use Compare to see the rectifier and post-chain traces together. AM Waveform offers a separate model envelope for comparison.",
     advanced: "M1 uses full-wave rectification with fixed low-pass and high-pass stages. Detector RC calibration arrives in P1.",
   },
   {

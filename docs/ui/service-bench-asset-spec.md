@@ -51,7 +51,9 @@ The bench renders the backdrop, devices, notebook hotspot, Bobo and foreground d
 
 Run `npm ci` and `npm run dev`, then open `/service-bench.html`. Switch on the radio to enable playback from the current receiver render. On narrow screens, the Analyzer tab places the CRT above the receiver shortcuts. The standard Vite build includes this local preview. The Pages-mode build selects the existing game.
 
-The dial moves in 1 kHz steps. WIDE, MED and NARROW have nominal widths of 14, 5 and 3 kHz. Local RF spectrum uses the exact scaled-Hz arrays and effective response from the committed receiver state. The station search strip remains illustrative and uses dial kHz.
+The dial moves in 1 kHz steps. WIDE, MED and NARROW have nominal widths of 14, 5 and 3 kHz. Station search shows illustrative stations in dial kHz. RF Spectrum shows the full 0–24 scaled kHz range, including the 8 kHz target and 16 kHz neighbor. It retains every FFT bin without smoothing. Signal levels use the left dBFS axis and filter gain uses the right dB axis. The shaded band marks the effective −3 dB cutoffs of the published setting, including any bandwidth reduction at the frequency limits. A zoomed view around the target could make nearby sidebands easier to read, but the full range is more useful for the current interference comparison.
+
+The AM, detector and audio views show 4 ms, 8 ms and 16 ms windows respectively. Their amplitude ranges account for their own measured and reference traces. The drawn time origin is the start of the shared published sample window.
 
 Compare shows RF input, the model envelope, the post-chain trace or the signal before playback normalization, depending on the selected mode. Hold freezes the published trace without stopping new renders or playback. A failed render keeps the previous scope frame marked Stale. Powering the radio off clears live and held frames and fades playback. Volume applies only to the playback gain.
 

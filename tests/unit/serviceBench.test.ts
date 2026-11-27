@@ -103,13 +103,22 @@ describe("service bench receiver integration", () => {
 
   it("passes actual axes, tags and units through to the display, preserving the fixed dial guide", () => {
     const result = fixture(1);
-    const frames = receiverFrames(result, 8000);
-    expect(stationSearch.xAxis).toEqual({ label: "Dial kHz", min: 600, max: 1600 });
+    const frames = receiverFrames(result, { bpfCenterHz: 8000, bpfBandwidthHz: 5000 });
+    expect(stationSearch.xAxis).toMatchObject({ label: "Dial kHz", min: 600, max: 1600 });
     expect(stationSearch.stations?.map(({ dialKhz }) => dialKhz)).toEqual([1080, 1090]);
     expect(frames["rf-filter"].traces[0].xValues).toBe(result.rfFilteredSpectrum.data.freqHz);
+    expect(frames["rf-filter"].traces[0].samples).toBe(result.rfFilteredSpectrum.data.dbfs);
+    expect(frames["rf-filter"].traces[1].samples).toBe(result.rfInputSpectrum.data.dbfs);
+    expect(frames["rf-filter"].traces[2].samples).toBe(result.filterResponse.data.magDb);
     expect(frames["rf-filter"].traces.map(({ unit }) => unit)).toEqual(["dBFS", "dBFS", "dB"]);
     expect(frames["am-waveform"].traces.map(({ tag }) => tag)).toEqual(["measured", "illustrative"]);
-    expect(frames["am-waveform"].xAxis.min).toBe(100);
+    expect(frames["rf-filter"].xAxis).toMatchObject({ label: "scaled kHz", tickScale: .001, max: 24000 });
+    expect(frames["rf-filter"].rf?.edgesHz).toEqual([5500, 10500]);
+    expect(frames["am-waveform"].xAxis).toMatchObject({ min: 0, max: 4 });
+    expect(frames["detector-output"].xAxis.max).toBe(8);
+    expect(frames["audio-output"].xAxis.max).toBe(16);
+    const clamped = createReceiverState({ tuningKhz: 1075, rfBandwidthSetting: "wide" }).get();
+    expect(receiverFrames(result, clamped)["rf-filter"].rf?.edgesHz).toEqual([500, 11500]);
     expect(frames["audio-output"].traces[0].samples[0]).toBe(.25);
   });
 

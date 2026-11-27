@@ -192,7 +192,7 @@ function render() {
   crt.dataset.measurementStatus = status;
   crtMode.textContent = measurementModes[mode];
   crtState.textContent = statusLabels[status];
-  crtMetrics.textContent = !analyzerOn ? "" : status === "guide" ? "Full-band guide"
+  crtMetrics.textContent = !analyzerOn ? "" : status === "guide" ? ""
     : mode === "detector-output" ? "RC in P1" : mode === "audio-output" ? "LPF in P1"
     : publication && mode === "rf-filter" ? `Dial ${publication.settings.tuningKhz} kHz` : "";
   crtMetrics.title = publication && !isSearch
@@ -206,7 +206,7 @@ function render() {
   legend.replaceChildren();
   frame?.stations?.forEach((station, index) => {
     const entry = document.createElement("span");
-    entry.dataset.trace = index ? "reference" : "guide";
+    entry.dataset.trace = index ? "reference" : "current";
     entry.textContent = `${station.dialKhz} ${station.shortLabel}`;
     entry.title = station.label;
     legend.append(entry);
@@ -218,6 +218,13 @@ function render() {
     entry.textContent = trace.tag === "illustrative" ? `${trace.label} (illustr.)` : trace.label;
     entry.title = `${trace.label} · ${trace.tag} · ${trace.unit}`;
     legend.append(entry);
+  }
+  if (frame?.rf) {
+    const band = document.createElement("span");
+    band.dataset.trace = "band";
+    band.textContent = "−3 dB band";
+    band.title = frame.rf.edgesHz.map((hz) => String(hz / 1000)).join("–") + " scaled kHz";
+    legend.append(band);
   }
   scope.show(frame, compare);
 

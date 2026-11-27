@@ -1,14 +1,22 @@
 import { assetLayout } from "./asset-layout";
-import type { MeasurementFrame } from "./measurements";
+import type { Axis, MeasurementFrame } from "./measurements";
 
 const colors = {
-  current: "#c8d3b7",
-  reference: "#eab992",
-  guide: "#a6bacc",
+  current: "#d6e6a6",
+  reference: "#f1c596",
+  guide: "#b3d9e4",
+  grid: "#acbfb046",
+  text: "#e6ecdf",
+  band: "#cad88425",
+  edge: "#d6e3aa",
 } as const;
 
 function axisNumber(value: number) {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1).replace(/\.0$/, "");
+  return String(Number(value.toFixed(3)));
+}
+
+function ticks(axis: Axis) {
+  return axis.ticks ?? Array.from({ length: 5 }, (_, i) => axis.min + i * (axis.max - axis.min) / 4);
 }
 
 export function mountScope(canvas: HTMLCanvasElement) {
@@ -17,6 +25,13 @@ export function mountScope(canvas: HTMLCanvasElement) {
   const context = ctx;
   let frame: MeasurementFrame | null = null;
   let compare = false;
+
+  function line(x1: number, y1: number, x2: number, y2: number) {
+    context.beginPath();
+    context.moveTo(x1, y1);
+    context.lineTo(x2, y2);
+    context.stroke();
+  }
 
   function draw() {
     const { width, height } = canvas.getBoundingClientRect();
@@ -30,72 +45,87 @@ export function mountScope(canvas: HTMLCanvasElement) {
     }
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, width, height);
-
     if (frame === null) return;
-    const { xAxis, yAxis, traces, markers, stations } = frame;
+    const { xAxis, yAxis, traces, rf, stations } = frame;
     const { narrowCssPx, wideCssPx, breakpointCssPx } = assetLayout.scopeAxisFont;
     const fontSize = width < breakpointCssPx ? narrowCssPx : wideCssPx;
     context.font = `${fontSize}px ui-monospace, monospace`;
-    const tickLabels = (min: number, max: number) =>
-      Array.from({ length: 5 }, (_, index) => axisNumber(min + index * (max - min) / 4));
-    const xTicks = tickLabels(xAxis.min, xAxis.max);
-    const yTicks = tickLabels(yAxis.max, yAxis.min);
-    const widestYTick = Math.max(...yTicks.map((label) => context.measureText(label).width));
-    const endXTick = context.measureText(xTicks[xTicks.length - 1]).width;
-    const [xInset, yInset, xSize, ySize] = assetLayout.screen.plot;
-    // Keep larger tick labels within the screen, even on a narrow handset.
-    const left = Math.max(xInset * width, widestYTick + 10);
-    const right = Math.min((xInset + xSize) * width, width - endXTick / 2 - 4);
-    const top = Math.max(yInset * height, fontSize * 1.1 + 2);
-    const bottom = Math.min((yInset + ySize) * height, height - fontSize * 2 - 2);
+    context.textBaseline = "middle";
+    const yTicks = stations ? [] : ticks(yAxis);
+    const xLabel = (value: number) => axisNumber(value * (xAxis.tickScale ?? 1));
+    const lastWidth = context.measureText(xLabel(xAxis.max)).width;
+    const yLabelWidth = Math.max(
+      rf ? context.measureText(yAxis.label).width : 0,
+      ...yTicks.map((tick) => context.measureText(axisNumber(tick)).width),
+    );
+    const left = stations ? 20 : yLabelWidth + 12;
+    const right = width - (rf ? yLabelWidth + 12 : lastWidth / 2 + 9);
+    const top = stations ? 5 : fontSize + 7;
+    const annotationY = top - fontSize - 1;
+    const bottom = height - fontSize * 1.85 - 4;
     const w = right - left;
     const h = bottom - top;
     if (w <= 0 || h <= 0) return;
     const xScale = (value: number) => left + w * (value - xAxis.min) / (xAxis.max - xAxis.min);
     const yScale = (value: number) => bottom - h * (value - yAxis.min) / (yAxis.max - yAxis.min);
 
-    context.strokeStyle = "#58536a";
-    context.lineWidth = 1;
-    context.fillStyle = "#d4c2cb";
-    context.textBaseline = "middle";
+    if (rf) {
+      const [start, end] = rf.edgesHz.map(xScale);
+      context.fillStyle = colors.band;
+      context.fillRect(Math.max(left, start), top, Math.min(right, end) - Math.max(left, start), h);
+    }
 
-    (stations ? [] : yTicks).forEach((label, index) => {
-      const y = top + index * h / (yTicks.length - 1);
-      context.beginPath();
-      context.moveTo(left, y);
-      context.lineTo(right, y);
-      context.stroke();
+    context.strokeStyle = colors.grid;
+    context.lineWidth = 1;
+    for (const tick of yTicks) {
+      const y = yScale(tick);
+      line(left, y, right, y);
+      context.fillStyle = rf ? colors.current : colors.text;
       context.textAlign = "right";
-      context.fillText(label, left - 6, y);
-    });
-    xTicks.forEach((label, index) => {
-      const x = left + index * w / (xTicks.length - 1);
-      context.beginPath();
-      context.moveTo(x, top);
-      context.lineTo(x, bottom);
-      context.stroke();
-      context.textAlign = "center";
-      context.fillText(label, x, bottom + fontSize * .82);
-    });
-    context.textAlign = "left";
-    context.fillText(yAxis.label, left, top - fontSize * .73);
+      context.fillText(axisNumber(tick), left - 5, y);
+      if (rf) {
+        context.fillStyle = colors.guide;
+        context.textAlign = "left";
+        context.fillText(axisNumber(tick), right + 5, y);
+      }
+    }
+    context.fillStyle = colors.text;
+    context.textAlign = "center";
+    for (const tick of ticks(xAxis)) {
+      const x = xScale(tick);
+      line(x, top, x, bottom);
+      context.fillText(xLabel(tick), x, bottom + fontSize * .8);
+    }
     context.textAlign = "right";
-    context.fillText(xAxis.label, right, height - fontSize * .55);
+    context.fillText(xAxis.label, right, height - fontSize * .48 - 1);
+    if (!stations) {
+      context.fillStyle = rf ? colors.current : colors.text;
+      context.textAlign = rf ? "right" : "left";
+      context.fillText(yAxis.label, rf ? left - 5 : left, annotationY);
+    }
+    if (rf) {
+      context.textAlign = "left";
+      context.fillStyle = colors.guide;
+      context.fillText("dB", right + 5, annotationY);
+      context.textAlign = "center";
+      context.fillStyle = colors.edge;
+      context.fillText(
+        `−3 dB: ${rf.edgesHz.map(xLabel).join("–")}`,
+        (left + right) / 2,
+        annotationY,
+      );
+    }
 
     if (stations) {
-      context.strokeStyle = "#a6bacc";
-      context.beginPath();
-      context.moveTo(left, bottom);
-      context.lineTo(right, bottom);
-      context.stroke();
+      context.strokeStyle = colors.grid;
+      line(left, bottom, right, bottom);
       stations.forEach(({ dialKhz }, index) => {
         const x = xScale(dialKhz);
-        const y = top + h * (index ? .38 : .14);
-        context.strokeStyle = context.fillStyle = index ? colors.reference : colors.guide;
-        context.beginPath();
-        context.moveTo(x, y);
-        context.lineTo(x, bottom);
-        context.stroke();
+        const y = top + h * (index ? .45 : .16);
+        context.strokeStyle = context.fillStyle = index ? colors.reference : colors.current;
+        context.setLineDash(index ? [4, 3] : []);
+        line(x, y, x, bottom);
+        context.setLineDash([]);
         context.textAlign = index ? "left" : "right";
         context.fillText(String(dialKhz), x + (index ? 6 : -6), y);
       });
@@ -105,25 +135,20 @@ export function mountScope(canvas: HTMLCanvasElement) {
     context.beginPath();
     context.rect(left, top, w, h);
     context.clip();
-    for (const marker of markers ?? []) {
-      const x = xScale(marker.x);
-      context.beginPath();
-      context.setLineDash([4, 4]);
-      context.strokeStyle = "#e9d49c";
-      context.moveTo(x, top);
-      context.lineTo(x, bottom);
-      context.stroke();
+    if (rf) {
+      context.strokeStyle = "#d6e3aa91";
+      context.setLineDash([3, 3]);
+      for (const edge of rf.edgesHz) line(xScale(edge), top, xScale(edge), bottom);
       context.setLineDash([]);
-      context.textAlign = x > right - 28 ? "right" : "left";
-      context.fillStyle = "#fff0c7";
-      context.fillText(marker.label, x + (x > right - 28 ? -4 : 4), top + 11);
+      context.strokeStyle = "#e6ecdf80";
+      line(xScale(rf.centerHz), top, xScale(rf.centerHz), bottom);
     }
 
-    // Draw the live trace on top when comparison fixtures overlap.
+    // Plot every original bin. Rasterizing the polyline keeps narrow peaks without averaging.
     for (const trace of [...traces].reverse()) {
       if (trace.role === "reference" && !compare) continue;
       context.strokeStyle = colors[trace.role];
-      context.lineWidth = trace.role === "current" ? 1.7 : 1.2;
+      context.lineWidth = trace.role === "current" ? 1.5 : 1.1;
       context.setLineDash(trace.role === "reference" ? [4, 3] : []);
       context.beginPath();
       let started = false;
@@ -141,6 +166,14 @@ export function mountScope(canvas: HTMLCanvasElement) {
         started = true;
       }
       context.stroke();
+    }
+    if (rf) {
+      context.fillStyle = colors.edge;
+      for (const edge of rf.edgesHz) {
+        context.beginPath();
+        context.arc(xScale(edge), yScale(-3), 2.5, 0, Math.PI * 2);
+        context.fill();
+      }
     }
     context.restore();
   }

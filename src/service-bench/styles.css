@@ -256,9 +256,17 @@
   box-shadow: 0 0 0 .15rem #8a7586, inset 0 0 .65rem #211c2e70;
 }
 .crt[data-powered="false"] { background: #3b3544; color: #e1d0d4; }
-.crt-header { display: flex; justify-content: space-between; gap: .35rem; align-items: start; }
-.crt-header h3 { margin: .1rem 0 0; font: 700 clamp(.74rem, 1.35vw, 1.12rem)/1.14 var(--mono); }
-.crt-reading { display: grid; gap: .18rem; justify-items: end; text-align: end; font: clamp(.62rem, 1vw, .74rem)/1.15 var(--mono); }
+.crt-header { display: flex; justify-content: space-between; gap: .25rem; align-items: center; }
+.crt-header h3 { margin: 0; font: 700 clamp(.74rem, 1.24vw, 1.04rem)/1.14 var(--mono); }
+.crt-reading {
+  display: flex;
+  align-items: baseline;
+  justify-content: end;
+  flex-wrap: wrap;
+  column-gap: .48em;
+  text-align: end;
+  font: clamp(.62rem, 1vw, .74rem)/1.15 var(--mono);
+}
 #crt-state { color: #e9c5a0; text-transform: uppercase; }
 #crt-metrics { white-space: nowrap; }
 #crt-canvas { display: block; }
@@ -275,14 +283,20 @@
   display: flex;
   flex-wrap: wrap;
   align-content: center;
-  gap: .2rem .7rem;
-  border-top: 1px solid #706277;
+  gap: .15rem .58rem;
+  border-top: 1px solid #acbfb046;
   font: clamp(.65rem, 1vw, .73rem)/1.12 var(--mono);
 }
 .crt-legend span { display: inline-flex; align-items: center; gap: .28rem; color: #f1e4db; }
-.crt-legend span::before { content: ""; width: .77rem; border-top: 2px solid #c8d3b7; }
-.crt-legend span[data-trace="reference"]::before { border-top-color: #eab992; border-top-style: dashed; }
-.crt-legend span[data-trace="guide"]::before { border-top-color: #a6bacc; }
+.crt-legend span::before { content: ""; width: .77rem; border-top: 2px solid #d6e6a6; }
+.crt-legend span[data-trace="reference"]::before { border-top-color: #f1c596; border-top-style: dashed; }
+.crt-legend span[data-trace="guide"]::before { border-top-color: #b3d9e4; }
+
+.crt-legend span[data-trace="band"]::before {
+  border: 1px solid #d6e3aa91;
+  height: .38rem;
+  background: #cad88425;
+}
 
 .bench-footer {
   position: absolute;
