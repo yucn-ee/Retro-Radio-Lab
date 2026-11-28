@@ -1,6 +1,8 @@
 import { notebookPages as pages } from "./notebook-pages";
 import { mountCarrierLesson } from "./notebook-carrier";
+import { mountNotebookTurn, type PageTurnDirection } from "./notebook-turn";
 import "./notebook.css";
+import "./notebook-turn.css";
 
 const art = import.meta.glob<string>("./assets/notebook/*.png", { eager: true, query: "?url", import: "default" });
 
@@ -9,17 +11,15 @@ function useArt(element: HTMLElement, variable: string, file: string) {
   if (image) element.style.setProperty(variable, `url("${image}")`);
 }
 
-export function mountNotebook({ openRecordingPhoto, openedNotebookPage }: {
+export function mountNotebook({ openRecordingPhoto, openedNotebookPage, playPageTurnSound }: {
   openRecordingPhoto?: () => void;
   openedNotebookPage?: (page: string) => void;
+  playPageTurnSound?: (direction: PageTurnDirection) => void;
 } = {}) {
   const reader = document.querySelector<HTMLElement>("#notebook-reader")!;
   const select = document.querySelector<HTMLSelectElement>("#notebook-topic")!;
   const topics = document.querySelector<HTMLElement>("#notebook-topics")!;
   const heading = document.querySelector<HTMLElement>("#notebook-title")!;
-  const principle = document.querySelector<HTMLElement>("#notebook-principle")!;
-  const tip = document.querySelector<HTMLElement>("#notebook-tip")!;
-  const advanced = document.querySelector<HTMLElement>("#notebook-advanced")!;
   const details = document.querySelector<HTMLDetailsElement>("#notebook-details")!;
   const pageNumber = document.querySelector<HTMLElement>("#notebook-page-number")!;
   const previous = document.querySelector<HTMLButtonElement>("#notebook-previous")!;
@@ -27,11 +27,17 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage }: {
   const indexMenu = reader.querySelector<HTMLDetailsElement>(".notebook-index")!;
   const waveform = reader.querySelector<HTMLElement>("#notebook-waveform")!;
   const spectrum = reader.querySelector<HTMLElement>("#notebook-spectrum")!;
-  const handwriting = reader.querySelector<HTMLElement>("#notebook-handwriting")!;
-  const handwrittenNote = reader.querySelector<HTMLElement>("#notebook-handwritten-note")!;
   const stickyButton = reader.querySelector<HTMLButtonElement>("#notebook-sticky-open")!;
   const sticky = reader.querySelector<HTMLDialogElement>("#notebook-sticky-reader")!;
   const equations = sticky.querySelector<HTMLElement>("#notebook-equations")!;
+  const stage = reader.querySelector<HTMLElement>(".notebook-turn-stage")!;
+  const spread = stage.querySelector<HTMLElement>(".notebook-spread")!;
+  const turn = mountNotebookTurn(stage, spread, (turning) => {
+    for (const control of [previous, next]) {
+      if (turning) control.setAttribute("aria-disabled", "true");
+      else control.removeAttribute("aria-disabled");
+    }
+  });
   mountCarrierLesson(waveform, spectrum);
   useArt(reader, "--notebook-spread-art", "notebook-open-spread");
   useArt(reader, "--notebook-page-art", "notebook-single-page");
@@ -50,6 +56,7 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage }: {
   const recording = document.createElement("button");
   recording.type = "button";
   recording.className = "ui-button";
+  recording.classList.add("notebook-recording-photo");
   recording.setAttribute("aria-haspopup", "dialog");
   recording.textContent = "View Granddad’s recording photograph";
   details.after(recording);
@@ -67,36 +74,44 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage }: {
     button.type = "button";
     button.textContent = page.title;
     button.addEventListener("click", () => {
-      show(index);
+      jumpTo(index);
       heading.focus();
     });
     topics.append(button);
     return button;
   });
 
-  function show(index: number, notify = true) {
+  function paintSpread(destination: HTMLElement, index: number) {
     const page = pages[index];
-    if (!page) return;
-    current = index;
+    function content(id: string) { return destination.querySelector<HTMLElement>(`#${id}`)!; }
     const illustrated = page.id === "carrier-and-sidebands";
-    reader.dataset.page = page.id;
-    heading.textContent = page.title;
-    principle.textContent = illustrated
+    content("notebook-title").textContent = page.title;
+    content("notebook-principle").textContent = illustrated
       ? "Picture a steady hum with its volume rising and falling. In AM, a fast carrier does the humming. The slower sound changes its height, leaving a pair of sidebands around the carrier."
       : page.principle;
-    tip.textContent = illustrated
+    content("notebook-tip").textContent = illustrated
       ? "Tune to 1080 kHz and open RF Spectrum. Find the carrier and the peaks on either side. Then switch to AM Waveform and use Compare to reveal the model envelope."
       : page.tip;
-    advanced.textContent = page.advanced;
-    details.open = false;
-    details.hidden = illustrated;
-    waveform.hidden = spectrum.hidden = handwriting.hidden = stickyButton.hidden = !illustrated;
-    handwrittenNote.textContent = illustrated ? "Watch the edges of the wave. That’s where the tune is hiding." : "";
-    recording.hidden = page.id !== "engineers-reference";
+    content("notebook-advanced").textContent = page.advanced;
+    const note = content("notebook-details") as HTMLDetailsElement;
+    note.open = false;
+    note.hidden = illustrated;
+    for (const id of ["notebook-waveform", "notebook-spectrum", "notebook-handwriting", "notebook-sticky-open"]) {
+      content(id).hidden = !illustrated;
+    }
+    content("notebook-handwritten-note").textContent = illustrated ? "Watch the edges of the wave. That’s where the tune is hiding." : "";
+    destination.querySelector<HTMLElement>(".notebook-recording-photo")!.hidden = page.id !== "engineers-reference";
+  }
+
+  function show(index: number, notify = true) {
+    const changed = current !== index;
+    current = index;
+    reader.dataset.page = pages[index].id;
+    paintSpread(spread, index);
     indexMenu.open = false;
     sticky.close();
     pageNumber.textContent = `${index + 1} / ${pages.length}`;
-    select.value = page.id;
+    select.value = pages[index].id;
     for (let i = 0; i < topicButtons.length; i += 1) {
       if (i === index) topicButtons[i].setAttribute("aria-current", "page");
       else topicButtons[i].removeAttribute("aria-current");
@@ -107,17 +122,43 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage }: {
     next.disabled = index === pages.length - 1;
     if (focusWasPrevious && previous.disabled) next.focus();
     if (focusWasNext && next.disabled) previous.focus();
-    if (notify) visit();
+    if (notify && changed) visit();
   }
 
   function visit() {
     openedNotebookPage?.(pages[current].id);
   }
 
-  select.addEventListener("change", () => show(pages.findIndex(({ id }) => select.value === id)));
-  previous.addEventListener("click", () => show(current - 1));
-  next.addEventListener("click", () => show(current + 1));
+  function jumpTo(index: number) {
+    turn.cancel();
+    if (index === current) indexMenu.open = false;
+    else if (pages[index]) show(index);
+  }
+
+  function turnBy(offset: 1 | -1) {
+    const index = current + offset;
+    if (turn.turning || !pages[index] || sticky.open) return;
+    const incoming = spread.cloneNode(true) as HTMLElement;
+    paintSpread(incoming, index);
+    indexMenu.open = false;
+    const direction = offset > 0 ? "forward" : "backward";
+    if (turn.start(incoming, direction, () => show(index))) playPageTurnSound?.(direction);
+  }
+
+  select.addEventListener("change", () => jumpTo(pages.findIndex(({ id }) => select.value === id)));
+  previous.addEventListener("click", () => turnBy(-1));
+  next.addEventListener("click", () => turnBy(1));
+  reader.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || sticky.open || indexMenu.open) return;
+    if (event.target instanceof Element && event.target.closest("input, select, summary, a, textarea, [contenteditable]")) return;
+    event.preventDefault();
+    turnBy(event.key === "ArrowRight" ? 1 : -1);
+  });
   show(0, false);
 
-  return { reader, heading, visit, closeSticky: () => sticky.close(), reset: () => show(0, false) };
+  return {
+    reader, heading, visit, closeSticky: () => sticky.close(), cancelTurn: turn.cancel,
+    reset() { turn.cancel(); show(0, false); },
+  };
 }

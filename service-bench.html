@@ -206,37 +206,39 @@
               <form method="dialog"><button class="ui-button" type="submit">‹ Back</button></form>
             </div>
           </header>
-          <div class="notebook-spread">
-            <section class="notebook-leaf notebook-leaf--left" aria-labelledby="notebook-title">
-              <h2 id="notebook-title" tabindex="-1"></h2>
-              <p id="notebook-principle"></p>
-              <div id="notebook-waveform" hidden></div>
-            </section>
-            <div class="notebook-leaf notebook-leaf--right">
-              <div id="notebook-spectrum" hidden></div>
-              <blockquote class="notebook-handwriting" id="notebook-handwriting" hidden>
-                <p id="notebook-handwritten-note"></p>
-                <footer>Granddad</footer>
-              </blockquote>
-              <section class="notebook-tip">
-                <h3>Try it yourself</h3>
-                <p id="notebook-tip"></p>
+          <div class="notebook-turn-stage">
+            <div class="notebook-spread">
+              <section class="notebook-leaf notebook-leaf--left" aria-labelledby="notebook-title">
+                <h2 id="notebook-title" tabindex="-1"></h2>
+                <p class="notebook-principle" id="notebook-principle"></p>
+                <div id="notebook-waveform" hidden></div>
               </section>
-              <details id="notebook-details">
-                <summary>Engineer’s note</summary>
-                <p id="notebook-advanced"></p>
-              </details>
-              <button class="notebook-sticky" id="notebook-sticky-open" type="button"
-                aria-haspopup="dialog" aria-controls="notebook-sticky-reader" hidden>
-                <span>Technical sticky note</span>
-                <span>Open the mathematics</span>
-              </button>
+              <div class="notebook-leaf notebook-leaf--right">
+                <div id="notebook-spectrum" hidden></div>
+                <blockquote class="notebook-handwriting" id="notebook-handwriting" hidden>
+                  <p id="notebook-handwritten-note"></p>
+                  <footer>Granddad</footer>
+                </blockquote>
+                <section class="notebook-tip">
+                  <h3>Try it yourself</h3>
+                  <p id="notebook-tip"></p>
+                </section>
+                <details class="notebook-advanced" id="notebook-details">
+                  <summary>Engineer’s note</summary>
+                  <p id="notebook-advanced"></p>
+                </details>
+                <button class="notebook-sticky" id="notebook-sticky-open" type="button"
+                  aria-haspopup="dialog" aria-controls="notebook-sticky-reader" hidden>
+                  <span>Technical sticky note</span>
+                  <span>Open the mathematics</span>
+                </button>
+              </div>
             </div>
           </div>
           <nav class="page-nav notebook-pagination" aria-label="Notebook pages">
-            <button class="ui-button" id="notebook-previous" type="button">‹ Previous</button>
+            <button class="ui-button" id="notebook-previous" type="button" aria-keyshortcuts="ArrowLeft">‹ Previous</button>
             <output id="notebook-page-number" aria-label="Current notebook page"></output>
-            <button class="ui-button" id="notebook-next" type="button">Next ›</button>
+            <button class="ui-button" id="notebook-next" type="button" aria-keyshortcuts="ArrowRight">Next ›</button>
           </nav>
           <dialog class="notebook-sticky-reader" id="notebook-sticky-reader" aria-labelledby="notebook-sticky-title">
             <header>

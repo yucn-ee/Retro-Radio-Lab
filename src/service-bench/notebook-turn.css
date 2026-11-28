@@ -1,0 +1,132 @@
+.notebook-turn-stage { position: relative; }
+
+.notebook-turn-stage[data-turning] {
+  height: var(--notebook-start-height);
+  overflow: clip;
+  overflow-clip-margin: .4rem;
+  border-radius: .75rem .55rem .7rem .55rem;
+  background: #f4e8d4;
+}
+
+.notebook-turn-stage[data-turning] > .notebook-spread {
+  position: absolute;
+  inset: 0 0 auto;
+  min-height: 100%;
+}
+.notebook-turn-stage[data-turning="single"] > .notebook-spread {
+  animation: notebook-single-out var(--turn-duration) var(--turn-easing) both;
+}
+.notebook-turn-stage[data-turning="single"][data-turn-direction="backward"] > .notebook-spread {
+  --outgoing-shift: 63%;
+}
+
+.notebook-turn-measure {
+  position: absolute;
+  inset: 0 0 auto;
+  visibility: hidden;
+}
+
+.notebook-turn-board {
+  position: absolute;
+  inset: 0;
+  perspective: 1800px;
+  pointer-events: none;
+}
+
+.notebook-turn-sheet {
+  position: absolute;
+  inset: 0 0 0 50%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  animation: notebook-leaf-forward var(--turn-duration) var(--turn-easing) both;
+}
+
+.notebook-turn-board[data-direction="backward"] .notebook-turn-sheet {
+  inset: 0 50% 0 0;
+  transform-origin: right center;
+  animation-name: notebook-leaf-backward;
+}
+
+.notebook-turn-paper {
+  overflow: clip;
+  background-color: #f4e8d4;
+  background-image: var(--notebook-spread-surface);
+  background-position: left top;
+  background-size: 200% 100%;
+}
+
+.notebook-turn-paper.notebook-leaf--right { background-position: right top; }
+.notebook-turn-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translateZ(.2px);
+}
+.notebook-turn-back { transform: rotateY(180deg) translateZ(.2px); }
+
+.notebook-turn-revealed,
+.notebook-turn-shadow {
+  position: absolute;
+  inset: 0 0 0 50%;
+}
+
+.notebook-turn-board[data-direction="backward"] :is(.notebook-turn-revealed, .notebook-turn-shadow) {
+  inset: 0 50% 0 0;
+}
+
+.notebook-turn-shadow {
+  background: linear-gradient(90deg, #51384573, transparent 72%);
+  animation: notebook-leaf-shadow var(--turn-duration) ease-in-out both;
+}
+.notebook-turn-board[data-direction="backward"] .notebook-turn-shadow {
+  background: linear-gradient(270deg, #51384573, transparent 72%);
+}
+
+.notebook-turn-incoming {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  transform-origin: left center;
+  animation: notebook-single-forward var(--turn-duration) var(--turn-easing) both;
+}
+
+.notebook-turn-board[data-direction="backward"] .notebook-turn-incoming {
+  transform-origin: right center;
+  animation-name: notebook-single-backward;
+}
+
+.notebook-turn-board[data-mode="fade"] .notebook-turn-incoming {
+  animation-name: notebook-crossfade;
+}
+
+@keyframes notebook-leaf-forward {
+  from { transform: rotateY(0); }
+  to { transform: rotateY(-180deg); }
+}
+@keyframes notebook-leaf-backward {
+  from { transform: rotateY(0); }
+  to { transform: rotateY(180deg); }
+}
+@keyframes notebook-leaf-shadow {
+  0%, 100% { opacity: 0; }
+  47% { opacity: .52; }
+}
+@keyframes notebook-single-forward {
+  from { transform: translateX(100%) rotateY(-14deg); }
+  to { transform: none; }
+}
+@keyframes notebook-single-backward {
+  from { transform: translateX(-100%) rotateY(14deg); }
+  to { transform: none; }
+}
+@keyframes notebook-single-out {
+  from { transform: none; }
+  to { transform: translateX(var(--outgoing-shift, -63%)); }
+}
+@keyframes notebook-crossfade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.notebook-pagination [aria-disabled="true"] { cursor: wait; }

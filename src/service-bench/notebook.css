@@ -16,6 +16,8 @@
   --book-rose: #874e49;
   --book-blue: #486775;
   --book-line: #92728755;
+  --notebook-spread-surface: var(--notebook-spread-art, linear-gradient(90deg, #a56e5726, transparent 6%, transparent 46%, #72546527 49.5%, #795e6742 50%, #fdf5e38f 50.65%, transparent 54%, transparent 95%, #a4704e20), repeating-linear-gradient(0deg, transparent 0 3px, #6d4f6310 4px, transparent 5px 11px));
+  --notebook-single-surface: var(--notebook-page-art, linear-gradient(95deg, #94694f2a, transparent 5%, transparent 98%, #b2886726), repeating-linear-gradient(0deg, transparent 0 3px, #6d4f6310 4px, transparent 5px 11px));
   container: notebook / inline-size;
   padding: clamp(.45rem, 1.5vw, 1rem);
   border: 1px solid #745364;
@@ -89,12 +91,13 @@
 .notebook-topic-picker { display: none; }
 
 .notebook-spread {
+  --notebook-turn-columns: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   isolation: isolate;
   border-radius: .75rem .55rem .7rem .55rem;
   background-color: #f4e8d4;
-  background-image: var(--notebook-spread-art, linear-gradient(90deg, #a56e5726, transparent 6%, transparent 46%, #72546527 49.5%, #795e6742 50%, #fdf5e38f 50.65%, transparent 54%, transparent 95%, #a4704e20), repeating-linear-gradient(0deg, transparent 0 3px, #6d4f6310 4px, transparent 5px 11px));
+  background-image: var(--notebook-spread-surface);
   background-size: 100% 100%;
   box-shadow: 0 2px #c5a790, 0 4px #e4c8aa, 0 6px #b58d7b, 0 8px .6rem #5b3e4b45;
 }
@@ -112,7 +115,7 @@
   letter-spacing: -.025em;
 }
 .notebook-leaf p { margin: .35rem 0 .8rem; }
-#notebook-principle { max-width: 44ch; line-height: 1.48; }
+.notebook-principle { max-width: 44ch; line-height: 1.48; }
 
 .notebook-chart {
   min-width: 0;
@@ -169,7 +172,7 @@
   text-transform: uppercase;
 }
 .notebook-tip p { margin: .3rem 0 .65rem; line-height: 1.45; }
-#notebook-details summary {
+.notebook-advanced summary {
   min-height: 44px;
   padding-block: .65rem;
   color: var(--book-rose);
@@ -256,8 +259,9 @@
 
 @container notebook (max-width: 42rem) {
   .notebook-spread {
+    --notebook-turn-columns: 1;
     grid-template-columns: minmax(0, 1fr);
-    background-image: var(--notebook-page-art, linear-gradient(95deg, #94694f2a, transparent 5%, transparent 98%, #b2886726), repeating-linear-gradient(0deg, transparent 0 3px, #6d4f6310 4px, transparent 5px 11px));
+    background-image: var(--notebook-single-surface);
   }
   .notebook-leaf { min-height: 0; padding: 1.05rem; }
   .notebook-leaf--left { padding-block-end: .1rem; }

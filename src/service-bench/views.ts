@@ -1,6 +1,7 @@
 import { getElement } from "../game-preview/dom";
 import { applyAssetLayout } from "./asset-layout";
 import { mountNotebook } from "./notebook";
+import type { PageTurnDirection } from "./notebook-turn";
 
 const viewNames = ["radio", "analyzer", "notebook"] as const;
 type ViewName = typeof viewNames[number];
@@ -9,6 +10,7 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
   openRecordingPhoto: () => void;
   openedNotebookPage: (page: string) => void;
   selectedTab: (tab: ViewName) => void;
+  playPageTurnSound?: (direction: PageTurnDirection) => void;
 }) {
   const bench = getElement("service-bench");
   const tabList = bench.querySelector<HTMLElement>(".bench-tabs")!;
@@ -28,6 +30,7 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
   let switchingNotebook = false;
 
   function selectTab(name: ViewName, focusTab = false) {
+    if (active === "notebook" && name !== "notebook") notebook.cancelTurn();
     active = name;
     viewNames.forEach((view, index) => {
       const selected = active === view;
@@ -39,8 +42,9 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
   }
 
   function pickTab(name: ViewName, focus = false) {
+    const openingNotebook = active !== "notebook" && name === "notebook";
     selectTab(name, focus);
-    if (name === "notebook") notebook.visit();
+    if (openingNotebook) notebook.visit();
     options?.selectedTab(name);
   }
 
@@ -54,7 +58,10 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
     const wasNotebookOpen = dialog.open;
     const previousFocus = document.activeElement;
     const isMovingNotebook = compact.matches === (notebook.reader.parentElement === dialog);
-    if (isMovingNotebook) notebook.closeSticky();
+    if (isMovingNotebook) {
+      notebook.cancelTurn();
+      notebook.closeSticky();
+    }
     bench.toggleAttribute("data-compact", compact.matches);
     tabList.hidden = shortcuts.hidden = !compact.matches;
     noteShortcut.hidden = compact.matches;
@@ -124,6 +131,7 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
     noteShortcut.click();
   });
   dialog.addEventListener("close", () => {
+    if (!dialog.open) notebook.cancelTurn();
     if (switchingNotebook) {
       switchingNotebook = false;
     } else if (!compact.matches && !caseNote.open) {

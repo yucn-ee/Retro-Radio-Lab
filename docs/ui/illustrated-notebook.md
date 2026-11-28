@@ -19,3 +19,9 @@ These are surface textures, scaled to their panels. The CSS supplies the cover, 
 ## Content and integration
 
 Page IDs and existing non-demo copy live in [notebook-pages.ts](../../src/service-bench/notebook-pages.ts). Keep IDs stable when replacing copy or styling. Topic, pagination and notebook activation still report the same IDs to the Game Host. The Engineer’s Reference retains the shared recording photograph. The sticky note is local to the Notebook and does not emit a page or completion event. External references are marked “Modern references added in 2026” and open in their own tab, preserving the original reader.
+
+## Adjacent page turns
+
+Previous, Next and the focused reader's Left and Right arrow keys turn one page in 580 ms. The spread turns a two-sided sheet around the gutter. A narrow reader uses a single-page slide and tilt. Reduced Motion uses a 160 ms dissolve. The reader retains the current page ID until the turn completes and then sends one page-open event. Contents jumps directly to the selected topic and cancels any in-flight turn.
+
+The Notebook mount options accept an optional `playPageTurnSound(direction)` callback for `"forward"` or `"backward"`. It is invoked once when an adjacent turn starts. The callback is currently unbound, so the notebook stays silent until the paper cue is supplied.
