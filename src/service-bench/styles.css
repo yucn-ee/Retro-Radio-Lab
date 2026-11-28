@@ -335,29 +335,6 @@
   font: 700 .79rem/1.2 var(--mono);
   text-align: center;
 }
-.bench .notebook-dialog {
-  width: min(51rem, calc(100vw - 1.1rem));
-  max-height: calc(100dvh - 1.4rem);
-  padding: .35rem;
-  border: 0;
-  background: transparent;
-  color: #52362f;
-}
-.notebook-dialog::backdrop { background: #392e40aa; }
-.notebook-reader { font-family: Nunito, sans-serif; }
-.notebook-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .35rem; margin-block-end: .75rem; }
-.notebook-heading h2 { margin: 0; margin-inline-end: auto; color: #533c37; font: 700 1.55rem/1.15 Caveat, Georgia, serif; }
-.notebook-body { display: grid; grid-template-columns: minmax(11rem, 31%) minmax(0, 1fr); gap: .8rem; }
-.notebook-topics { display: grid; align-content: start; padding-inline-end: .65rem; border-inline-end: 1px solid #ab82795e; }
-.notebook-topics button { min-height: 44px; text-align: start; border: 0; border-radius: .35rem; background: transparent; color: #563d41; font-size: .82rem; }
-.notebook-topics button:is([aria-current="page"], :hover) { background: #debe9d; }
-.notebook-page h2 { margin: 0 0 .45rem; font: 700 clamp(1.5rem, 4vw, 2.2rem)/1.1 Caveat, Georgia, serif; }
-.notebook-page p { margin: .35rem 0 .6rem; font-size: .95rem; line-height: 1.5; }
-.notebook-tip h3 { margin: 0; color: #824b4e; font-size: .78rem; }
-.notebook-page summary { min-height: 44px; padding-block: .65rem; color: #653f49; font-weight: 700; }
-.page-nav { display: flex; justify-content: space-between; align-items: center; gap: .3rem; }
-.page-nav output { font-size: .79rem; white-space: nowrap; }
-.topic-picker, .notebook-panel form { display: none; }
 #note-reader:has(#note-photo:not([hidden])) #notebook-open { display: none; }
 
 @media (max-width: 1199px) {
@@ -404,9 +381,6 @@
   .bench #bobo::before { bottom: calc(-1.8% + .75rem); }
   .bench .mode-control { grid-template-columns: max-content 1fr; align-items: center; gap: .4rem; }
   .bench .service-strip h3 { font-size: .56rem; }
-  .bench .notebook-body { grid-template-columns: minmax(0, 1fr); }
-  .notebook-topics { display: none; }
-  .topic-picker { display: grid; gap: .21rem; margin-bottom: .72rem; color: #824b4e; font-size: .75rem; font-weight: 700; }
 }
 
 @media (max-width: 360px) {

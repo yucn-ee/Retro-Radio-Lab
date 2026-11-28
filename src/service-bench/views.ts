@@ -53,6 +53,8 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
   function layout() {
     const wasNotebookOpen = dialog.open;
     const previousFocus = document.activeElement;
+    const isMovingNotebook = compact.matches === (notebook.reader.parentElement === dialog);
+    if (isMovingNotebook) notebook.closeSticky();
     bench.toggleAttribute("data-compact", compact.matches);
     tabList.hidden = shortcuts.hidden = !compact.matches;
     noteShortcut.hidden = compact.matches;

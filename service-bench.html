@@ -190,33 +190,82 @@
       </dialog>
 
       <dialog class="notebook-dialog" id="notebook-dialog" aria-labelledby="notebook-dialog-label">
-        <div class="notebook-reader note-paper" id="notebook-reader">
+        <div class="notebook-reader" id="notebook-reader">
           <header class="notebook-heading">
-            <h2 id="notebook-dialog-label">Engineering notes</h2>
-            <button class="ui-button" id="case-note-open" type="button" aria-haspopup="dialog">Granddad’s note</button>
-            <form method="dialog"><button class="ui-button" type="submit">‹ Back</button></form>
+            <h2 id="notebook-dialog-label">Granddad’s Notebook</h2>
+            <div class="notebook-heading-actions">
+              <details class="notebook-index">
+                <summary class="ui-button">Contents</summary>
+                <nav class="notebook-topics" id="notebook-topics" aria-label="Notebook topics"></nav>
+              </details>
+              <label class="notebook-topic-picker">
+                <span class="visually-hidden">Notebook topic</span>
+                <select id="notebook-topic"></select>
+              </label>
+              <button class="ui-button" id="case-note-open" type="button" aria-haspopup="dialog">Granddad’s note</button>
+              <form method="dialog"><button class="ui-button" type="submit">‹ Back</button></form>
+            </div>
           </header>
-          <div class="notebook-body">
-            <nav class="notebook-topics" id="notebook-topics" aria-label="Notebook topics"></nav>
-            <div class="notebook-page">
-              <label class="topic-picker">Topic <select id="notebook-topic"></select></label>
+          <div class="notebook-spread">
+            <section class="notebook-leaf notebook-leaf--left" aria-labelledby="notebook-title">
               <h2 id="notebook-title" tabindex="-1"></h2>
               <p id="notebook-principle"></p>
+              <div id="notebook-waveform" hidden></div>
+            </section>
+            <div class="notebook-leaf notebook-leaf--right">
+              <div id="notebook-spectrum" hidden></div>
+              <blockquote class="notebook-handwriting" id="notebook-handwriting" hidden>
+                <p id="notebook-handwritten-note"></p>
+                <footer>Granddad</footer>
+              </blockquote>
               <section class="notebook-tip">
-                <h3>At the bench</h3>
+                <h3>Try it yourself</h3>
                 <p id="notebook-tip"></p>
               </section>
               <details id="notebook-details">
                 <summary>Engineer’s note</summary>
                 <p id="notebook-advanced"></p>
               </details>
-              <nav class="page-nav" aria-label="Notebook pages">
-                <button class="ui-button" id="notebook-previous" type="button">‹ Previous</button>
-                <output id="notebook-page-number" aria-label="Current notebook page"></output>
-                <button class="ui-button" id="notebook-next" type="button">Next ›</button>
-              </nav>
+              <button class="notebook-sticky" id="notebook-sticky-open" type="button"
+                aria-haspopup="dialog" aria-controls="notebook-sticky-reader" hidden>
+                <span>Technical sticky note</span>
+                <span>Open the mathematics</span>
+              </button>
             </div>
           </div>
+          <nav class="page-nav notebook-pagination" aria-label="Notebook pages">
+            <button class="ui-button" id="notebook-previous" type="button">‹ Previous</button>
+            <output id="notebook-page-number" aria-label="Current notebook page"></output>
+            <button class="ui-button" id="notebook-next" type="button">Next ›</button>
+          </nav>
+          <dialog class="notebook-sticky-reader" id="notebook-sticky-reader" aria-labelledby="notebook-sticky-title">
+            <header>
+              <h2 id="notebook-sticky-title">Carrier and Sidebands</h2>
+              <form method="dialog"><button class="ui-button" type="submit" autofocus>‹ Back</button></form>
+            </header>
+            <section aria-labelledby="notebook-mathematics">
+              <h3 id="notebook-mathematics">The Mathematics</h3>
+              <div class="notebook-equations" id="notebook-equations"></div>
+              <dl class="notebook-symbols">
+                <div><dt data-tex="s(t), A_c"></dt><dd>The AM signal and the unmodulated carrier amplitude.</dd></div>
+                <div><dt data-tex="m"></dt><dd>Modulation depth. The sketch uses 0.6 (60%).</dd></div>
+                <div><dt data-tex="f_c, f_m"></dt><dd>Carrier and modulating tone frequencies, in hertz.</dd></div>
+                <div><dt data-tex="t"></dt><dd>Time in seconds.</dd></div>
+              </dl>
+            </section>
+            <section aria-labelledby="notebook-in-radio">
+              <h3 id="notebook-in-radio">In This Radio</h3>
+              <p>The 1080 kHz dial mark maps to a scaled 8 kHz carrier in the bench simulation. A single 1 kHz tone gives sidebands at 7 and 9 kHz. A voice contains many frequencies, so it spreads across a band on each side of the carrier.</p>
+            </section>
+            <section aria-labelledby="notebook-further-reading">
+              <h3 id="notebook-further-reading">Further Reading</h3>
+              <p class="notebook-reference-date">Modern references added in 2026</p>
+              <ul>
+                <li><a href="https://www.mathworks.com/help/comm/ref/ammod.html" target="_blank" rel="noopener noreferrer">MathWorks · Amplitude modulation</a></li>
+                <li><a href="https://ocw.mit.edu/courses/res-6-007-signals-and-systems-spring-2011/resources/lecture-13-continuous-time-modulation/" target="_blank" rel="noopener noreferrer">MIT OpenCourseWare · Continuous-Time Modulation</a></li>
+              </ul>
+            </section>
+          </dialog>
         </div>
       </dialog>
     </main>

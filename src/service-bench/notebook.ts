@@ -1,71 +1,13 @@
-const pages = [
-  {
-    title: "Receiver Architecture",
-    principle: "The radio receives a mixture of signals. The RF filter selects a channel, the envelope detector recovers the modulation, and the audio filter shapes the output.",
-    tip: "Use Station search to find your place on the dial. Then follow the signal through RF Spectrum, AM Waveform, Detector Output and Audio Output.",
-    advanced: "The established receiver uses a direct, tunable band-pass. The M1 design has no local oscillator or mixer.",
-  },
-  {
-    title: "Using the Service Analyzer",
-    principle: "Compare adds a reference to the current measurement. Hold freezes the plotted data while the receiver settings remain live.",
-    tip: "Select RF Spectrum and switch on Compare to see the signal before filtering. Use Hold, turn Tuning, then release Hold to see the new spectrum and passband.",
-    advanced: "Changing mode, loading a task preview or switching analyzer power clears Hold. The radio has its own power switch.",
-  },
-  {
-    title: "Signal and Noise",
-    principle: "A station appears as a peak above the noise floor. Signal-to-noise ratio describes the desired signal relative to the noise around it.",
-    tip: "In RF Spectrum, compare the station and neighboring peaks using the dBFS scale on the left.",
-    advanced: "P0 renders off-band static. Background noise within the station band and an SNR readout are unavailable.",
-  },
-  {
-    title: "Frequency Tuning",
-    principle: "Station search locates channels in dial kHz. RF Spectrum shows the receiver’s simulation frequencies in scaled kHz.",
-    tip: "Turn Tuning or use its arrow keys. In the narrow Analyzer layout use the + and − shortcuts to move 1 kHz per press.",
-    advanced: "The workshop dial spans 600–1600 kHz. The M1 simulation uses scaled 8 and 16 kHz carriers at 48 kHz sample rate.",
-  },
-  {
-    title: "Carrier and Sidebands",
-    principle: "In AM, the information changes the carrier’s amplitude. Modulation creates frequencies on both sides of the carrier.",
-    tip: "Compare the center peak and its neighbors in RF Spectrum, then view the outline of the signal in AM Waveform.",
-    advanced: "For single-tone AM, the two sidebands sit one modulation frequency away from the carrier. The AM waveform comes from the filtered RF tap. The comparison envelope is model-derived.",
-  },
-  {
-    title: "RF Filtering",
-    principle: "A passband is the range of frequencies the filter lets through. Signals outside it are attenuated.",
-    tip: "Choose RF Spectrum and enable Compare. Change WIDE, MED and NARROW and watch the shaded passband between the −3 dB cutoffs.",
-    advanced: "WIDE, MED and NARROW have nominal widths of 14, 5 and 3 kHz. The left axis shows signal level in dBFS. The right axis shows filter gain in dB for the committed setting.",
-  },
-  {
-    title: "Bandwidth and Sound Quality",
-    principle: "A wider passband can preserve more modulation detail while letting in more nearby interference. A narrower passband can trade detail for separation.",
-    tip: "Try all three bandwidth positions near a peak and watch how the neighboring part of the trace changes.",
-    advanced: "The best bandwidth depends on the signal. Changes to bandwidth update the receiver plot and playback after each commit.",
-  },
-  {
-    title: "Envelope Detection",
-    principle: "An envelope detector follows the outline of an AM signal to recover changes originally carried as modulation.",
-    tip: "In Detector Output, use Compare to see the rectifier and post-chain traces together. AM Waveform offers a separate model envelope for comparison.",
-    advanced: "M1 uses full-wave rectification with fixed low-pass and high-pass stages. Detector RC calibration arrives in P1.",
-  },
-  {
-    title: "RC Time Constant",
-    principle: "An RC time constant describes how quickly a voltage follows a change. A short time constant can leave a weak output, while a long one can lag the envelope. Ripple is expected in the raw detector trace.",
-    tip: "In P0, compare the rectifier output with the output after the M1 detector chain.",
-    advanced: "The knob spans 20–2000 µs. Its logarithmic scale puts 200 µs at the midpoint. The RC knob is unavailable in P0.",
-  },
-  {
-    title: "Audio Low-pass Filtering",
-    principle: "A low-pass filter keeps more of the content below its cutoff and reduces content at higher frequencies.",
-    tip: "Choose Audio Output to compare the playback buffer with the signal before normalization.",
-    advanced: "Audio LPF calibration arrives in P1. Volume is a linear playback gain and is independent of the plotted output.",
-  },
-  {
-    title: "Engineer’s Reference",
-    principle: "The radio, service controls and CRT share one receiver state. Debug previews show different parts of the story with the current settings.",
-    tip: "Repeat a task on different displays. Switching Radio, Analyzer and Notebook tabs retains current settings.",
-    advanced: "The bench plays P0 receiver renders. Debug previews change the scene without advancing a task.",
-  },
-] as const;
+import { notebookPages as pages } from "./notebook-pages";
+import { mountCarrierLesson } from "./notebook-carrier";
+import "./notebook.css";
+
+const art = import.meta.glob<string>("./assets/notebook/*.png", { eager: true, query: "?url", import: "default" });
+
+function useArt(element: HTMLElement, variable: string, file: string) {
+  const image = art[`./assets/notebook/${file}.png`];
+  if (image) element.style.setProperty(variable, `url("${image}")`);
+}
 
 export function mountNotebook({ openRecordingPhoto, openedNotebookPage }: {
   openRecordingPhoto?: () => void;
@@ -82,6 +24,29 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage }: {
   const pageNumber = document.querySelector<HTMLElement>("#notebook-page-number")!;
   const previous = document.querySelector<HTMLButtonElement>("#notebook-previous")!;
   const next = document.querySelector<HTMLButtonElement>("#notebook-next")!;
+  const indexMenu = reader.querySelector<HTMLDetailsElement>(".notebook-index")!;
+  const waveform = reader.querySelector<HTMLElement>("#notebook-waveform")!;
+  const spectrum = reader.querySelector<HTMLElement>("#notebook-spectrum")!;
+  const handwriting = reader.querySelector<HTMLElement>("#notebook-handwriting")!;
+  const handwrittenNote = reader.querySelector<HTMLElement>("#notebook-handwritten-note")!;
+  const stickyButton = reader.querySelector<HTMLButtonElement>("#notebook-sticky-open")!;
+  const sticky = reader.querySelector<HTMLDialogElement>("#notebook-sticky-reader")!;
+  const equations = sticky.querySelector<HTMLElement>("#notebook-equations")!;
+  mountCarrierLesson(waveform, spectrum);
+  useArt(reader, "--notebook-spread-art", "notebook-open-spread");
+  useArt(reader, "--notebook-page-art", "notebook-single-page");
+  useArt(reader, "--notebook-sticky-art", "notebook-sticky-note");
+  let math: Promise<void> | undefined;
+  stickyButton.addEventListener("click", () => {
+    if (sticky.open) return;
+    sticky.showModal();
+    math ??= import("./notebook-math").then(({ renderNotebookMath }) => {
+      renderNotebookMath(sticky, equations);
+    }).catch(() => {
+      equations.textContent = "The formulas are unavailable. The diagrams and explanations are still available.";
+      math = undefined;
+    });
+  });
   const recording = document.createElement("button");
   recording.type = "button";
   recording.className = "ui-button";
@@ -97,11 +62,14 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage }: {
   let current = 0;
 
   const topicButtons = pages.map((page, index) => {
-    select.add(new Option(page.title, String(index)));
+    select.add(new Option(page.title, page.id));
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = page.title;
-    button.addEventListener("click", () => show(index));
+    button.addEventListener("click", () => {
+      show(index);
+      heading.focus();
+    });
     topics.append(button);
     return button;
   });
@@ -110,14 +78,25 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage }: {
     const page = pages[index];
     if (!page) return;
     current = index;
+    const illustrated = page.id === "carrier-and-sidebands";
+    reader.dataset.page = page.id;
     heading.textContent = page.title;
-    principle.textContent = page.principle;
-    tip.textContent = page.tip;
+    principle.textContent = illustrated
+      ? "Picture a steady hum with its volume rising and falling. In AM, a fast carrier does the humming. The slower sound changes its height, leaving a pair of sidebands around the carrier."
+      : page.principle;
+    tip.textContent = illustrated
+      ? "Tune to 1080 kHz and open RF Spectrum. Find the carrier and the peaks on either side. Then switch to AM Waveform and use Compare to reveal the model envelope."
+      : page.tip;
     advanced.textContent = page.advanced;
     details.open = false;
-    recording.hidden = page.title !== "Engineer’s Reference";
+    details.hidden = illustrated;
+    waveform.hidden = spectrum.hidden = handwriting.hidden = stickyButton.hidden = !illustrated;
+    handwrittenNote.textContent = illustrated ? "Watch the edges of the wave. That’s where the tune is hiding." : "";
+    recording.hidden = page.id !== "engineers-reference";
+    indexMenu.open = false;
+    sticky.close();
     pageNumber.textContent = `${index + 1} / ${pages.length}`;
-    select.value = String(index);
+    select.value = page.id;
     for (let i = 0; i < topicButtons.length; i += 1) {
       if (i === index) topicButtons[i].setAttribute("aria-current", "page");
       else topicButtons[i].removeAttribute("aria-current");
@@ -132,14 +111,13 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage }: {
   }
 
   function visit() {
-    const page = pages[current].title.toLowerCase().replaceAll("’", "").replaceAll(" ", "-");
-    openedNotebookPage?.(page);
+    openedNotebookPage?.(pages[current].id);
   }
 
-  select.addEventListener("change", () => show(Number(select.value)));
+  select.addEventListener("change", () => show(pages.findIndex(({ id }) => select.value === id)));
   previous.addEventListener("click", () => show(current - 1));
   next.addEventListener("click", () => show(current + 1));
   show(0, false);
 
-  return { reader, heading, visit, reset: () => show(0, false) };
+  return { reader, heading, visit, closeSticky: () => sticky.close(), reset: () => show(0, false) };
 }
