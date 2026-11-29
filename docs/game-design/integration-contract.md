@@ -88,7 +88,43 @@ const pre = createFinalBroadcastPrerender(() => store.get()); // default loader:
    - `status() === "error"`: show the failure (for example a missing clip) and offer a retry (`start()`).
    - `result.messageSource` is `FINAL_BROADCAST_STAND_IN_SOURCE` until the Nov. 4 sign-off audio exists: do not ship or describe it as the final broadcast. Pass the final audio through `deps.loadMessage` (|x| <= 1, 48 kHz, speech pre-filtered at 1700 Hz) and a `deps.messageSource` naming it.
    - Playback: `toAudioBuffer(result.samples)`; volume and fades are the playback mix. Render time for 35 s in Chrome is task 10.4 (pending); keep the loading state regardless.
-- Codex Game Host and Notebook handoff files on `origin/codex/notebook-page-turn` (9264e07) were not read in this revision (no terminal access in this round); the interface above has not been checked against them yet.
+- Interface check: the items above were checked against Codex's `codex/p1-receiver-integration` (8ecf430, exported to `.tmp-logs/codex/`): `src/game-host/contracts.ts`, `host.ts`, `audio.ts`, `src/service-bench/bench.ts`, `measurement-feed.ts`, `notebook-pages.ts`, `src/storybook/scenes.ts`, `docs/ui/game-host.md`, `p1-receiver-integration.md`, `storybook-player.md`, `storybook-integration-audit.md`. Codex already implements item 6 (confirmation render 180 ms after a `confirming` update of the selected engineering task).
+
+9. **Story_Director (task 19.1, Receiver_Core; developer test run pending).** `src/receiver/storyDirector.ts`, exported from `src/receiver/index.ts`. It replaces the beat state machine of §11 for the MVP (no Task A).
+
+```ts
+import { connectStoryDirector } from "../receiver";
+mountGameHost((port) => connectStoryDirector(port));            // default: stand-in Nov. 4 clip
+// When the Nov. 4 sign-off exists:
+mountGameHost((port) => connectStoryDirector(port, {
+  loadMessage: loadNov4Signoff,                                  // Float32Array, |x| <= 1, 48 kHz, speech pre-filtered at 1700 Hz
+  messageSource: "Nov. 4 sign-off, final",
+}));
+```
+
+   - **Port.** `connectStoryDirector(port: StoryPort, options?)` uses only these `GameSessionPort` members: `signal`, `getReceiver`, `getTaskResults`, `onTaskResults`, `setEngineeringTask`, `goTo`, `present`, `showCutscene`, `playCue`, `stopCue`, `setGain`. The types (`StoryGameEvent`, `StoryPresentation`, `StoryCueRequest`, `CutsceneRequest`, ...) are structurally identical to `src/game-host/contracts.ts`; they carry a `Story` prefix only because `src/receiver/cues.ts` already exports `CueId`. The returned adapter satisfies `DirectorAdapter` (`onEvent`, `getTaskResult`, `dispose`) and adds `getSnapshot()` and `subscribe(listener)`. It disposes itself when `port.signal` aborts (Play again).
+   - **Inputs it reads.** `prologue.completed`, `power.changed`, `tuning.changed` / `tuning.committed`, `view.changed`, `bobo.clicked`, `object.opened` (`desk-note` back, `cassette-case` back), `chapter.actionPressed`, `cue.marker` / `cue.ended` / `cue.unavailable`, `transcript.completed`, `idle.tick`, and `port.onTaskResults` (`confirmed` only). It reads `port.getReceiver()` for power and tuning (`tuned` = power and dial inside the Station A window 1075-1084). Events before `prologue.completed` are ignored.
+   - **Beats and gates.**
+
+| Beat | On entry (port calls) | Leaves when |
+|---|---|---|
+| `intro` | none | `power.changed{on}` after the prologue |
+| `static` | `setEngineeringTask("B")` | Task B confirmed PASS AND the station held tuned 2000 ms continuously |
+| `listener` | none | naming done (one `bobo.clicked{visible}` while tuned AND desk note back viewed), then `chapter.actionPressed{listener, "Play the tape"}` |
+| `storm` | `setEngineeringTask("C")`, `playCue vo.nov3.signoff` (runId `nov3-<n>`), `showCutscene(ill3, runId)` | Task C confirmed PASS AND a tape run reached its cut while C was latched AND the cassette case back was read |
+| `wait` | `setEngineeringTask("D")`, `goTo("analyzer")` | D confirmed -> `setEngineeringTask("E")`; E confirmed -> `setEngineeringTask("C")` (leaves Service Mode), `goTo("radio")`, pre-render starts; then 12000 ms accumulated tuned time |
+| `farewell` | `playCue vo.nov4.signoff` with `prepare(signal)` (Task 16 pre-render) | `cue.ended` of the current run, or `transcript.completed{vo.nov4.signoff}`; then `chapter.actionPressed{farewell, "Stay with Bobo"}` |
+| `ending` | `stopCue("vo.nov4.signoff")` | `power.changed{off}` or `idle.tick{idleMs >= 20000}` -> Home (`ill6`), action "Play again" (the host restarts) |
+
+   - **Task results.** A task is latched only from an `onTaskResults` update whose `confirmed[task].status` is `"PASS"`, and only while the beat waits for it (`static` B, `storm` C, `wait` D then E). A PASS of another task, `<task>.confirming`, `NOT_YET` or `null` never latches anything. Latched tasks are never un-latched. No PASS is ever synthesised. Task A does not exist.
+   - **Controls.** The director never writes a receiver control. `setEngineeringTask` is its only receiver-side call; per Codex's implementation it changes only `serviceMode` and (D, E) `detectorMode = "rc"`, which then stays `"rc"` because B and C keep the current mode. Covered by Property 22 (no-silent-reset part) and Property 20 (latch) in `tests/unit/storyDirector.property.test.ts`, each with a host mutant that the property detects. If the host ever changes `setEngineeringTask` to reset `detectorMode` on B or C, the latch breaks: keep the current behaviour.
+   - **Companionship wait.** Accumulated only while tuned, from `now()` at each event (the host's 1 s `idle.tick` keeps it moving). No number is ever presented: objective "Stay with Bobo.", lines at 5 s and 9 s, `sfx.tape.click` and `ill5` at 9 s. Leaving the station pauses it.
+   - **Final_Broadcast.** The pre-render (`createFinalBroadcastPrerender(() => port.getReceiver())`) starts when Task E is confirmed. `prepare(signal)` waits for it, restarts it if it is stale (any calibration change) or empty (rendered with the radio off), and returns `toAudioBuffer(result.samples)`; an abort cancels a loading render. `"interrupted"` (power off) returns the farewell to idle and the next power on starts a new run (`nov4-<n>`); a `cue.ended` of an older run is ignored. `"unavailable"` shows the transcript fallback; `transcript.completed` completes the farewell. Detuning during playback only calls `setGain(vo.nov4.signoff, -18)` (back to 0 dB when tuned); there is no re-render. `getSnapshot().broadcastIsStandIn` is true while the message is `FINAL_BROADCAST_STAND_IN_SOURCE`: do not describe that audio as the final broadcast.
+   - **Nov. 3 tape.** `cue.marker{cut}` (or `cue.ended`) of the current run is the cut; markers of an older run are ignored. If the cue is `"unavailable"`, the cut is assumed 20000 ms after the start (caption fallback). A cut before Task C passes shows "Again. I missed the end." and the "Play the tape" action (new run id, as often as needed). Power off before the cut drops the run and offers the action again.
+   - **Illustrations** (Codex `scenes.ts` ids): `ill1` desk note back viewed (listener); `ill2` naming (listener); `ill3` Play the tape, `ill3` with `mode: "storm-cut"` at the cut (both with the tape run id); `ill4` cassette back read (storm, after the cut); `ill5` 9 s into the companionship wait; `ill6` Home (ending only). Each is requested once, except `ill3` per tape run.
+   - **Notebook** (Codex's 11 page ids; there is no port method yet, so the director emits `{ type: "notebook.unlocked", page }` through `subscribe` and lists them in `getSnapshot().notebookUnlocked`): `receiver-architecture` prologue, `using-the-service-analyzer` first `view.changed{analyzer}`, `signal-and-noise` and `frequency-tuning` static, `carrier-and-sidebands` Task B latched, `rf-filtering` storm, `bandwidth-and-sound-quality` Task C latched, `envelope-detection` and `rc-time-constant` wait (Task D), `audio-low-pass-filtering` Task D latched (Task E starts), `engineers-reference` ending.
+   - **Presentation.** Every state change calls `port.present` with `beat`, `title`, `objective`, `line` and `speaker` (English text from `story-rewrite.md` §6, Task A lines removed), `action`, `transcript` (`vo.nov3.signoff` in storm, `vo.nov4.signoff` in farewell and ending), `cassetteAvailable` (after the first cut) and `bobo` (`hidden` with the radio off or in intro; `static` visible pose 8 only while tuned; later beats visible while tuned, faint otherwise; Home visible pose 6). Clue ladders and i18n keys are not part of this revision.
+   - **Not done in this revision.** No host change, no UI change, no notebook unlock port method, no clue ladder; Task 20 (cutscene data module) and Task 21 (notebook content module) still have to be reconciled with Codex's existing `scenes.ts` (6 scenes) and `notebook-pages.ts` (11 pages; the tasks.md text says twelve because it predates the antenna removal).
 
 ## 1. Ownership
 
@@ -548,6 +584,8 @@ Each `TaskResult.metrics` carries the failing metric and its distance from the t
 Line ids follow `line.<beat>.<n>`, caption ids `cap.<beat>.<n>`, Notebook keys `notebook.<page>.<part>`. The text of each id is the matching line in `story-rewrite.md`, stored in the i18n key-value table (English first).
 
 ## 11. Beat state machine
+
+**Superseded for the MVP by §0b item 9 (Story_Director, no Task A).** The diagram below is kept for history; its Task A conditions at `static` and `farewell` and the antenna carry-over no longer apply.
 
 The seven beats are story states inside the four fixed stages. No beat is added. `wait` now contains Task D, Task E, then the original hidden companionship wait.
 

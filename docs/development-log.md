@@ -1263,3 +1263,38 @@ Reading of the numbers: every corner of the Task D x Task E pass regions keeps t
 **Codex interface check (`.tmp-logs/codex/`, exported from `codex/p1-receiver-integration` 8ecf430).** `docs/ui/p1-receiver-integration.md` states that the branch merged Kiro's 40e6663 unchanged and does not connect the final broadcast or the Story Director. The Task 16 signature change (`FinalBroadcastState` now requires `tuningKhz`; `params.antennaAngleDeg` replaced by `tuningKhz`, `onBand`, `stationId`, `rfCentreHz`, `antennaGains`) therefore does not break Codex code. Codex already implements the §0b item 6 confirmation render (one extra render 180 ms after a `confirming` update, cancelled by a new request or control change).
 
 **Not done.** Task 10.4 (Chrome 35 s render time and peak memory, decides Req 6.12); the Nov. 4 sign-off audio (the stand-in clip remains); deleting the stray `src/receiver/finalBroadcast.test.ts` (developer decision); Story Director (task 19, not started); browser playback of the final broadcast.
+
+Task 16 was then verified in full by the developer (typecheck, full suite and build passed) and committed and pushed.
+
+### Task 19: Story_Director (formal implementation, test run pending)
+
+**Interface check first (feasibility, read only).** Codex's `codex/p1-receiver-integration` at 8ecf430 was exported by the developer to `.tmp-logs/codex/` (git-ignored). Read: `src/game-host/contracts.ts`, `host.ts`, `audio.ts`, `src/service-bench/bench.ts`, `measurement-feed.ts`, `notebook-pages.ts`, `src/storybook/scenes.ts`, `src/game-preview/story.ts`, `narrative.ts`, `docs/ui/game-host.md`, `p1-receiver-integration.md`, `storybook-player.md`, `storybook-integration-audit.md`. Findings used by the design:
+- The host calls `mountGameHost(connectDirector)`; the director gets a `GameSessionPort` and returns a `DirectorAdapter` (`onEvent`, optional `getTaskResult`, `dispose`). The port's `AbortSignal` aborts on Play again.
+- `setEngineeringTask(task)` is the only receiver-side director call: D and E set Service Mode and `detectorMode = "rc"`; B and C clear Service Mode and keep `detectorMode`. The measurement feed schedules the confirmation render only for the selected engineering task, so the director must select B, C, D, E in step with the beat.
+- Audio: `playCue` returns `"playing" | "unavailable" | "interrupted"`; Nov. 3 emits `cue.marker{cut}` then `cue.ended`; Nov. 4 takes `prepare(signal) => Promise<AudioBuffer>` and is played once; power off clears every slot.
+- `showCutscene` for `ill3` needs the tape run id and moves to the analyzer; `ill1`-`ill6` ids and caption ids from `scenes.ts`.
+- Notebook: 11 page ids; no unlock method on the port.
+
+**Formal implementation.**
+- New `src/receiver/storyDirector.ts`, exported from `src/receiver/index.ts`: `connectStoryDirector(port, options)`, `StoryPort` and structurally identical copies of the host types (with a `Story` prefix where the name already exists in `src/receiver`, e.g. `CueId` in `cues.ts`), `STORY_BEATS`, `NOTEBOOK_UNLOCKS` (Codex's 11 ids), `CUTSCENE_TRIGGERS` (6 ids), `STORY_LINES` (English text from `story-rewrite.md`, Task A lines removed), timing constants (`STATIC_HOLD_MS` 2000, `COMPANIONSHIP_MS` 12000, lines at 5000 / 9000, `ENDING_IDLE_MS` 20000, `NOV3_FALLBACK_CUT_MS` 20000, `FAREWELL_DUCK_DB` -18), snapshot and event types.
+- Gates, latching, the companionship wait, Final_Broadcast handling (warm pre-render at Task E, stale restart, cancel on abort, interrupted replay on power on, unavailable transcript fallback, ducking without re-render), Nov. 3 tape runs and fallback, Home only in `ending`: as specified in `integration-contract.md` §0b item 9.
+- No receiver control is written; no PASS is synthesised; no Task A.
+- Tests (written, not yet run): `tests/unit/storyDirector.test.ts` (data alignment, full path with the six illustrations, no-number wait, B gate, continuous 2 s hold, storm rewind and stale tape runs, Nov. 3 unavailable fallback, D-then-E order and paused companionship time, farewell power cycle, superseded `cue.ended`, ducking without re-render, transcript fallback, stale pre-render restart, real Task 16 pre-render with the stand-in label, dispose on abort, events before the prologue); `tests/unit/storyDirector.property.test.ts` (Property 22 no-silent-reset part, seed 20260422; Property 20 latch, seed 20260420; 100 runs each; the intended story path with up to two random noise actions between steps; host mutants `resetsFilter` and `unlatchesDetector` must be detected); helper `tests/unit/helpers/storyHarness.ts` (fake port mirroring Codex's host, fast fake pre-render).
+- Docs: `integration-contract.md` §0b item 9 (Codex wiring spec) and a superseded note on §11; `tasks.md` 19.1-19.3.
+
+**Verification (developer run of the two new files).** `storyDirector.test.ts` 16 passed; `storyDirector.property.test.ts` 4 passed; total 20 passed, 0 failed, duration 21.53 s. The real Task 16 pre-render integration test passed.
+
+| Property | Result | Seed | Runs |
+|---|---|---|---|
+| P22 real (no silent parameter reset, MVP part) | PASS (`failed=false`) | 20260422 | 100 |
+| P22 mutant `resetsFilter` | detected (`failed=true`), RF bandwidth reset found | 20260422 | 1 |
+| P20 real (detectorMode latch) | PASS (`failed=false`) | 20260420 | 100 |
+| P20 mutant `unlatchesDetector` | detected (`failed=true`), detectorMode back to ideal found | 20260420 | 1 |
+
+Both mutants failed on the first run, so the shrunk counterexample is the unshrunk scripted story path; its text was not reported and is not invented here.
+
+Typecheck reported one error in the test file only: `tests/unit/storyDirector.test.ts:53:54 TS2339: Property 'sort' does not exist on type 'readonly NotebookPageId[]'`. Fixed in the test by sorting a copy (`[...snapshot.notebookUnlocked].sort()`); the readonly type of `StoryDirectorSnapshot.notebookUnlocked` and the director are unchanged.
+
+**Pending.** Typecheck after the fix, the full `npm.cmd test` regression and `npm.cmd run build`.
+
+**Not done.** Browser acceptance of the director inside Codex's host (Codex wiring); notebook unlock method on the port; clue ladders and i18n keys; tasks 20 and 21 (data modules) still to be reconciled with Codex's `scenes.ts` and its 11-page notebook (tasks.md says twelve pages); P3 deferred.

@@ -335,17 +335,20 @@ Rules that apply to every task:
     - _Requirements: 17.2, 17.3, 10.20, 11.11_
 
 - [ ] 19. [P2] Story director support code in `src/receiver/` (no game-preview changes)
-  - [~] 19.1 Create `src/receiver/storyDirector.ts`
+  - [-] 19.1 Create `src/receiver/storyDirector.ts`
+    - 2026-11-30: written against Codex's `GameSessionPort` (8ecf430). `connectStoryDirector(port, options)`, seven beats, gates from confirmed Task Monitor results (B, C, D, E), hidden companionship wait, Task 16 pre-render with stale / cancel / interrupted / unavailable handling, six illustrations and eleven notebook ids aligned with Codex. Tests: `tests/unit/storyDirector.test.ts`. Pending: developer test run.
     - Pure, DOM-free state machine over the seven beats and the MVP tasks B to E (`BEAT_TASK_GATES`, confirmed results from `onTaskResults`; no Task A): task gating of beats (`static` waits for Task B only), `detectorMode` set to `"rc"` on Task D entry and latched, `wait` order Task D then Task E then companionship wait (hidden accumulated tuned time, no countdown), `requestRender(state, { broadcastIncludesAudioLpf: true })` during Task E, `farewell` locked until Tasks B to E PASS and the wait completes, closes the Service_Analyzer after D and E. Never resets any control parameter on a beat transition; any change that affects reception quality emits an observable response event (caption key or meter change), never a silent change. No new beat, task or stage. Codex consumes it; do not edit `src/game-preview/*`.
     - _Requirements: 13.4, 13.5, 13.6, 13.7, 10.3, 21.2, 21.5, 21.6_
 
-  - [ ]* 19.2 Write property test for Task A independence and no silent reset
+  - [-]* 19.2 Write property test for Task A independence and no silent reset
     - **Property 22: Task A is independent of the RF_Filter setting; no silent parameter reset**
     - MVP: only the no-silent-reset part is required; the Task A part is future-only (Task A removed 2026-11-30).
+    - Written: `tests/unit/storyDirector.property.test.ts` (seed 20260422, 100 runs, host mutant `resetsFilter`). Pending: developer test run.
     - **Validates: Requirements 21.1, 21.2**
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
-  - [ ]* 19.3 Write property test for the detectorMode latch
+  - [-]* 19.3 Write property test for the detectorMode latch
+    - Written: `tests/unit/storyDirector.property.test.ts` (seed 20260420, 100 runs, host mutant `unlatchesDetector`). Pending: developer test run.
     - **Property 20: detectorMode latch**
     - **Validates: Requirements 10.3**
     - Record results and shrunk counterexample in `docs/development-log.md`.
