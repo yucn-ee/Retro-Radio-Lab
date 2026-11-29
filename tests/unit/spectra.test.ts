@@ -30,6 +30,7 @@ import {
   type RenderPlan,
   type RenderResult,
 } from "../../src/receiver";
+import { computeSpeechFidelityMetrics } from "../../src/receiver/taskEvaluators";
 
 // Node tests of the pure assembly. The RF buffer and the receiver taps are synthesised analytically
 // in TypeScript (the same A_c (1 + m x) sin(wc t) the Web Audio synthesis builds) and filtered with
@@ -161,11 +162,13 @@ describe("result shape", () => {
   const all = [
     "renderGeneration", "stale", "signalStrengthDb", "snrDb", "tuningOffsetHz", "tuningOffsetDialKhz",
     "rfInputSpectrum", "rfFilteredSpectrum", "filterResponse", "amWaveform", "referenceEnvelope",
-    "detectorOutput", "postChainOutput", "detectorMetrics", "receptionMetrics", "audioOutput",
+    "detectorOutput", "postChainOutput", "detectorMetrics", "receptionMetrics", "audioFilter", "audioOutput",
   ];
   // Task 12.3: signalStrengthDb and snrDb are filled on-band and stay null off-band (no carrier, no target).
-  const nullOnBand = ["detectorMetrics"];
-  const nullOffBand = ["signalStrengthDb", "snrDb", "detectorMetrics"];
+  // This harness supplies no rc-mode output (`out.rc` absent), so detectorMetrics and the Task 14.3
+  // audioFilter view are null here; their rc-mode values are covered in detectorStage / audioStage tests.
+  const nullOnBand = ["detectorMetrics", "audioFilter"];
+  const nullOffBand = ["signalStrengthDb", "snrDb", "detectorMetrics", "audioFilter"];
   const onBandDials = [1080, 1090];
 
   it.each([1080, 1090, 820, 1085])("dial %i: every key present, only not-yet/off-band fields null, arrays finite", (dial) => {
@@ -193,16 +196,31 @@ describe("result shape", () => {
       expect(s.data.length).toBe(res.amWaveform.data.samples.length);
     }
     const rm = res.receptionMetrics.data;
-    const task123 = ["dirDb", "qualityDb", "whistleLevelDb"] as const;
+    // On-band: Task 12.3 (DIR, quality, whistle) and Task 15.1 (Speech_Fidelity) members are numbers.
+    // The Task 14.3 members (hiss reduction, voice loss) need an rc-mode render, absent here: null.
+    // Off-band: every member is null.
+    const onBandMetrics = [
+      "dirDb", "qualityDb", "whistleLevelDb", "levelLossDb1000", "fidelity1700Db", "fidelityDeltaDb",
+    ] as const;
     for (const [k, v] of Object.entries(rm)) {
-      if (onBandDials.includes(dial) && (task123 as readonly string[]).includes(k)) {
-        expect(typeof v).toBe("number");
-        expect(Number.isFinite(v)).toBe(true);
+      if (onBandDials.includes(dial) && (onBandMetrics as readonly string[]).includes(k)) {
+        expect(typeof v, k).toBe("number");
+        expect(Number.isFinite(v), k).toBe(true);
       } else {
-        expect(v).toBeNull(); // computed by tasks 14.3 / 15.1, or off-band
+        expect(v, k).toBeNull();
       }
     }
     if (onBandDials.includes(dial)) {
+      // Task 15.1 values come from the snapshot's own setting, filter centre and tuned carrier.
+      const s = createReceiverState({ power: true, tuningKhz: dial } as never).get();
+      const fid = computeSpeechFidelityMetrics(s.rfBandwidthSetting, s.bpfCenterHz, dial === 1080 ? 8000 : 16000);
+      expect(rm.levelLossDb1000).toBe(fid.levelLossDb1000);
+      expect(rm.fidelity1700Db).toBe(fid.fidelity1700Db);
+      expect(rm.fidelityDeltaDb).toBe(fid.fidelityDeltaDb);
+      // Dial 1080 / 1090 are perfect tuning: no level loss and no fidelity change against the reference.
+      expect(rm.levelLossDb1000 as number).toBeGreaterThanOrEqual(0);
+      expect(rm.levelLossDb1000 as number).toBeLessThan(1e-9);
+      expect(Math.abs(rm.fidelityDeltaDb as number)).toBeLessThan(1e-9);
       expect(res.snrDb!.tag).toBe("measured");
       expect(Number.isFinite(res.snrDb!.data)).toBe(true);
       expect(rm.qualityDb).toBeCloseTo(Math.min(res.snrDb!.data, rm.dirDb as number), 9);

@@ -87,6 +87,45 @@ describe("audio stage: hiss, normalisation, Audio_LPF", () => {
     expect(ri.receptionMetrics.data.hissReductionDb).toBeNull();
   });
 
+  it("audioFilter has the full TaggedSeries structure: every member measured, labelled and finite", () => {
+    const state = createReceiverState({ power: true, serviceMode: true, ...rc(200, 2000) }).get();
+    const out = serviceRender(rc(200, 2000), clip);
+    const f = assembleRenderResult(state, 1, out, { length: FS } as unknown as AudioBuffer).audioFilter!;
+    expect(Object.keys(f).sort()).toEqual(
+      ["cutoffHz", "hissInjected", "postSpectrum", "postWaveform", "preSpectrum", "preWaveform", "response"].sort(),
+    );
+    expect(f.cutoffHz).toBe(2000);
+    expect(typeof f.hissInjected).toBe("boolean");
+    expect(f.hissInjected).toBe(out.rc!.audio.hissInjected);
+    const audioAxis = { label: "Audio frequency (Hz)", unit: "Hz" };
+    for (const w of [f.preWaveform, f.postWaveform]) {
+      expect(w.tag).toBe("measured");
+      expect(w.unit).toBe("amplitude");
+      expect(w.axis).toEqual({ label: "Time", unit: "s" });
+      expect(w.data.length).toBe(4800);
+      for (const v of w.data) expect(Number.isFinite(v)).toBe(true);
+    }
+    // Windows trace to the render's own pre/post audio (samples 4800..9599).
+    expect(Array.from(f.preWaveform.data)).toEqual(Array.from(out.rc!.audio.pre.slice(4800, 9600)));
+    expect(Array.from(f.postWaveform.data)).toEqual(Array.from(out.rc!.audio.post.slice(4800, 9600)));
+    for (const s of [f.preSpectrum, f.postSpectrum]) {
+      expect(s.tag).toBe("measured");
+      expect(s.unit).toBe("dBFS");
+      expect(s.axis).toEqual(audioAxis);
+      expect(s.data.freqHz.length).toBe(s.data.dbfs.length);
+      for (const a of [s.data.freqHz, s.data.dbfs]) for (const v of a) expect(Number.isFinite(v)).toBe(true);
+    }
+    expect(f.response.tag).toBe("measured");
+    expect(f.response.unit).toBe("dB");
+    expect(f.response.axis).toEqual(audioAxis);
+    expect(f.response.data.freqHz.length).toBe(4801);
+    expect(f.response.data.freqHz[4800]).toBe(24000);
+    for (const v of f.response.data.magDb) expect(Number.isFinite(v)).toBe(true);
+    // The response is the cutoff that ran: about -3 dB at 2000 Hz (index 400 on the 5 Hz grid).
+    expect(f.response.data.magDb[400]!).toBeGreaterThan(-3.5);
+    expect(f.response.data.magDb[400]!).toBeLessThan(-2.5);
+  });
+
   it("rejects a cutoff outside [1200, 6000] Hz", () => {
     const z = new Float32Array(FS).fill(0.1);
     expect(() => runAudioStage(z, null, 1000)).toThrow(RangeError);

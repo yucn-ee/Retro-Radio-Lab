@@ -17,6 +17,7 @@ import {
   type RenderResult,
 } from "../../src/receiver";
 import { defaultStations } from "../../src/audio/synthesis";
+import { computeSpeechFidelityMetrics } from "../../src/receiver/taskEvaluators";
 
 // Feature: receiver-mvp-dsp, Property 16: Data_Tag faithfulness
 // **Validates: Requirements 3.8, 3.9, 4.8**
@@ -33,12 +34,22 @@ type Assembler = (state: State, generation: number, out: RenderChainOutput, audi
 const ALL_KEYS = [
   "renderGeneration", "stale", "signalStrengthDb", "snrDb", "tuningOffsetHz", "tuningOffsetDialKhz",
   "rfInputSpectrum", "rfFilteredSpectrum", "filterResponse", "amWaveform", "referenceEnvelope",
-  "detectorOutput", "postChainOutput", "detectorMetrics", "receptionMetrics", "audioOutput",
+  "detectorOutput", "postChainOutput", "detectorMetrics", "receptionMetrics", "audioFilter", "audioOutput",
 ] as const;
-/** Task 12.3: signalStrengthDb and snrDb exist on-band; off-band there is no carrier and no target signal. */
+/**
+ * Task 12.3: signalStrengthDb and snrDb exist on-band; off-band there is no carrier and no target signal.
+ * This harness supplies no rc-mode output (`out.rc` absent, ideal-tap fallback for both detectorMode
+ * values), so detectorMetrics and the Task 14.3 audioFilter view are always null here.
+ */
 const nullableKeys = (onBand: boolean): Set<string> =>
-  new Set<string>(onBand ? ["detectorMetrics"] : ["signalStrengthDb", "snrDb", "detectorMetrics"]);
-const TASK_12_3_METRICS = ["dirDb", "qualityDb", "whistleLevelDb"];
+  new Set<string>(
+    onBand ? ["detectorMetrics", "audioFilter"] : ["signalStrengthDb", "snrDb", "detectorMetrics", "audioFilter"],
+  );
+/**
+ * receptionMetrics members that are numbers on-band in this harness: Task 12.3 (DIR, quality, whistle)
+ * and Task 15.1 (Speech_Fidelity). The Task 14.3 members need an rc-mode render and stay null here.
+ */
+const ON_BAND_METRICS = ["dirDb", "qualityDb", "whistleLevelDb", "levelLossDb1000", "fidelity1700Db", "fidelityDeltaDb"];
 const TAGS = new Set(["measured", "illustrative"]);
 
 const stationsCache = new Map<string, Float32Array>();
@@ -154,7 +165,7 @@ function property16(assemble: Assembler) {
     }
     for (const k of nullable) expect(rec[k]).toBeNull();
     for (const [name, m] of Object.entries(r.receptionMetrics.data)) {
-      if (mapping.onBand && TASK_12_3_METRICS.includes(name)) {
+      if (mapping.onBand && ON_BAND_METRICS.includes(name)) {
         expect(typeof m, `receptionMetrics.${name}`).toBe("number");
         expect(Number.isFinite(m as number), `receptionMetrics.${name} finite`).toBe(true);
       } else {
@@ -215,6 +226,11 @@ function property16(assemble: Assembler) {
     if (mapping.onBand) {
       const carrier = mapping.stationId === "A" ? 8000 : 16000;
       expect(Math.abs(r.tuningOffsetHz.data - (carrier - state.bpfCenterHz))).toBeLessThan(1);
+      // Task 15.1 members trace to this snapshot's setting, filter centre and tuned carrier.
+      const fid = computeSpeechFidelityMetrics(state.rfBandwidthSetting, state.bpfCenterHz, carrier);
+      expect(r.receptionMetrics.data.levelLossDb1000).toBe(fid.levelLossDb1000);
+      expect(r.receptionMetrics.data.fidelity1700Db).toBe(fid.fidelity1700Db);
+      expect(r.receptionMetrics.data.fidelityDeltaDb).toBe(fid.fidelityDeltaDb);
     } else {
       const nearest = state.tuningKhz > 1085 ? 16000 : 8000;
       expect(r.tuningOffsetHz.data).toBe(nearest - mapping.centreHz);
