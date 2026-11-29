@@ -22,3 +22,4 @@
 #storm-dock .storybook-player { position: static; width: min(100%, 42rem); height: auto; margin-inline: auto; }
 #storm-dock .storybook-page { width: 100%; }
 #storm-dock .storybook-art { max-width: 34rem; width: 100%; margin-inline: auto; }
+.game-engineering { max-width: calc(100vw - 1.5rem); overflow-wrap: anywhere; }

@@ -1,0 +1,60 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ReceiverStateData, RenderResult, TaskMonitorUpdate } from "../../src/receiver";
+const core = vi.hoisted(() => ({
+  requestRender: vi.fn(() => 1), notifyPowerChanged: vi.fn(), disposeRenderScheduler: vi.fn(),
+  getTaskResults: vi.fn(() => null),
+  result: undefined as undefined | ((value: RenderResult) => void),
+  tasks: undefined as undefined | ((value: TaskMonitorUpdate) => void),
+  error: undefined as undefined | (() => void),
+}));
+vi.mock("../../src/receiver", () => ({
+  ...core,
+  onTaskResults: (fn: typeof core.tasks) => { core.tasks = fn; return () => {}; },
+  onRenderResult: (fn: typeof core.result) => { core.result = fn; return () => {}; },
+  onRenderError: (fn: typeof core.error) => { core.error = fn; return () => {}; },
+}));
+vi.mock("../../src/service-bench/measurements", () => ({ receiverFrames: () => ({}) }));
+import { createMeasurementFeed } from "../../src/service-bench/measurement-feed";
+
+function setup() {
+  vi.useFakeTimers();
+  core.requestRender.mockClear();
+  const snapshot = { power: true } as ReceiverStateData;
+  let current = snapshot;
+  const feed = createMeasurementFeed(vi.fn(), { current: () => current, task: () => "E" });
+  feed.request(snapshot, { broadcastIncludesAudioLpf: true });
+  const update = { generation: 1, confirmed: { E: { reasonKey: "taskE.confirming" } } } as TaskMonitorUpdate;
+  core.tasks!(update);
+  core.result!({ renderGeneration: 1, stale: false } as RenderResult);
+  return { feed, snapshot, change() { current = { ...snapshot, detectorTauUs: 300 }; feed.invalidate(); } };
+}
+afterEach(() => vi.useRealTimers());
+
+describe("confirmation render scheduling", () => {
+  it("waits beyond debounce and carries the Task E option into a single confirmation request", () => {
+    const { feed, snapshot } = setup();
+    vi.advanceTimersByTime(150);
+    expect(core.requestRender).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(30);
+    expect(core.requestRender).toHaveBeenCalledTimes(2);
+    expect(core.requestRender).toHaveBeenLastCalledWith(snapshot, { broadcastIncludesAudioLpf: true });
+    vi.advanceTimersByTime(1000);
+    expect(core.requestRender).toHaveBeenCalledTimes(2);
+    feed.clear();
+  });
+  it("cancels the follow-up when controls change", () => {
+    const run = setup();
+    run.change();
+    vi.advanceTimersByTime(1000);
+    expect(core.requestRender).toHaveBeenCalledTimes(1);
+    run.feed.clear();
+  });
+  it("cancels the follow-up on power off or a stale failure", () => {
+    const run = setup();
+    core.error!();
+    run.feed.clear();
+    vi.advanceTimersByTime(1000);
+    expect(core.requestRender).toHaveBeenCalledTimes(1);
+    expect(core.notifyPowerChanged).toHaveBeenCalledWith(false);
+  });
+});

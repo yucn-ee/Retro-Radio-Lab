@@ -7,6 +7,7 @@ export const measurementModes = {
   "am-waveform": "AM Waveform",
   "detector-output": "Detector Output",
   "audio-output": "Audio Output",
+  "audio-spectrum": "Audio Spectrum",
 } as const;
 
 export type MeasurementMode = keyof typeof measurementModes;
@@ -108,10 +109,21 @@ export function receiverFrames(result: RenderResult, settings: FilterSettings): 
       timeTrace(referenceEnvelope, referenceEnvelope.data, amTime, "Model envelope", "reference"),
     ]),
     "detector-output": timeFrame(detectorTime, [
-      timeTrace(detectorOutput, detectorOutput.data, detectorTime, "Rectifier", "current"),
+      timeTrace(detectorOutput, detectorOutput.data, detectorTime, settings && result.detectorMetrics ? "RC raw" : "Rectifier", "current"),
       timeTrace(postChainOutput, postChainOutput.data, detectorTime, "Post-chain", "reference"),
     ]),
-    "audio-output": timeFrame(audioTime, [
+    "audio-spectrum": {
+      xAxis: { label: "Audio kHz", min: 0, max: 8000, tickScale: .001 },
+      yAxis: { label: "dBFS", min: -100, max: 0, ticks: [-100, -50, 0] },
+      traces: result.audioFilter ? [
+        frequencyTrace(result.audioFilter.postSpectrum, result.audioFilter.postSpectrum.data.dbfs, "LPF out", "current"),
+        frequencyTrace(result.audioFilter.preSpectrum, result.audioFilter.preSpectrum.data.dbfs, "LPF in", "reference"),
+      ] : [],
+    },
+    "audio-output": result.audioFilter ? timeFrame(audioTime, [
+      timeTrace(result.audioFilter.postWaveform, result.audioFilter.postWaveform.data, audioTime, "LPF out", "current"),
+      timeTrace(result.audioFilter.preWaveform, result.audioFilter.preWaveform.data, audioTime, "LPF in", "reference"),
+    ], 1) : timeFrame(audioTime, [
       timeTrace(audioOutput, audioOutput.data.getChannelData(0).subarray(startSample), audioTime, "Playback", "current"),
       timeTrace(postChainOutput, postChainOutput.data, audioTime, "Before norm.", "reference"),
     ], 1),

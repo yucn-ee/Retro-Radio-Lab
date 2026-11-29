@@ -1,4 +1,4 @@
-import type { ReceiverStateData, RenderResult, RfBandwidthSetting, TaskResult } from "../receiver";
+import type { ReceiverStateData, RenderResult, RfBandwidthSetting, TaskResult, TaskMonitorUpdate } from "../receiver";
 import type { CutsceneOutcome, CutsceneRequest } from "../storybook/scenes";
 
 export type StoryBeat = "intro" | "static" | "listener" | "storm" | "wait" | "farewell" | "ending";
@@ -16,6 +16,8 @@ export type GameEvent =
   | { type: "tuning.changed"; frequencyKhz: number; strength: number | null; locked: boolean }
   | { type: "tuning.committed"; frequencyKhz: number; locked: boolean }
   | { type: "filter.changed"; bandwidth: RfBandwidthSetting }
+  | { type: "detector.committed"; tauUs: number }
+  | { type: "audioFilter.committed"; cutoffHz: number }
   | { type: "view.changed"; view: GameView }
   | { type: "object.opened"; id: "desk-note" | "cassette-case" | "notebook"; side?: "front" | "back"; page?: string }
   | { type: "bobo.clicked"; presence: Presence }
@@ -48,6 +50,9 @@ export interface GameSessionPort {
   readonly signal: AbortSignal;
   getReceiver(): Readonly<ReceiverStateData>;
   getMeasurement(): RenderResult | null;
+  getTaskResults(): TaskMonitorUpdate | null;
+  onTaskResults(listener: (update: TaskMonitorUpdate | null) => void): () => void;
+  setEngineeringTask(task: TaskId): void;
   onMeasurement(listener: (result: RenderResult | null) => void): () => void;
   goTo(view: GameView): void;
   present(story: StoryPresentation): void;

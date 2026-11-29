@@ -3,7 +3,8 @@ import { mountDeskNote } from "../game-preview/desk-note";
 import { mountWorkshopArtwork } from "../game-preview/illustrations";
 import { mountPrologue } from "../game-preview/prologue";
 import { mountWorkshop } from "../game-preview/workshop";
-import { createReceiverState, GAME_DIAL, RECEIVER_CONTROL_DEFAULTS, type RenderResult } from "../receiver";
+import { createReceiverState, GAME_DIAL, RECEIVER_CONTROL_DEFAULTS, type RenderResult, type TaskMonitorUpdate } from "../receiver";
+import { taskLabel } from "../service-bench/task-label";
 import { mountServiceBench } from "../service-bench/bench";
 import { mountStorybook } from "../storybook/player";
 import type { CutsceneOutcome, CutsceneRequest } from "../storybook/scenes";
@@ -31,6 +32,7 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
   let begun = false;
   let lastInput = performance.now();
   const measurementListeners = new Set<(result: RenderResult | null) => void>();
+  const taskListeners = new Set<(update: TaskMonitorUpdate | null) => void>();
   const playedStorms = new Set<string>();
   let storm: { runId: string; promise: Promise<CutsceneOutcome> } | undefined;
 
@@ -66,6 +68,7 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
       if (session.signal.aborted || !begun) return;
       const result = bench.getMeasurement();
       for (const listener of measurementListeners) listener(result);
+      for (const listener of taskListeners) listener(bench.getTasks());
       renderTaskAvailability();
     },
     openRecordingPhoto() { if (begun) void player.openRecordingPhoto(); },
@@ -74,6 +77,14 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     radioId: "host-radio", recallId: "host-recall-note",
     onView: (view) => changeView(view, true),
   });
+  const engineeringSelect = getElement<HTMLSelectElement>("task-select");
+  for (const id of tasks) engineeringSelect.add(new Option("Task " + id, id));
+  const debug = getElement("bench-debug");
+  debug.hidden = false;
+  debug.querySelector("summary")!.textContent = "Engineering";
+  getElement("task-help").textContent = "Select the measurement context. Story progression awaits the Story Director.";
+  debug.querySelector("label")!.textContent = "Engineering task";
+  engineeringSelect.addEventListener("change", () => bench.setEngineeringTask(engineeringSelect.value as TaskId));
   const prologue = mountPrologue();
   const action = getElement<HTMLButtonElement>("chapter-action");
   const actionLabel = getElement("action-label");
@@ -108,10 +119,24 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
   }
 
   function renderTaskAvailability() {
-    const statuses = tasks.map((task) => director?.getTaskResult?.(task)?.status);
-    layout.engineering.textContent = statuses.every((status) => !status)
-      ? "Engineering results unavailable · Tasks B–E"
-      : tasks.map((task, index) => `${task} · ${statuses[index] ?? "Unavailable"}`).join(" / ");
+    const result = bench.getTasks();
+    layout.engineering.textContent = tasks.map((task) => {
+      const value = result?.confirmed[task];
+      if (!value) return task + " · Unavailable";
+      return task + " · " + taskLabel(value);
+    }).join(" / ");
+    const task = engineeringSelect?.value as TaskId;
+    const metrics = result?.confirmed[task]?.metrics;
+    layout.engineering.title = result ? JSON.stringify(result.confirmed, null, 2) : "No current measurement";
+    if (metrics) {
+      const fields = task === "D" ? [["TE", "trackingErrorPost", ""], ["η", "efficiency", ""]]
+        : task === "E" ? [["Hiss reduction", "hissReductionDb", " dB"], ["Voice loss", "voiceLossDb1700", " dB"]]
+        : task === "C" ? [["DIR", "dirDb", " dB"], ["Voice", "fidelity1700Db", " dB"]]
+        : [["Level loss", "levelLossDb1000", " dB"]];
+      const measured = fields.filter(([, key]) => Number.isFinite(metrics[key]))
+        .map(([name, key, unit]) => name + " " + metrics[key].toFixed(3) + unit);
+      if (measured.length) layout.engineering.textContent += " · " + measured.join(" · ");
+    }
   }
 
   function present(next: StoryPresentation) {
@@ -159,6 +184,14 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
       signal,
       getReceiver: receiver.get,
       getMeasurement: bench.getMeasurement,
+      getTaskResults: bench.getTasks,
+      onTaskResults(listener) {
+        if (signal.aborted) return () => {};
+        const notify = (update: TaskMonitorUpdate | null) => { if (!signal.aborted) listener(update); };
+        taskListeners.add(notify);
+        return () => { taskListeners.delete(notify); };
+      },
+      setEngineeringTask(task) { if (!signal.aborted) bench.setEngineeringTask(task); },
       onMeasurement(listener) {
         if (signal.aborted) return () => {};
         const notify = (result: RenderResult | null) => { if (!signal.aborted) listener(result); };
@@ -190,6 +223,7 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     director?.dispose?.();
     director = undefined;
     measurementListeners.clear();
+    taskListeners.clear();
     playedStorms.clear();
     objects.close();
     dismissIllustration();
@@ -200,6 +234,7 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     layout.arrange(false);
     workshop.reset();
     prologue.reset();
+    engineeringSelect.value = "B";
     present(intro);
     session = new AbortController();
     director = connectDirector?.(makePort(session.signal));

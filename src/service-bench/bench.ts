@@ -6,7 +6,7 @@ import { mountIllustrations } from "../game-preview/illustrations";
 import { mountObjectiveHud } from "../game-preview/objective-hud";
 import { mountRadio } from "../game-preview/radio";
 import { getElement } from "../game-preview/dom";
-import { GAME_DIAL, RF_FILTER_TABLE, createReceiverState, type ReceiverState, type RfBandwidthSetting } from "../receiver";
+import { GAME_DIAL, RF_FILTER_TABLE, createReceiverState, type MvpTaskId, type ReceiverState, type RfBandwidthSetting } from "../receiver";
 import { sameReceiverSettings, toggleHold } from "./bench-state";
 import { mountAnalyzerArt } from "./analyzer-art";
 import { mountBenchRotaries } from "./controls";
@@ -42,6 +42,7 @@ export function mountServiceBench(host?: BenchHost) {
   let audioBlocked = false;
   let powerCycle = 0;
   let handset = false;
+  let engineeringTask: MvpTaskId = "B";
 
   const taskSelect = getElement<HTMLSelectElement>("task-select");
   const chapter = getElement("task-chapter");
@@ -95,7 +96,7 @@ export function mountServiceBench(host?: BenchHost) {
     playCurrent();
     render();
     host?.onMeasurement();
-  });
+  }, { current: receiver.get, task: () => engineeringTask });
 
   if (!host) for (const id of taskOrder) taskSelect.add(new Option(benchTasks[id].title, id));
   for (const [value, label] of Object.entries(measurementModes)) modeSelect.add(new Option(label, value));
@@ -109,7 +110,7 @@ export function mountServiceBench(host?: BenchHost) {
     if (!receiver.get().power) return;
     playback.stop();
     const settings = receiver.get();
-    feed.request(settings);
+    feed.request(settings, { broadcastIncludesAudioLpf: engineeringTask === "E" });
     if (kind === "tuning") emit({ type: "tuning.committed", frequencyKhz: settings.tuningKhz, locked: isLocked() });
     if (kind === "filter") emit({ type: "filter.changed", bandwidth: settings.rfBandwidthSetting });
   }
@@ -118,7 +119,11 @@ export function mountServiceBench(host?: BenchHost) {
     return currentPublication()?.result.tuningOffsetHz.tag === "measured";
   }
 
-  const paintRotaries = mountBenchRotaries();
+  const paintRotaries = mountBenchRotaries((parameter, value) => receiver.set({ [parameter]: value }), (parameter) => {
+    commitMeasurement();
+    if (parameter === "detectorTauUs") emit({ type: "detector.committed", tauUs: receiver.get().detectorTauUs });
+    else emit({ type: "audioFilter.committed", cutoffHz: receiver.get().audioLpfCutoffHz });
+  });
   mountAnalyzerArt();
   const objective = mountObjectiveHud(() => {});
   if (!host) mountDeskNote(() => {});
@@ -212,9 +217,10 @@ export function mountServiceBench(host?: BenchHost) {
     shortcutFrequency.value = currentFrequency;
     paintRotaries(settings);
 
-    const frame = !analyzerOn ? null : mode === "rf-spectrum" ? stationSearch : publication?.frames[mode] ?? null;
+    const missingAudioSpectrum = mode === "audio-spectrum" && !publication?.result.audioFilter;
+    const frame = !analyzerOn || missingAudioSpectrum ? null : mode === "rf-spectrum" ? stationSearch : publication?.frames[mode] ?? null;
     const status = !analyzerOn ? "off" : isSearch ? "guide" : held ? "hold"
-      : !settings.power ? "unavailable"
+      : !settings.power || missingAudioSpectrum ? "unavailable"
       : measurements.status === "ready" && !live ? "stale" : measurements.status;
     const statusLabels = {
       off: "Off", guide: "Illustrative", hold: held?.result.stale ? "Hold · Stale" : "Hold · Measured",
@@ -224,9 +230,18 @@ export function mountServiceBench(host?: BenchHost) {
     crt.dataset.measurementStatus = status;
     crtMode.textContent = measurementModes[mode];
     crtState.textContent = statusLabels[status];
-    crtMetrics.textContent = !analyzerOn ? "" : status === "guide" ? ""
-      : mode === "detector-output" ? "RC in P1" : mode === "audio-output" ? "LPF in P1"
-      : publication && mode === "rf-filter" ? `Dial ${publication.settings.tuningKhz} kHz` : "";
+    let metricLabel = "";
+    const detector = publication?.result.detectorMetrics;
+    const audioFilter = publication?.result.audioFilter;
+    if (publication && !isSearch) {
+      if (mode === "detector-output") {
+        metricLabel = detector ? `TE ${detector.data.trackingErrorPost.toFixed(3)} · η ${detector.data.efficiency.toFixed(3)}`
+          : publication.settings.detectorMode === "ideal" ? "Ideal detector" : "RC measure unavailable";
+      } else if (mode === "audio-output" || mode === "audio-spectrum") {
+        metricLabel = audioFilter ? `LPF ${audioFilter.cutoffHz} Hz` : "Audio LPF unavailable";
+      } else if (mode === "rf-filter") metricLabel = `Dial ${publication.settings.tuningKhz} kHz`;
+    }
+    crtMetrics.textContent = analyzerOn ? metricLabel : "";
     crtMetrics.title = publication && !isSearch
       ? `${publication.settings.tuningKhz} dial kHz · ${publication.settings.bpfBandwidthHz} Hz effective RF bandwidth`
       : "";
@@ -260,8 +275,8 @@ export function mountServiceBench(host?: BenchHost) {
     }
     scope.show(frame, compare);
 
-    const audioStatus = !settings.power ? "P0 · Receiver standby" : audioBlocked ? "P0 · Audio unavailable"
-      : live ? "P0 · DSP audio" : measurements.status === "loading" ? "P0 · Rendering" : "P0 · Awaiting measure";
+    const audioStatus = !settings.power ? "Receiver · Receiver standby" : audioBlocked ? "Receiver · Audio unavailable"
+      : live ? "Receiver · DSP audio" : measurements.status === "loading" ? "Receiver · Rendering" : "Receiver · Awaiting measure";
     if (audioLabel.textContent !== audioStatus) audioLabel.textContent = audioStatus;
     operation.textContent = !settings.power ? "Receiver in standby."
       : `${currentFrequency} · ${live?.tuningOffsetHz.tag === "measured" ? "Station received" : "Searching the dial"}${held ? " · CRT held" : ""}`;
@@ -274,7 +289,7 @@ export function mountServiceBench(host?: BenchHost) {
     if (before.power !== next.power) renderObjective();
     if (next.tuningKhz !== before.tuningKhz) emit({
       type: "tuning.changed", frequencyKhz: next.tuningKhz, locked: isLocked(),
-      strength: null, // P0 does not publish signal strength.
+      strength: null, // The new setting has no accepted publication yet.
     });
     if (!next.power && before.power) {
       held = null;
@@ -283,7 +298,7 @@ export function mountServiceBench(host?: BenchHost) {
       host?.onPowerOff();
       return;
     }
-    if (!sameReceiverSettings(before, next)) playback.stop();
+    if (!sameReceiverSettings(before, next)) { feed.invalidate(); playback.stop(); }
     if (before.volume !== next.volume) playback.setVolume(next.volume);
     render();
   });
@@ -383,8 +398,18 @@ export function mountServiceBench(host?: BenchHost) {
   return {
     cancelGestures: radio.cancelGestures,
     getMeasurement: () => currentPublication()?.result ?? null,
+    getTasks: () => currentPublication()?.tasks ?? null,
+    setEngineeringTask(task: MvpTaskId) {
+      engineeringTask = task;
+      feed.invalidate();
+      receiver.set({ serviceMode: task === "D" || task === "E", detectorMode: task === "D" || task === "E" ? "rc" : receiver.get().detectorMode });
+      mode = task === "D" ? "detector-output" : task === "E" ? "audio-output" : "rf-filter";
+      if (receiver.get().power) commitMeasurement();
+      render();
+    },
     showAnalyzer: () => views.selectTab("analyzer"),
     resetView() {
+      engineeringTask = "B";
       powerCycle++;
       held = null;
       analyzerOn = true;

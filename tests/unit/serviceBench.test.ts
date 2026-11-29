@@ -55,6 +55,7 @@ function fixture(renderGeneration: number): RenderResult {
     detectorOutput: measured(samples, "amplitude"),
     postChainOutput: measured(samples, "amplitude"),
     detectorMetrics: null,
+    audioFilter: null,
     receptionMetrics: measured(emptyReceptionMetrics(), ""),
     audioOutput: measured({ getChannelData: () => audioSamples } as unknown as AudioBuffer, "amplitude"),
   };
@@ -77,7 +78,7 @@ describe("service bench receiver integration", () => {
       "Task B — Frequency Tuning", "Task C — RF Band-pass Filtering",
       "Task D — Envelope Detector Calibration", "Task E — Audio Low-pass Filtering",
     ]);
-    expect(benchTasks.detector.objective).toContain("RC calibration arrives in P1");
+    expect(benchTasks.detector.objective).toContain("time constant");
   });
 
   it("reads and patches the official state without changing story controls", () => {

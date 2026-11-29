@@ -1,5 +1,6 @@
 import { assetLayout } from "./asset-layout";
 import { detectorScale, rotaryLimits, type RotaryParameter } from "./bench-state";
+import { mountRotaryControl } from "../game-preview/rotary-control";
 import type { ReceiverStateData } from "../receiver";
 
 const labels = {
@@ -7,7 +8,7 @@ const labels = {
   audioLpfCutoffHz: { name: "Audio LPF", art: "audioLpfHz" },
 } as const;
 
-export function mountBenchRotaries() {
+export function mountBenchRotaries(onChange: (parameter: RotaryParameter, value: number) => void, onCommit: (parameter: RotaryParameter) => void) {
   const bindings = Array.from(document.querySelectorAll<HTMLElement>("[data-rotary]"), (host) => {
     const parameter = host.dataset.rotary as keyof typeof labels;
     const { name, art } = labels[parameter];
@@ -38,22 +39,31 @@ export function mountBenchRotaries() {
     input.step = String(step);
     input.setAttribute("aria-label", name);
     input.setAttribute("aria-describedby", "rotary-help");
-    input.disabled = true;
-    input.setAttribute("aria-valuetext", "Unavailable until P1");
-    host.title = name + " is unavailable until P1";
+
 
     const output = document.createElement("output");
     output.className = "rotary-value";
     output.htmlFor.add(input.id);
     output.setAttribute("aria-live", "off");
-    output.value = "P1";
+
 
     knob.append(marker, input);
     host.append(label, knob, output);
-    // These controls keep the state-derived artwork positions until P1 enables calibration.
+    const setValue = (raw: number) => {
+      const value = Math.max(min, Math.min(max, Math.round(raw / step) * step));
+      onChange(parameter, value);
+      return true;
+    };
+    const rotary = mountRotaryControl(knob, input, setValue, () => onCommit(parameter), undefined, stopDegrees,
+      parameter === "detectorTauUs" ? detectorScale : undefined);
+    input.addEventListener("input", () => { setValue(input.valueAsNumber); onCommit(parameter); });
     return (receiver: Readonly<ReceiverStateData>) => {
       const value = receiver[parameter];
+      input.disabled = !receiver.power;
       input.value = String(value);
+      output.value = `${value} ${parameter === "detectorTauUs" ? "µs" : "Hz"}`;
+      input.setAttribute("aria-valuetext", output.value);
+      if (!receiver.power) rotary.finish();
       const fraction = parameter === "detectorTauUs" ? detectorScale.toFraction(value) : (value - min) / (max - min);
       marker.style.transform = `rotate(${(2 * fraction - 1) * stopDegrees}deg)`;
     };
