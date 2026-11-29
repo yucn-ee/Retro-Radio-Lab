@@ -9,6 +9,8 @@ export * from "./noiseSource";
 export * from "./renderPipeline";
 export * from "./cues";
 export * from "./antennaModel";
+export * from "./antennaPolicy";
+export * from "./taskMonitor";
 export * from "./snr";
 export * from "./rcDetector";
 export * from "./detectorMetrics";

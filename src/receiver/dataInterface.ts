@@ -12,6 +12,8 @@ import { runRenderChain, toAudioBuffer } from "./renderPipeline";
 import { assembleRenderResult } from "./spectra";
 import type { RenderOptions } from "../audio/offline";
 import type { ReceiverStateData } from "./state";
+import type { AntennaPolicy } from "./antennaPolicy";
+import { createTaskMonitor, type TaskMonitor, type TaskMonitorUpdate } from "./taskMonitor";
 
 /** Provenance of a displayed datum. */
 export type DataTag = "measured" | "illustrative";
@@ -204,7 +206,7 @@ export async function publishRenderResult(
   state: Readonly<ReceiverStateData>,
   generation: number,
   options?: RenderOptions,
-  chain?: { broadcastIncludesAudioLpf?: boolean },
+  chain?: { broadcastIncludesAudioLpf?: boolean; antenna?: AntennaPolicy },
 ): Promise<RenderResult> {
   if (!Number.isInteger(generation) || generation < 0) {
     throw new RangeError(`publishRenderResult: generation must be an integer >= 0, got ${generation}`);
@@ -222,37 +224,84 @@ export async function publishRenderResult(
 // ---------------------------------------------------------------------------------------------
 
 let sharedScheduler: Scheduler<RenderResult> | null = null;
+let sharedMonitor: TaskMonitor | null = null;
+
+function monitor(): TaskMonitor {
+  if (sharedMonitor === null) sharedMonitor = createTaskMonitor();
+  return sharedMonitor;
+}
 
 function scheduler(): Scheduler<RenderResult> {
   if (sharedScheduler === null) {
+    const m = monitor();
     sharedScheduler = createRenderScheduler<RenderResult>({
-      run: (state, generation) => publishRenderResult(state, generation),
+      // Story renders use the MVP fixed antenna (runRenderChain default). The Broadcast_Safety_Check
+      // includes the Audio_LPF only for generations requested with `broadcastIncludesAudioLpf` (Task E).
+      run: (state, generation) =>
+        publishRenderResult(state, generation, undefined, {
+          broadcastIncludesAudioLpf: m.contextOf(generation)?.broadcastIncludesAudioLpf === true,
+        }),
     });
+    sharedScheduler.onResult((r) => m.ingest(r));
   }
   return sharedScheduler;
+}
+
+/** Per-request options of `requestRender`. */
+export interface RenderRequestOptions {
+  /**
+   * Task E (Req 11.13): re-run the Broadcast_Safety_Check with the player's Audio_LPF. The
+   * Story_Director sets it for every request during Task E; default false (Task D and earlier).
+   */
+  broadcastIncludesAudioLpf?: boolean;
 }
 
 /**
  * Call on every commit event. Debounced and generation-guarded by the render scheduler; returns the
  * generation assigned. With `power` false nothing is rendered or scheduled (the current generation is
- * returned unchanged).
+ * returned unchanged) and the task results are reset.
  */
-export function requestRender(state: Readonly<ReceiverStateData>): number {
+export function requestRender(state: Readonly<ReceiverStateData>, request: RenderRequestOptions = {}): number {
   const s = scheduler();
   if (!state.power) {
     s.invalidate();
+    monitor().reset();
     return s.getGeneration();
   }
-  return s.requestRender(state);
+  const generation = s.requestRender(state);
+  monitor().noteRequest(generation, {
+    state,
+    broadcastIncludesAudioLpf: request.broadcastIncludesAudioLpf === true,
+  });
+  return generation;
 }
 
 /**
  * Call when power changes (optional; `requestRender` with `power: false` does the same). On `false` it
  * invalidates the shared scheduler: pending request and timer are cleared, an in-flight render's result
- * or failure is dropped, and the latest result is forgotten. `true` is a no-op. Idempotent.
+ * or failure is dropped, and the latest result is forgotten. The task results are reset too, so no
+ * render requested before power off can pass a task. `true` is a no-op. Idempotent.
  */
 export function notifyPowerChanged(power: boolean): void {
-  if (!power) scheduler().invalidate();
+  if (!power) {
+    scheduler().invalidate();
+    monitor().reset();
+  }
+}
+
+/**
+ * Subscribe to the MVP task results (Tasks B to E) of every published render. `confirmed` applies the
+ * two-consecutive-pass rule and is what the Story_Director acts on; `single` is the one-render result
+ * (for hints). Returns unsubscribe.
+ */
+export function onTaskResults(fn: (u: TaskMonitorUpdate) => void): () => void {
+  scheduler(); // make sure results are wired into the monitor
+  return monitor().subscribe(fn);
+}
+
+/** The latest task update, or `null` (none yet, or reset by power off / a failed render). */
+export function getTaskResults(): TaskMonitorUpdate | null {
+  return monitor().latest();
 }
 
 /** Subscribe to published results (fresh, and the stale copy after a failed render). Returns unsubscribe. */
@@ -269,4 +318,6 @@ export function onRenderError(fn: (stage: string, keepingStale: RenderResult | n
 export function disposeRenderScheduler(): void {
   if (sharedScheduler !== null) sharedScheduler.dispose();
   sharedScheduler = null;
+  if (sharedMonitor !== null) sharedMonitor.dispose();
+  sharedMonitor = null;
 }

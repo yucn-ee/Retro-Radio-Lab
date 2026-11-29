@@ -1,5 +1,21 @@
 # Design Document
 
+## Scope change 2026-11-30: no loop antenna, no Task A
+
+Developer decision for the competition MVP; overrides conflicting text below (kept for history and future use). See also `requirements.md` "Scope change 2026-11-30".
+
+| Item | MVP design |
+|---|---|
+| Tasks | B, C, D, E (letters unchanged). `MVP_TASK_IDS`, `BEAT_TASK_GATES` in `src/receiver/taskMonitor.ts`: `static` waits for B, `storm` for C, `wait` for D then E, `farewell` for B to E plus the companionship wait. |
+| Antenna | `src/receiver/antennaPolicy.ts`. `MVP_ANTENNA_POLICY = { kind: "fixed", gains: { A: 1, B: 1 } }`: equal-level stations as in Milestone 1, `antennaAngleDeg` not read. `runRenderChain` (hence `publishRenderResult`, `requestRender`) uses it by default. `planRender(state, antenna)` keeps the task 12 directional model as its pure default so the task 12 tests stay valid; `DIRECTIONAL_ANTENNA_POLICY` selects it explicitly. `antennaModel.ts` is kept, unused by the story. |
+| Noise, SNR, whistle | Unchanged: Noise_Source seed 12345, sigma 0.022; SNR measured (informational; equals the old best-angle value because Station A has gain 1); Station B whistle and DIR measured. |
+| Task B | Entry-level tuning task (developer decision 2026-11-30, option (a)): 3 dB rule unchanged; Pass_Region WIDE and MEDIUM k = -5..+4, NARROW k = -2..+2 (corrected from an earlier transcription error, Technical_Review §6a). |
+| Confirmation render | Two consecutive valid renders are required. Because one commit gives one render, the Game Host requests one confirmation render of the unchanged state after a `<task>.confirming` result (`integration-contract.md` §0b); the player is never asked to move a control again. |
+| Task C | Re-verified with the fixed gains (`tests/unit/taskCFixedAntenna.test.ts`): WIDE NOT_YET `taskC.interference`, MEDIUM PASS with at least 3 dB DIR margin, NARROW NOT_YET `taskC.fidelityLoss`. The old "antenna at angle 0 carried over from Task A" storm scenario is replaced by "WIDE carried over from `static`". |
+| Task results | `createTaskMonitor` (pure state machine) and `onTaskResults` / `getTaskResults` on the shared scheduler. Each result is judged against the context recorded at `requestRender`; PASS needs two consecutive valid renders (`withConsecutivePass`); stale copies, duplicate or older generations and renders requested before power off never count. `requestRender(state, { broadcastIncludesAudioLpf })` carries the Task E flag. |
+| Final_Broadcast | Still reads `antennaAngleDeg` through the directional model (task 16.1 code). To be switched to the fixed policy in task 16. |
+| Property 22 | Only the "no silent parameter reset" part applies to the MVP; the Task A part is future-only. |
+
 ## Overview
 
 This document is the technical design for `receiver-mvp-dsp`: turning the verified Milestone 1 AM receiver (`am-receiver-prototype`) into the receiver behind the game. It implements the approved `requirements.md` without changing it, and is informed by the numeric feasibility work and code audit recorded in `docs/receiver-mvp-technical-review.md` (Requirement 1 and the measurement tables for Requirements 4, 5, 6, 10, 11, 17, 18).
@@ -467,7 +483,9 @@ export function evaluateTaskA(snrDb: number): TaskResult;
  *  1700 Hz-versus-1000 Hz level (Speech_Fidelity) from its perfect-tuning value. There is no offset-to-bandwidth
  *  ratio: the earlier "offset <= 5% of bpfBandwidthHz" condition is removed (it did not align with the 400 Hz dial-kHz
  *  grid). The tuning offset is for clue text only. Measured Pass_Region at Station A (T5, k = dial-kHz from perfect
- *  tuning): WIDE k = -5..+4, MEDIUM k = -2..+1 (-800..+400 Hz), NARROW k = -1..+1 (-400..+400 Hz). Reason keys:
+ *  tuning; corrected 2026-11-30, see Technical_Review §6a): WIDE k = -5..+4, MEDIUM k = -5..+4 (the whole window),
+ *  NARROW k = -2..+2 (-800..+800 Hz). Task B is the entry-level tuning task (find the station, read the spectrum
+ *  and the reception quality); off-band positions never pass. Reason keys:
  *  taskB.levelLoss, taskB.fidelityLoss, taskB.unavailable (a null input). */
 export function evaluateTaskB(levelLossDb1000: number | null, fidelityDeltaDb: number | null): TaskResult;
 /** PASS: dirDb >= 30 AND fidelity1700Db >= -3 (the Speech_Fidelity gate, absolute, at the current tuning; NOT the
@@ -737,7 +755,7 @@ Property-based testing applies to the new pure-logic modules under `src/receiver
 - `deriveM1State` maps every `(tuningKhz, rfBandwidthSetting)` combination used by the two stations and by the off-band case to the expected Milestone 1 fields, and `runCoreTests` continues to pass with `rfBandwidthSetting = "medium"` at the Station A/B tunings (Req 17.4 regression).
 - `GAME_DIAL` constant (`{ min: 600, max: 1600, step: 1 }`) equals `src/game-preview/radio-settings.ts`'s `dial` object (value-level equality test, since `src/receiver` does not import `src/game-preview`; Codex updates `radio-settings.ts`'s `step` to 1 separately, per the integration contract action item).
 - Storm scenario regression (Req 21.3/21.4, Technical_Review §6a/T6): with the antenna at angle 0 (a plausible carry-over from passing Task A) and `rfBandwidthSetting = "wide"` carried over unchanged, Task C's measured DIR is below 30 dB (NOT_YET), confirming the interferer is a genuine new problem; with `rfBandwidthSetting = "medium"` at the same angle, Task C passes; with `rfBandwidthSetting = "narrow"` at any antenna angle, the Speech_Fidelity gate of Req 12.4 (`fidelity1700Db >= -3`, measured about -6.6 dB for NARROW; not the Basic_Retention of Req 5.4) fails regardless of DIR, confirming and documenting the NARROW fidelity trade-off rather than treating NARROW as the default right answer.
-- Task B regression (Technical_Review §6a/T5): at dial offset 0 every setting passes; measured Pass_Region at Station A is WIDE k = -5..+4, MEDIUM k = -2..+1 (-800..+400 Hz) and NARROW k = -1..+1 (-400..+400 Hz), judged only on `levelLossDb1000 <= 3` and `fidelityDeltaDb >= -3`; there is no offset-to-bandwidth condition.
+- Task B regression (Technical_Review §6a/T5, corrected 2026-11-30): at dial offset 0 every setting passes; measured Pass_Region at Station A is WIDE k = -5..+4, MEDIUM k = -5..+4 and NARROW k = -2..+2 (-800..+800 Hz), judged only on `levelLossDb1000 <= 3` and `fidelityDeltaDb >= -3`; there is no offset-to-bandwidth condition.
 - Basic_Retention (Property 4) is tested at perfect tuning only; a test that applies it to a mistuned carrier is out of scope by design.
 - Structural: with `detectorMode = "rc"`, Service_Mode, Station A reception and the Final_Broadcast all call `rcDetect` on the `bpf` tap with the same `detectorTauUs`; with `detectorMode = "ideal"` none of them calls `rcDetect`. Changing `detectorTauUs` changes the Final_Broadcast `audioOutput` in `"rc"` mode (Option B regression).
 - Task D measured regression (clean service tone 8000/1200/0.6 and the Broadcast_Check_Clip, carrier phase 0): Tau 200 µs PASS; Tau 100 µs NOT_YET `taskD.tooSmallWeak` (eta 0.64); Tau 400 µs NOT_YET `taskD.tooLargeClipping` (Post_Chain TE 0.11); edges within one grid step of [158, 335] µs. Re-measured with the real RF_Filter (MED) and noise once Tasks A to C settings are in place.

@@ -1161,3 +1161,64 @@ Commits on `feat/receiver-mvp-dsp`: `8fac41d` (tasks 1-5), `2894864` (tasks 6-9)
 - **Measured (Node):** Pass_Region [1701, 2449] Hz against the provisional [1725, 2425] Hz (details in Technical_Review §10.1). Not forced to the provisional values.
 - Tests: new `tests/unit/audioStage.test.ts` (8 tests); `detectorStage.test.ts` updated (normalized is now `rc.audio.post`; Service_Mode `receptionMetrics` has the three Task E members measured, the rest `null`); `detectorHarness.ts` takes optional render options. Relevant test files pass, `tsc --noEmit` exit 0 (logs `.tmp-logs/t143-*.log`). Full suite and `npm.cmd run build` not run in this step.
 - **Browser acceptance: PENDING** (cutoff control, audio plot, `IIRFilterNode` cross-check of Req 11.11).
+
+## 2026-11-30
+
+### Recovery after repeated terminal failures
+
+- The previous session stopped on repeated failures. Cause found: PowerShell blocks `npx.ps1` (Execution Policy); with `npx.cmd` and `cmd /c` the agent terminal only echoed the command and produced no output or log file. No process was stuck (the running `node` was the Codex artifact daemon, the `python` the Jedi language server). From now on the developer runs the tests by hand; the agent uses file tools only.
+- All WIP was backed up by the developer to `origin/backup/receiver-mvp-wip-20261129`.
+
+### Test expectation fix after task 15.1 and 14.3 (formal implementation)
+
+- First developer run (`npm.cmd test`): 689 passed, 3 failed, 1 skipped, 28.87 s. Failures: `dataTag.property.test.ts` (Property 16) and `spectra.test.ts` result shape at dial 1080 and 1090. Cause: the tests still expected `levelLossDb1000`, `fidelity1700Db`, `fidelityDeltaDb` to be `null` on-band, but task 15.1 fills them (from `computeSpeechFidelityMetrics` of the snapshot's setting, filter centre and tuned carrier). No shipped code was wrong.
+- Fix (tests only): on-band the six Task 12.3 and 15.1 members must be finite numbers equal to `computeSpeechFidelityMetrics` of the snapshot; the Task 14.3 members stay `null` in these harnesses (no rc output); off-band every member is `null`. `audioFilter` was added to the full key list of both tests (`null` in these harnesses). Property 16 mutant checks unchanged. New full structure test of the rc-mode `audioFilter` in `audioStage.test.ts`.
+- Developer verification after the fix: `npm.cmd test` 693 passed, 0 failed, 1 skipped, 28.06 s; Vite build passed, 88 modules transformed.
+
+### Task 12.7 (scope change): fixed antenna, no Task A (formal implementation, test run pending)
+
+- Developer decision: the competition MVP has no loop antenna and no Task A. Tasks B to E keep their letters.
+- New `src/receiver/antennaPolicy.ts`: `MVP_ANTENNA_POLICY` (fixed gains A = 1, B = 1, the Milestone 1 equal-level plan), `DIRECTIONAL_ANTENNA_POLICY` (task 12 model), `antennaGainsFor` (RangeError for a fixed gain outside [0.05, 1]). `planRender(state, antenna)`: the pure default stays directional so the task 12 tests stay valid; `runRenderChain` defaults to the MVP policy, so `publishRenderResult`, `requestRender` and the cues use fixed gains and ignore `antennaAngleDeg`. `antennaModel.ts`, `evaluateTaskA` and their tests are kept, unused by the story.
+- Expected numbers (not yet measured with the fixed policy): SNR equals the task 12.3 best-angle values (WIDE 21.73, MEDIUM 26.00, NARROW 28.10 dB) because Station A has gain 1 in both cases. Station B now arrives at the same level as Station A (was -8.1 dB at the old default angle 0), so WIDE's DIR drops below the 20.4 dB measured at angle 30; Task C should be WIDE NOT_YET (interference), MEDIUM PASS, NARROW NOT_YET (fidelity). `tests/unit/taskCFixedAntenna.test.ts` measures and asserts this and prints the numbers; they are recorded here only after a real run.
+- Not yet switched: `finalBroadcast.ts` still reads `antennaAngleDeg` through the directional model; to be changed in task 16. The test page antenna input (`src/ui/receiverCorePanel.ts`) now has no effect on the render.
+- Docs synced: `requirements.md` and `design.md` (new "Scope change 2026-11-30" sections), `tasks.md` (12.7, 15.x, 17, 19.x), `integration-contract.md` §0b, `gameplay-flow.md` §0, `project-brief.md`, steering rule 11, stage table and scope freeze.
+
+### Task 15 (formal implementation, test run pending)
+
+- `taskEvaluators.ts`: `withConsecutivePass(evaluate, pendingReasonKey)` (pure, over a history of inputs; PASS iff the two most recent both pass; `<task>.confirming` otherwise when the latest passed), `CONSECUTIVE_PASSES_REQUIRED = 2`. Thresholds unchanged.
+- New `src/receiver/taskMonitor.ts`: `MVP_TASK_IDS` (B, C, D, E), `BEAT_TASK_GATES`, `evaluateMvpTask` (context checks: B and C need Station A tuning outside Service_Mode, D needs Service_Mode with the RC detector, E needs the RC detector and the service signal or Station A; only `measured` metrics are judged), `createTaskMonitor` (context per requested generation; ignores stale copies and clears the streak, ignores duplicate, older and unrequested generations, and after `reset()` every generation requested before it).
+- `dataInterface.ts`: the shared scheduler feeds the monitor; `requestRender(state, { broadcastIncludesAudioLpf })` (the Task E flag now reaches the render through the scheduler path), `onTaskResults`, `getTaskResults`; power off (`requestRender` with power false, `notifyPowerChanged(false)`) resets the task results.
+- Tests written, not yet run: `antennaPolicy.test.ts`, `taskCFixedAntenna.test.ts` (task 15.3: storm scenario, Task B pass region; first written with the mis-transcribed MEDIUM -2..+1 and NARROW -1..+1, corrected below), `taskEvaluators.property.test.ts` (Property 13, seed 20260413, and Property 14, seed 20260414, 200 runs each, with mutant checks), `taskMonitor.test.ts`.
+- Property test results: PENDING. Pass/fail, seeds, run counts and shrunk counterexamples are added here after the developer's run; nothing is claimed before.
+
+### Task 15.3: Task B pass region mismatch (diagnosis and correction)
+
+**Failure observed (developer run of the nine affected files).** 8 files passed, 1 failed; 95 tests passed, 2 failed, both in `tests/unit/taskCFixedAntenna.test.ts`, both Task B:
+- "WIDE k = -5..+4, MEDIUM k = -2..+1, NARROW k = -1..+1": the shipped evaluator gave MEDIUM k = -5..+4 (all ten window positions pass). The NARROW assertion was not reached.
+- "dial 1082, MEDIUM: k = +2, NOT_YET": the shipped evaluator gave PASS.
+- The Task C storm scenario, the fixed-antenna tests, the task monitor and Property 13/14 files passed in the same run.
+
+**Feasibility record versus documents.** The T5 output in `.tmp-logs/tuning-1khz.log` (`scripts/feasibility/tuning.mjs`) prints two rules:
+
+| Setting | T5 rule (ii), 3 dB (adopted) | T5 1 dB rule (comparison only) | Value written in Technical_Review §6a and copied to design, tasks, contract, gameplay flow and the test |
+|---|---|---|---|
+| WIDE | k = -5..+4 | -5, -3..+3 | -5..+4 |
+| MEDIUM | k = -5..+4 | -2..+1 | -2..+1 |
+| NARROW | k = -2..+2 | 0..+1 | -1..+1 |
+
+Per-k T5 numbers (level loss / fidelity change, dB): MEDIUM k = -5 2.25 / -1.14, -4 2.52 / -1.31, -3 0.38 / -1.43, -2 0.58 / -0.95, -1 0 / -0.28, 0 0 / 0, +1 0 / +0.23, +2 0 / -1.85, +3 0.92 / -2.74, +4 1.79 / -2.17 (all PASS). NARROW: k = -3 3.32, +3 3.90, -4 5.22, +4 5.36, -5 6.12 dB level loss (NOT_YET), -2..+2 at most 2.22 dB with fidelity change >= 0 (PASS). WIDE: level loss at most 1.20 dB, fidelity change at least -0.12 dB (all PASS). Full table in Technical_Review §6a.
+
+**Root cause.** A transcription error in Technical_Review §6a: the MEDIUM region was taken from the T5 1 dB-rule column, and the NARROW region matches neither column. The error propagated into design.md, tasks.md 15.3, the "Spec correction before Task 8" entry above, `gameplay-flow.md` and the task 15.3 test. The shipped algorithm is not at fault: `computeSpeechFidelityMetrics` and the T5 `demodTone` use the same signal (A_c 0.25, m 0.5, carrier 8000 Hz, phase 0), the same effective-bandwidth filter design, the same Milestone 1 detector (|x|, 2500 Hz LPF order 4, 20 Hz HPF order 2) and the same coherent window 4800..28799; the only differences (signal length 48000 versus 28800 with causal filters, Float32 input, sign of the imaginary part) do not change the result. Filter coefficients per setting come from `RF_FILTER_TABLE` and are covered by Property 2 and the CSV test. The test's `filterCentreHz = 8000 + 400k`, `carrierHz = 8000` and the perfect-tuning reference (same setting, centre = carrier) are correct.
+
+A second transcription error found in the same review section: §6a quoted T6 as "MED reaches DIR >= 30 at every angle on the 5 deg grid: true"; the log prints `false` (MEDIUM 24.7 dB at 120 degrees, worst phase). Corrected in §6a with the original numbers kept; that directional-antenna scenario is historical (antenna removed from the MVP).
+
+**Decision (developer, option (a)).** Keep the 3 dB rule, `computeSpeechFidelityMetrics`, the Task B evaluator and the RF filters unchanged. Task B is the entry-level tuning task: its teaching goal is finding the target station and reading the spectrum and reception quality, not fine-tuning precision. Rejected: a 1 dB rule (a threshold change; WIDE becomes non-contiguous with k = -4 failing, NARROW only 0..+1, asymmetric).
+
+**Corrections (no DSP change).**
+- `tests/unit/taskCFixedAntenna.test.ts`: point-by-point comparison of the shipped `levelLossDb1000`, `fidelity1700Db`, `fidelityDeltaDb` against the T5 record (tolerance 0.015 dB for the 2-decimal record), with a per-point console dump; expected regions WIDE and MEDIUM k = -5..+4, NARROW k = -2..+2; dial 1082 MEDIUM PASS; counterexamples kept: NARROW k = -5, -4, -3, +3, +4 NOT_YET `taskB.levelLoss`, dial 1077 NARROW through the published `RenderResult`, off-band dials 820, 1074, 1085, 1096 (`taskB.offStation`, metrics `null`, `taskB.unavailable`) and Station B dial 1090 (`taskB.offStation`).
+- New flow check "Task B to Task C flow": WIDE passes Task B at every Station A window position; switching to MEDIUM must pass Task C at least at k = -2..+2 (from T5, MEDIUM fidelity1700 is -3.23 dB at k = +3, so a player there tunes back one step, which Task B tolerates). WIDE's Task C result away from perfect tuning is only logged, not asserted (its effective bandwidth clamps at the window's low edge).
+- Docs: Technical_Review §6a (regions, correction note, full T5 table, T6 MEDIUM sentence), design.md (scope-change table, evaluator TSDoc, testing strategy), tasks.md 15.3, requirements.md scope-change section, `integration-contract.md` §4 and §0b items 5-7, `gameplay-flow.md` Task B section and Task A header.
+
+**Two consecutive passes and player effort.** One commit gives one render, so after the player stops on a passing setting only one result exists and the task stays `<task>.confirming`. No Receiver_Core change in this round: `integration-contract.md` §0b item 6 tells the Game Host to request one confirmation render of the unchanged state after a `confirming` update (not in the same debounce window), so the player never has to move a control again. With the seeded, deterministic DSP the confirmation render reproduces the first numbers; the rule guards against stale, superseded or pre-power-off results, not against random variation. `taskMonitor.test.ts` ("one pass is only `confirming`; the second consecutive pass confirms") already covers two generations with the same context.
+
+**Verification: PENDING.** Developer re-run of the affected files; the per-point dump, the measured regions and the flow table are recorded here only after that run.

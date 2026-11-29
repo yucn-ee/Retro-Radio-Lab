@@ -4,6 +4,22 @@ Status: approved direction (developer, 2026-11-19), updated for the feature `rec
 
 Thresholds marked *provisional* are confirmed or replaced from measurement before implementation relies on them.
 
+## 0. Scope change 2026-11-30: no antenna task (overrides the text below)
+
+The competition MVP removes the separate AM loop antenna and Task A (Antenna Alignment). Four engineering tasks remain, with their original letters:
+
+| Beat | Engineering tasks | Beat waits for |
+|---|---|---|
+| `static` | Task B (Frequency Tuning) | Task B confirmed PASS plus the existing `static` story conditions (2 s held tuned) |
+| `storm` | Task C (RF Filtering) | Task C confirmed PASS |
+| `wait` | Task D, then Task E, then the companionship wait | Task D, Task E, then about 12 s hidden tuned time |
+| `farewell` | none | Tasks B to E confirmed PASS plus the companionship wait |
+
+- The radio has a fixed antenna gain. The player never rotates an antenna; no antenna control, antenna clue or antenna Notebook step is part of the MVP flow. Any Task A text in this document (sections below) is not part of the MVP.
+- Background noise, the measured SNR (shown as reception quality), the Station B whistle and the measured DIR stay real.
+- `storm`: the filter setting carries over from `static` (WIDE by default). WIDE fails Task C on interference, MEDIUM passes, NARROW fails on speech fidelity (re-verified with the fixed antenna, `tests/unit/taskCFixedAntenna.test.ts`).
+- Confirmed results come from `onTaskResults` (`integration-contract.md` §0b): two consecutive valid renders; a stale render, a duplicate event or a render that finishes after power off never counts.
+
 ## 1. Design goals
 
 - Every beat asks the player to listen, look or wait, not to type in a known number.
@@ -36,8 +52,8 @@ New logic (the complete list):
 
 1. **Bobo presence** follows the signal: visible while Tuned, faint when Near (from `listener` on), hidden otherwise.
 2. **Hidden accumulated tuned timer** used by `static` (2 s held) and `wait` (about 12 s, starting after Tasks D and E). Never displayed.
-3. **Service Analyzer panel** (antenna, local spectrum, RF filter, detector, audio filter) over the radio view, reading the shared Receiver_State and the published render result (`integration-contract.md`). It is Granddad's bench scope, not a new scene.
-4. **Task evaluation**: five pure evaluators (A to E) report PASS or NOT_YET with a reason key; the director turns reasons into clues.
+3. **Service Analyzer panel** (local spectrum, RF filter, detector, audio filter; no antenna control in the MVP) over the radio view, reading the shared Receiver_State and the published render result (`integration-contract.md`). It is Granddad's bench scope, not a new scene.
+4. **Task evaluation**: four pure evaluators (B to E) report PASS or NOT_YET with a reason key; the director turns reasons into clues.
 5. **Ending branch**: power off or 20 s idle.
 6. **Second content for the note reader**: the cassette case (front label, back note).
 7. **Notebook** (content spec in section 7; P2).
@@ -58,7 +74,7 @@ New logic (the complete list):
 
 Every task: one problem, clues, parameters, physical result, pass condition, hints. Pass regions are intervals found by measurement, never one magic value.
 
-### Task A: Antenna Alignment (`static`)
+### Task A: Antenna Alignment (`static`) — REMOVED from the competition MVP (2026-11-30); kept for history only
 
 | Item | Design |
 |---|---|
@@ -82,9 +98,9 @@ Every task: one problem, clues, parameters, physical result, pass condition, hin
 | Pass condition | Demodulated level loss (1000 Hz) at most 3 dB versus perfect tuning AND the voice fidelity (demodulated 1700 Hz level relative to 1000 Hz) no more than 3 dB below its value at perfect tuning, as measured, held across two commits. No tuning-offset-to-bandwidth condition. |
 | Hints | Clue 0: "Find where the station sits." Clue 1: "Watch the carrier peak and the filter window in the spectrum. Bring them together." Clue 2: "The dial moves in 1 kHz steps now. Nudge it until the Tuned light comes on and stays bright." |
 
-Dial step corrected to 1 kHz (resolves `integration-contract.md` O-1): each station now has 10 on-band dial positions (A: 1075-1084, B: 1086-1095), so Task B judges a real graded offset instead of only "find the station". Measured Pass_Region (Technical_Review §6a/T5): at Station A, WIDE k = -5..+4, MEDIUM k = -2..+1 (-800 to +400 Hz), NARROW k = -1..+1 (-400 to +400 Hz), where k is the dial-kHz offset from perfect tuning (400 Hz each), because NARROW's own 1.7 kHz fidelity falls off fastest away from perfect tuning. Teaching purpose: attenuation of a mistuned carrier is what the player hears and sees, and is the physical effect Task B teaches.
+Dial step corrected to 1 kHz (resolves `integration-contract.md` O-1): each station now has 10 on-band dial positions (A: 1075-1084, B: 1086-1095), so the meter, spectrum and reception quality change visibly as the player tunes. **Task B is the entry-level tuning task** (developer decision 2026-11-30, option (a), 3 dB rule unchanged): its teaching goal is finding the target station and reading the spectrum and reception quality, not fine-tuning precision. Measured Pass_Region (Technical_Review §6a/T5, corrected 2026-11-30): at Station A, WIDE and MEDIUM pass at every window position (k = -5..+4), NARROW at k = -2..+2 (-800 to +800 Hz), where k is the dial-kHz offset from perfect tuning (400 Hz each); NARROW loses more than 3 dB of level further out. Off-band positions, the guard 1085 and Station B never pass. An earlier revision gave MEDIUM -2..+1 and NARROW -1..+1; those were transcription errors. Clue 2 above ("nudge it until the Tuned light stays bright") stays valid as guidance toward 1080, which is also the best position for Task C.
 
-Order inside `static`: Tasks A and B are independent. The player usually finds the station first (B), then cleans it up (A); the UI may present either first. `static` completes when both pass and the station has been tuned for 2 s with Bobo visible.
+Order inside `static` (MVP): only Task B. `static` completes when Task B is confirmed PASS and the station has been tuned for 2 s with Bobo visible. Two valid renders are needed; the Game Host requests the confirmation render itself, so the player never has to touch a control again (`integration-contract.md` §0b item 6).
 
 ### Task C: RF Band-pass Filtering (`storm`)
 

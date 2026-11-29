@@ -21,6 +21,8 @@
  *     front of the sum, Req 8.3), the seeded Noise_Source is added to the composite, whose peak is
  *     guarded (Req 9.7), and a second synthesis of the tuned station alone supplies the
  *     target-only branch of the SNR (Req 9.3). The noise amplitude never depends on the angle.
+ *     Competition MVP (no Task A): `runRenderChain` uses `MVP_ANTENNA_POLICY`, fixed gains A = B = 1,
+ *     so `antennaAngleDeg` does not affect any story render (`antennaPolicy.ts`).
  *   - Task 13.4, Service_Mode (`serviceMode = true`): the input is ONLY the Service_Test_Signal
  *     (Station A carrier, 1200 Hz tone, m 0.6) through the RF_Filter at the Station A centre. No
  *     antenna gain, no Noise_Source, no Station A/B (Req 10.6, 10.17). The player's dial is ignored.
@@ -42,7 +44,7 @@ import { toPlaybackBuffer } from "../audio/player";
 import type { RenderOptions } from "../audio/offline";
 import { TONE_RENDER_SAMPLES, defaultStations, renderSynthesis, type StationConfig } from "../audio/synthesis";
 import type { ReceiverStateData as M1ReceiverStateData } from "../state/receiverState";
-import { BEARING_INTERFERER_DEG, BEARING_TARGET_DEG, antennaGain } from "./antennaModel";
+import { DIRECTIONAL_ANTENNA_POLICY, MVP_ANTENNA_POLICY, antennaGainsFor, type AntennaPolicy } from "./antennaPolicy";
 import type { DetectorMetrics } from "./dataInterface";
 import { runAudioStage, type AudioStageResult } from "./audioStage";
 import {
@@ -92,7 +94,10 @@ export type RenderPlan =
       kind: "stations";
       lengthSamples: number;
       stationId: "A" | "B";
-      /** Linear antenna gain of each station at the state's antenna angle (A bearing 30 deg, B bearing 70 deg). */
+      /**
+       * Linear antenna gain of each station: fixed under `MVP_ANTENNA_POLICY` (1 and 1), or the task 12
+       * directional model at the state's antenna angle (A bearing 30 deg, B bearing 70 deg).
+       */
       antennaGains: { A: number; B: number };
       noise: { seed: number; sigma: number };
       receiverState: M1ReceiverStateData;
@@ -110,10 +115,16 @@ export type RenderPlan =
  * caller passes an object without it) and since task 13.4 `serviceMode` (false when absent),
  * `detectorMode` ("ideal" when absent) `detectorTauUs` (1000 when absent) and `audioLpfCutoffHz` (6000 when absent); every other control is
  * ignored. In Service_Mode the dial is ignored: the RF_Filter sits at the Station A centre.
+ *
+ * `antenna` selects the per-station gains (`antennaPolicy.ts`). The default here is the task 12
+ * directional model, kept so the pure plan reproduces the task 12 tests; every story-facing render
+ * (`runRenderChain`, hence `publishRenderResult` and `requestRender`) passes `MVP_ANTENNA_POLICY`
+ * (fixed gains, `antennaAngleDeg` not read) unless a caller explicitly asks otherwise.
  */
 export function planRender(
   state: Pick<ReceiverStateData, "power" | "tuningKhz" | "rfBandwidthSetting"> &
     Partial<Pick<ReceiverStateData, "antennaAngleDeg" | "serviceMode" | "detectorMode" | "detectorTauUs" | "audioLpfCutoffHz">>,
+  antenna: AntennaPolicy = DIRECTIONAL_ANTENNA_POLICY,
 ): RenderPlan {
   if (!state.power) return { kind: "silent" };
   const rc = state.detectorMode === "rc";
@@ -154,10 +165,7 @@ export function planRender(
     kind: "stations",
     lengthSamples: RENDER_LENGTH_SAMPLES,
     stationId: mapping.stationId,
-    antennaGains: {
-      A: antennaGain(state.antennaAngleDeg ?? 0, BEARING_TARGET_DEG),
-      B: antennaGain(state.antennaAngleDeg ?? 0, BEARING_INTERFERER_DEG),
-    },
+    antennaGains: antennaGainsFor(antenna, state.antennaAngleDeg ?? 0),
     noise: { seed: NOISE_SEED, sigma: NOISE_SIGMA },
     receiverState,
     ...detector,
@@ -289,6 +297,8 @@ export function completeRenderChain(
 /** Test and tooling hook: how the browser path obtains the Broadcast_Check_Clip. */
 export interface RunRenderChainDeps extends CompleteRenderOptions {
   loadBroadcastClip?: () => Promise<BroadcastCheckResult>;
+  /** Antenna policy of the render. Default `MVP_ANTENNA_POLICY` (fixed gains, competition MVP). */
+  antenna?: AntennaPolicy;
 }
 
 let cachedClip: BroadcastCheckClip | null = null;
@@ -311,7 +321,7 @@ export async function runRenderChain(
   options?: RenderOptions,
   deps: RunRenderChainDeps = {},
 ): Promise<RenderChainOutput | null> {
-  const plan = planRender(state);
+  const plan = planRender(state, deps.antenna ?? MVP_ANTENNA_POLICY);
   if (plan.kind === "silent") return null;
 
   let rfBuffer: AudioBuffer;

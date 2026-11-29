@@ -49,6 +49,10 @@ function isNum(v: number | null | undefined): v is number {
  * Task A: PASS when the measured SNR is at least 20 dB (the player has aimed the antenna and tuned
  * correctly). Reads nothing else: no dependency on `rfBandwidthSetting` (Req 21.1). Reason keys:
  * `taskA.lowSnr`, `taskA.unavailable`.
+ *
+ * NOT USED BY THE COMPETITION MVP (developer decision 2026-11-30: no loop antenna, no Task A). Kept,
+ * with its tests, for a future antenna feature. No story gate reads it and nothing substitutes a PASS
+ * for it; the MVP task set is `MVP_TASK_IDS` in `taskMonitor.ts` (B, C, D, E).
  */
 export function evaluateTaskA(snrDb: number | null): TaskResult {
   if (!isNum(snrDb)) return unavailable("taskA.unavailable");
@@ -170,6 +174,42 @@ export function evaluateTaskE(
     return notYet("taskE.broadcastDistorted", broadcast.broadcastTrackingErrorPost - TASK_E.broadcastTeMax, metrics);
   }
   return pass(metrics);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Two consecutive passes (task 15.2; Req 12.11, 21.5; Property 14)
+// ---------------------------------------------------------------------------------------------
+
+/** Number of consecutive qualifying commit renders required before PASS is reported. */
+export const CONSECUTIVE_PASSES_REQUIRED = 2;
+
+/**
+ * Wraps a single-render evaluator. The returned function takes the history of qualifying inputs in
+ * render order (oldest first) and reports `PASS` if and only if the two most recent inputs BOTH
+ * evaluate to `PASS` on their own (Property 14). It is pure and independent of wall-clock time.
+ *
+ * - Latest input `NOT_YET`: that result is returned unchanged (its failing metric and shortfall).
+ * - Latest `PASS` but fewer than two inputs, or the previous one `NOT_YET`: `NOT_YET` with
+ *   `pendingReasonKey` (for example `taskB.confirming`) and the latest measured inputs; this is
+ *   the only `NOT_YET` without a failing metric and without `shortfall`.
+ * - Empty history: `NOT_YET` with `pendingReasonKey` and no metrics.
+ *
+ * Which renders belong in the history (fresh, distinct, increasing generations; no stale copy; reset
+ * on power off) is the caller's job: see `createTaskMonitor` in `taskMonitor.ts`.
+ */
+export function withConsecutivePass<T>(
+  evaluate: (input: T) => TaskResult,
+  pendingReasonKey = "task.confirming",
+): (history: readonly T[]) => TaskResult {
+  return (history) => {
+    if (history.length === 0) return { status: "NOT_YET", reasonKey: pendingReasonKey, metrics: {} };
+    const latest = evaluate(history[history.length - 1]);
+    if (latest.status !== "PASS") return latest;
+    const pending: TaskResult = { status: "NOT_YET", reasonKey: pendingReasonKey, metrics: { ...latest.metrics } };
+    if (history.length < CONSECUTIVE_PASSES_REQUIRED) return pending;
+    const previous = evaluate(history[history.length - 2]);
+    return previous.status === "PASS" ? latest : pending;
+  };
 }
 
 // ---------------------------------------------------------------------------------------------

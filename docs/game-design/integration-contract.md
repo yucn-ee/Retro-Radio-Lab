@@ -27,6 +27,43 @@ What exists today, stated plainly:
 3. **Task A no longer requires a specific RF_Filter setting.** `evaluateTaskA` depends only on measured SNR and correct tuning. Any UI hint text referencing "a narrower filter" for Task A should be reworded to reference the antenna only (see `gameplay-flow.md` Task A).
 4. **Play time target: "5-10 minutes" → "about 10-15 minutes".** No UI text currently states a target time to the player; this affects only design documents and the submission write-up, not in-game content.
 
+### 0b. MVP scope change 2026-11-30: no loop antenna, no Task A (overrides conflicting text in this contract)
+
+Developer decision for the competition MVP. Item 3 of §0a no longer applies.
+
+1. **Tasks are B, C, D, E** (letters unchanged). Gates (`BEAT_TASK_GATES` in `src/receiver/taskMonitor.ts`): `static` waits for Task B plus its existing story conditions; `storm` for Task C; `wait` for Task D then Task E, then the companionship wait; `farewell` for Tasks B to E plus the companionship wait. There is no Task A event, no Task A gate and no substitute PASS.
+2. **Fixed antenna.** Story renders use `MVP_ANTENNA_POLICY` (gain 1 for Station A and B). `antennaAngleDeg` stays in `ReceiverStateData` and still validates `[0, 180)`, but changing it has no effect on any story render. The UI should not show an antenna control in the story. `antennaModel.ts`, `DIRECTIONAL_ANTENNA_POLICY` and `evaluateTaskA` exist for future use only.
+3. **Still real:** Noise_Source, `snrDb` (measured, informational), `signalStrengthDb` (measured; 0 dB with the fixed gain), the Station B whistle, `dirDb`, `whistleLevelDb`, `qualityDb`.
+4. **Task result interface (task 15, Receiver_Core, shipped in code, developer test run pending):**
+
+```ts
+import {
+  requestRender,          // (state, request?: { broadcastIncludesAudioLpf?: boolean }) => generation
+  onTaskResults,          // (fn: (u: TaskMonitorUpdate) => void) => unsubscribe
+  getTaskResults,         // () => TaskMonitorUpdate | null
+  notifyPowerChanged,     // (power: boolean) => void; false also resets task results
+  MVP_TASK_IDS,           // ["B", "C", "D", "E"]
+  BEAT_TASK_GATES,        // { static: ["B"], storm: ["C"], wait: ["D", "E"], farewell: ["B", "C", "D", "E"] }
+  type TaskMonitorUpdate, // { generation, single: Record<"B"|"C"|"D"|"E", TaskResult>, confirmed: same }
+} from "../receiver";
+```
+
+- Act on `confirmed`. `single` is the one-render result, for hints only.
+- A task is `confirmed` PASS only after two consecutive valid renders both pass. `<task>.confirming` means the latest render passed and one more is needed.
+- Never counted: a stale copy (it also clears the streak), a duplicate or older generation, a result whose generation was not requested through `requestRender`, any render requested before the last power off.
+- Context reason keys, in addition to the evaluator keys: `taskB.offStation`, `taskC.offStation` (needs dial 1075-1084, Service_Mode off), `taskD.notServiceMode` (needs `serviceMode` and `detectorMode = "rc"`), `taskE.notRcMode`, `taskE.offStation` (needs the service signal or Station A), `task<X>.powerOff`.
+- During Task E, call `requestRender(state, { broadcastIncludesAudioLpf: true })` for every commit, otherwise Task E stays `taskE.unavailable`.
+- The monitor does not latch: the story director latches a PASS when it advances the beat.
+
+5. **Task B is the entry-level tuning task** (developer decision 2026-11-30, option (a); 3 dB rule unchanged). Measured Pass_Region at Station A: WIDE and MEDIUM every window position (k = -5..+4, dial 1075..1084), NARROW k = -2..+2 (dial 1078..1082). Off-band positions, the guard 1085 and Station B never pass. Hint text should be about finding the station and reading the meter, spectrum and reception quality, not about precise fine-tuning. An earlier revision of this contract chain quoted MEDIUM k = -2..+1 and NARROW k = -1..+1; those were transcription errors (Technical_Review §6a).
+6. **Confirmation render (Game Host action item).** One commit event gives one render, and a task needs two consecutive valid renders. So when the player has stopped on a passing setting there is only one result and `confirmed` stays `<task>.confirming`. The Game Host must then request the confirmation render itself; the player must never be asked to move a control again:
+   - On an update whose `confirmed[id].reasonKey === "task<id>.confirming"` for a task of the current beat, call `requestRender(store.get(), sameOptions)` once for the unchanged state.
+   - Send it after that update arrived, not in the same tick as the commit: two requests inside the 150 ms debounce collapse into one render.
+   - Do it at most once per `confirming` update; if the state changed in between, the normal commit render already counts.
+   - The DSP is deterministic (seeded noise), so the confirmation render of the same snapshot reproduces the first numbers. What the rule guards against is a single result that was stale, superseded, from before a power cycle or from a state the player had already left; it is not a second random draw.
+7. **Task B to Task C flow.** Task B passes with any filter setting the player happens to use, and the setting carries over into `storm` unchanged. With WIDE carried over, Task C fails on interference at perfect tuning; switching to MEDIUM passes at dial 1078..1082 at least (MEDIUM's fidelity1700 is -3.23 dB at dial 1083, so a player there may need to tune back by one step, which Task B tolerates). This is a normal operation, not a dead end; measured in `tests/unit/taskCFixedAntenna.test.ts` ("Task B to Task C flow").
+- Codex Game Host and Notebook handoff files on `origin/codex/notebook-page-turn` (9264e07) were not read in this revision (no terminal access in this round); the interface above has not been checked against them yet.
+
 ## 1. Ownership
 
 - The game UI (Codex) owns DOM, input and views. It writes **control** fields into Receiver_State and reads everything else.
@@ -99,7 +136,7 @@ Rules:
 
 The dial is fictional; the DSP uses a 48 kHz scaled plan. Real AM band numbers are background only.
 
-**Chosen mapping: piecewise per-station window** (design Option B), **with the dial step corrected to 1 kHz** (§0a item 1). This closes open issue O-1 of the first revision: with a 1 kHz step, each station has 10 distinct on-band dial positions, so Task B is a graded fine-tuning problem, not just "find the station".
+**Chosen mapping: piecewise per-station window** (design Option B), **with the dial step corrected to 1 kHz** (§0a item 1). This closes open issue O-1 of the first revision: with a 1 kHz step, each station has 10 distinct on-band dial positions, so the meter, spectrum and reception-quality readouts change visibly as the player tunes. Task B itself is the entry-level tuning task (developer decision 2026-11-30): with WIDE or MEDIUM every position inside the Station A window passes, with NARROW only k = -2..+2; off-band positions never pass (§0b item 5).
 
 | Station | Dial anchor | Scaled carrier | Window (10 dial-kHz wide) | Scaled range | Hz per dial-kHz |
 |---|---|---|---|---|---|
@@ -453,7 +490,7 @@ Stage mapping: A and B in `static`, C in `storm`, D then E in `wait`. The evalua
 | Task | Beat | Evaluator input | PASS when | Reason keys when NOT_YET |
 |---|---|---|---|---|
 | A Antenna Alignment | `static` | `snrDb` | `snrDb >= 20` with correct tuning (provisional). **No RF_Filter condition** (corrected: the earlier MED-or-NARROW requirement is dropped so Task A never pre-empts Task C) | `taskA.snrLow` (proposed) |
-| B Frequency Tuning | `static` | `receptionMetrics.levelLossDb1000`, `receptionMetrics.fidelityDeltaDb` | `levelLossDb1000 <= 3` (demodulated 1000 Hz level loss versus perfect tuning) AND `fidelityDeltaDb >= -3` (Speech_Fidelity, the demodulated 1700 Hz level relative to 1000 Hz, versus its perfect-tuning value). No offset-to-bandwidth condition (the earlier "offset <= 5% of bandwidth" rule is removed). Measured Pass_Region at Station A (Technical_Review §6a/T5, k = dial-kHz from perfect tuning): WIDE k = -5..+4, MEDIUM k = -2..+1, NARROW k = -1..+1; re-measured with the shipped evaluator in task 15.3. | `taskB.levelLoss`, `taskB.fidelityLoss`, `taskB.unavailable` (proposed) |
+| B Frequency Tuning | `static` | `receptionMetrics.levelLossDb1000`, `receptionMetrics.fidelityDeltaDb` | `levelLossDb1000 <= 3` (demodulated 1000 Hz level loss versus perfect tuning) AND `fidelityDeltaDb >= -3` (Speech_Fidelity, the demodulated 1700 Hz level relative to 1000 Hz, versus its perfect-tuning value). No offset-to-bandwidth condition (the earlier "offset <= 5% of bandwidth" rule is removed). Measured Pass_Region at Station A (Technical_Review §6a/T5, k = dial-kHz from perfect tuning): WIDE k = −5..+4 (−2000 to +1600 scaled Hz), MEDIUM k = −5..+4 (−2000 to +1600 scaled Hz), NARROW k = −2..+2 (−800 to +800 scaled Hz); re-measured with the shipped evaluator in task 15.3. | `taskB.levelLoss`, `taskB.fidelityLoss`, `taskB.unavailable` (proposed) |
 | C RF Filtering | `storm` | `receptionMetrics.dirDb`, `receptionMetrics.fidelity1700Db` | `dirDb >= 30` (provisional) AND `fidelity1700Db >= -3` (Speech_Fidelity gate at the current tuning, about -6.6 dB for NARROW so NARROW fails; this is not the basic RF filter retention at carrier ± 1000 Hz) | `taskC.interference`, `taskC.fidelityLoss`, `taskC.unavailable` (proposed) |
 | D Envelope Detector Calibration | `wait` (first) | `DetectorMetrics` | `trackingErrorPost <= 0.08`, `efficiency >= 0.708`, `broadcastTrackingErrorPost <= 0.10`, `broadcastEfficiency >= 0.708`. Raw values are ignored. Measured pass region [158, 335] us (provisional, phase 0). | `taskD.tooSmallWeak`, `taskD.tooLargeClipping`, `taskD.broadcastDistorted`, `taskD.noSignal`, `taskD.broadcastUnavailable` |
 | E Audio Low-pass Filtering | `wait` (second) | `hissReductionDb`, `voiceLossDb1000`, `voiceLossDb1700`, `DetectorMetrics` | `hissReductionDb >= 20`, both voice losses `<= 3`, and the broadcast check re-run with the player's cutoff passes (`broadcastIncludesAudioLpf` true, TE <= 0.10, eta >= 0.708). Measured pass region 1725..2425 Hz (provisional). | `taskE.tooDull`, `taskE.tooMuchHiss`, `taskE.broadcastDistorted` |
