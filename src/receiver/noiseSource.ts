@@ -1,9 +1,11 @@
 /**
  * Noise_Source (Req 9.1, 9.2): seeded white Gaussian noise. Pure TypeScript, no DOM, no Web Audio.
  *
- * Minimal version for task 7.1. Task 12.2 extends this file (peak guard, SNR helpers) and keeps
- * this generator unchanged. The antenna angle never enters this module (Req 8.4).
+ * Task 7.1 added the generator; task 12.2 adds the composite-RF peak guard below and leaves the
+ * generator unchanged. The SNR helpers live in `snr.ts`. The antenna angle never enters this
+ * module: the noise amplitude is independent of it (Req 8.4).
  */
+import { StageError } from "../audio/offline";
 
 /** Documented seed (Req 9.1). */
 export const NOISE_SEED = 12345;
@@ -51,4 +53,35 @@ export function generateNoise(
     if (i + 1 < lengthSamples) out[i + 1] = sigma * r * Math.sin(2 * Math.PI * u2);
   }
   return out;
+}
+
+/** The rectifier clamps at full scale, so the composite RF peak must stay strictly below this (Req 9.7). */
+export const RF_PEAK_LIMIT = 1.0;
+
+/** Largest absolute sample of `x` (0 for an empty buffer). NaN propagates. */
+export function peakAbs(x: Float32Array): number {
+  let peak = 0;
+  for (let i = 0; i < x.length; i++) {
+    const a = Math.abs(x[i]);
+    if (Number.isNaN(a)) return NaN;
+    if (a > peak) peak = a;
+  }
+  return peak;
+}
+
+/**
+ * Peak guard for the composite RF input (stations plus Noise_Source) of a render (Req 9.7).
+ * Throws StageError("bpf") if the peak reaches 1.0 or any sample is NaN/Infinity, the same
+ * stage name and clamp reasoning as the Milestone 1 rectifier guard. Returns the peak otherwise.
+ */
+export function assertRfPeakBelowLimit(rf: Float32Array): number {
+  const peak = peakAbs(rf);
+  if (!(peak < RF_PEAK_LIMIT)) {
+    throw new StageError(
+      "bpf",
+      undefined,
+      `composite RF peak ${peak} reaches the rectifier clamp limit ${RF_PEAK_LIMIT}`,
+    );
+  }
+  return peak;
 }

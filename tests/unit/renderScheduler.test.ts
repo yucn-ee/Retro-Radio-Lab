@@ -173,3 +173,86 @@ describe("render scheduler", () => {
     expect(calls.length).toBe(1);
   });
 });
+
+describe("render scheduler: power-off invalidation", () => {
+  it("(a) an in-flight render resolving after invalidate() is not published", async () => {
+    const t = fakeTimer();
+    const { calls, run } = fakeRun();
+    const s = createRenderScheduler<R>({ run, timer: t.timer });
+    const published: R[] = [];
+    s.onResult((r) => published.push(r));
+    s.requestRender(S);
+    t.advance();
+    s.invalidate();
+    calls[0]!.resolve(ok(1));
+    await flush();
+    expect(published).toEqual([]);
+    expect(s.getLatest()).toBeNull();
+  });
+
+  it("(b) power off then on: old in-flight resolving after the new request publishes nothing, new one does", async () => {
+    const t = fakeTimer();
+    const { calls, run } = fakeRun();
+    const s = createRenderScheduler<R>({ run, timer: t.timer });
+    const published: R[] = [];
+    s.onResult((r) => published.push(r));
+    s.requestRender(S);
+    t.advance(); // run 1 in flight
+    s.invalidate(); // power off
+    const g = s.requestRender(S); // power on, new request
+    t.advance();
+    calls[0]!.resolve(ok(1, "old"));
+    await flush();
+    expect(published).toEqual([]);
+    expect(calls.length).toBe(2); // serialised: new run starts after the old one settles
+    calls[1]!.resolve(ok(calls[1]!.generation, "new"));
+    await flush();
+    expect(calls[1]!.generation).toBe(g);
+    expect(published.map((r) => r.tag)).toEqual([`new${g}`]);
+    expect(s.getLatest()?.tag).toBe(`new${g}`);
+  });
+
+  it("(c) getLatest() is null after invalidate() and the pending request and timer are cleared", async () => {
+    const t = fakeTimer();
+    const { calls, run } = fakeRun();
+    const s = createRenderScheduler<R>({ run, timer: t.timer });
+    s.requestRender(S);
+    t.advance();
+    calls[0]!.resolve(ok(1));
+    await flush();
+    expect(s.getLatest()).not.toBeNull();
+    s.requestRender(S);
+    const before = s.getGeneration();
+    s.invalidate();
+    expect(s.getLatest()).toBeNull();
+    expect(t.count()).toBe(0);
+    expect(s.getGeneration()).toBeGreaterThan(before);
+    t.advance();
+    expect(calls.length).toBe(1);
+    const g = s.getGeneration();
+    s.invalidate(); // idempotent
+    expect(s.getGeneration()).toBe(g);
+  });
+
+  it("(d) a failure of an invalidated run fires no error callback and keeps no stale copy", async () => {
+    const t = fakeTimer();
+    const { calls, run } = fakeRun();
+    const s = createRenderScheduler<R>({ run, timer: t.timer });
+    const errors: unknown[] = [];
+    const published: R[] = [];
+    s.onError((stage) => errors.push(stage));
+    s.onResult((r) => published.push(r));
+    s.requestRender(S);
+    t.advance();
+    calls[0]!.resolve(ok(1));
+    await flush();
+    s.requestRender(S);
+    t.advance();
+    s.invalidate();
+    calls[1]!.reject(new Error("boom"));
+    await flush();
+    expect(errors).toEqual([]);
+    expect(published.length).toBe(1);
+    expect(s.getLatest()).toBeNull();
+  });
+});

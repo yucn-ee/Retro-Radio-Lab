@@ -20,12 +20,22 @@ import { bpfSosFor } from "../audio/receiver";
 import { defaultStations } from "../audio/synthesis";
 import {
   ANALYSIS_WINDOW_START,
+  CARRIER_AMPLITUDE,
   FS,
   NYQUIST_HZ,
+  TONE_A_HZ,
+  TONE_B_HZ,
 } from "../config/frequencyPlan";
+import { measureDir } from "../verify/metrics";
+import { applySosFloat64, measureSnrFromThreeRenders } from "./snr";
 import { sosResponse } from "../dsp/sos";
 import { fftHann } from "../dsp/fft";
+import { SERVICE_SIGNAL } from "./serviceSignal";
+import { computeSpeechFidelityMetrics } from "./taskEvaluators";
+import { audioLpfResponse } from "./audioLpf";
 import type {
+  AudioFilterView,
+  DetectorMetrics,
   FilterResponse,
   ReceptionMetrics,
   RenderResult,
@@ -60,6 +70,8 @@ export const SIMULATED_RF_AXIS: Readonly<SeriesAxis> = Object.freeze({
 });
 export const DIAL_KHZ_AXIS: Readonly<SeriesAxis> = Object.freeze({ label: "Dial kHz", unit: "dial kHz" });
 export const TIME_AXIS: Readonly<SeriesAxis> = Object.freeze({ label: "Time", unit: "s" });
+/** Post-detector audio frequency axis (task 14.3): audio Hz, not scaled RF. */
+export const AUDIO_FREQ_AXIS: Readonly<SeriesAxis> = Object.freeze({ label: "Audio frequency (Hz)", unit: "Hz" });
 
 /** Scaled Hz offset of a dial-kHz offset (`400 * dialKhz`). Inverse of `scaledHzToDialKhz`. */
 export function dialKhzToScaledHz(dialKhz: number): number {
@@ -170,11 +182,72 @@ export function emptyReceptionMetrics(): ReceptionMetrics {
 }
 
 /**
- * Reference envelope `A_c (1 + m x(t))` of the tuned station over the waveform window, from the known
+ * SNR of the tuned station (Req 8.7, 9.3): `10*log10(P_target / P_noise)` of the RF_Filter output over
+ * the MC-1 window. The target-only branch and the noise-only branch are the tuned station alone and the
+ * Noise_Source, each put through the SOS of the render's own RF_Filter (`applySosFloat64`); the combined
+ * branch is the real Web Audio band-pass tap, so the superposition check compares two independent
+ * implementations. Returns `null` when the render carries no separated branches (off-band, or a result
+ * assembled without them): the SNR is never derived from the gain formula alone.
+ * The reported value is the separated one; the other stations' leakage is interference (DIR), not noise.
+ */
+function measureSnrOf(out: RenderChainOutput): TaggedSeries<number> | null {
+  if (!out.rfTarget || !out.rfNoise) return null;
+  const sos = bpfSosFor(out.plan.receiverState);
+  const m = measureSnrFromThreeRenders(
+    applySosFloat64(sos, out.rfTarget),
+    applySosFloat64(sos, out.rfNoise),
+    out.taps.bpf,
+  );
+  if (!Number.isFinite(m.snrDb)) throw new StageError("snr", undefined, `non-finite SNR ${m.snrDb}`);
+  return tagged(m.snrDb, "measured", "dB", null);
+}
+
+/**
+ * Task 12.3 members of `receptionMetrics`, measured on the demodulated output (`taps.hpf`, the
+ * Milestone 1 Detector_Chain output) of this render, over the MC-1 window with the `am-receiver-prototype`
+ * `measureDir` analysis (coherent 3-bin power at 1000 Hz and 1400 Hz):
+ * - `dirDb`: demodulated interference ratio `10*log10(P_desired / P_interferer)`; desired is the tone of
+ *   the tuned station (A 1000 Hz, B 1400 Hz), the interferer the other station's tone.
+ * - `whistleLevelDb`: demodulated 1400 Hz level relative to the 1000 Hz voice level,
+ *   `10*log10(P_1400 / P_1000)` (Req 5.7); equals `-dirDb` tuned to A and `+dirDb` tuned to B.
+ * - `qualityDb`: informational reception quality (Req 4.13), the smaller of the measured SNR and DIR,
+ *   i.e. the worse of the two impairments, in dB. Not a Task_Evaluator input.
+ * The detector output holds the noise too, so a very high DIR is bounded by the noise in the 3 bins
+ * (noise is measured as part of the render). A non-finite value is reported as `null`, never as 0.
+ * Other members stay `null` (tasks 14.3 and 15.1).
+ */
+function measureReceptionMetrics(
+  out: RenderChainOutput,
+  stationId: "A" | "B",
+  snrDb: number | null,
+): ReceptionMetrics {
+  // Demodulated output of the detector that ran: the Milestone 1 hpf tap, or the rc-mode Detector_Chain output.
+  const demodulated = out.rc ? out.rc.post : out.taps.hpf;
+  const metrics = emptyReceptionMetrics();
+  const desired = stationId === "A" ? TONE_A_HZ : TONE_B_HZ;
+  const interferer = stationId === "A" ? TONE_B_HZ : TONE_A_HZ;
+  let dir: number | null = null;
+  try {
+    const v = measureDir(demodulated, desired, interferer);
+    if (Number.isFinite(v)) dir = v;
+  } catch (e) {
+    if (e instanceof StageError) throw e;
+    dir = null; // silent window or similar: no honest measurement
+  }
+  if (dir === null) return metrics;
+  metrics.dirDb = dir;
+  metrics.whistleLevelDb = stationId === "A" ? -dir : dir;
+  if (snrDb !== null && Number.isFinite(snrDb)) metrics.qualityDb = Math.min(snrDb, dir);
+  return metrics;
+}
+
+/**
+ * Reference envelope `A_c g (1 + m x(t))` of the tuned station (g = its antenna gain, 1 when
+ * omitted) over the waveform window, from the known
  * synthesis parameters (never read by the detector). Off-band there is no carrier, so the envelope of
  * an absent station is exactly 0.
  */
-function referenceEnvelopeOf(stationId: "A" | "B" | null): Float32Array {
+function referenceEnvelopeOf(stationId: "A" | "B" | null, antennaGainLinear = 1): Float32Array {
   const out = new Float32Array(WAVEFORM_LENGTH_SAMPLES);
   if (stationId === null) return out;
   const st = defaultStations().find((s) => s.id === stationId);
@@ -183,7 +256,18 @@ function referenceEnvelopeOf(stationId: "A" | "B" | null): Float32Array {
   }
   const w = (2 * Math.PI * st.modulator.hz) / FS;
   for (let i = 0; i < out.length; i++) {
-    out[i] = st.carrierAmplitude * (1 + st.modIndex * Math.sin(w * (WAVEFORM_START_SAMPLE + i)));
+    out[i] =
+      st.carrierAmplitude * antennaGainLinear * (1 + st.modIndex * Math.sin(w * (WAVEFORM_START_SAMPLE + i)));
+  }
+  return out;
+}
+
+/** Service_Mode reference envelope `A_c (1 + m sin(2 pi fm t))` of the Service_Test_Signal over the waveform window. */
+function serviceReferenceEnvelope(): Float32Array {
+  const out = new Float32Array(WAVEFORM_LENGTH_SAMPLES);
+  const w = (2 * Math.PI * SERVICE_SIGNAL.toneHz) / FS;
+  for (let i = 0; i < out.length; i++) {
+    out[i] = SERVICE_SIGNAL.carrierAmplitude * (1 + SERVICE_SIGNAL.modIndex * Math.sin(w * (WAVEFORM_START_SAMPLE + i)));
   }
   return out;
 }
@@ -194,6 +278,35 @@ function windowOf(stage: string, x: Float32Array): Float32Array {
   const w = x.slice(WAVEFORM_START_SAMPLE, end);
   assertFinite(stage, w);
   return w;
+}
+
+/**
+ * Task 14.3: pre- and post-Audio_LPF views of an rc-mode render (`null` in ideal mode). Waveforms are the
+ * 4800-sample window from 4800; spectra are Hann FFTs of the same window as every other spectrum; the
+ * response is the analytic Audio_LPF magnitude on the 5 Hz grid. Task E numbers go into `metrics`.
+ */
+function audioFilterViewOf(out: RenderChainOutput, metrics: ReceptionMetrics): AudioFilterView | null {
+  const a = out.rc?.audio;
+  if (!a) return null;
+  metrics.hissReductionDb = Number.isFinite(a.hissReductionDb) ? a.hissReductionDb : null;
+  metrics.voiceLossDb1000 = Number.isFinite(a.voiceLossDb1000) ? a.voiceLossDb1000 : null;
+  metrics.voiceLossDb1700 = Number.isFinite(a.voiceLossDb1700) ? a.voiceLossDb1700 : null;
+  const n = Math.round(NYQUIST_HZ / FILTER_RESPONSE_STEP_HZ) + 1;
+  const grid = new Float64Array(n);
+  for (let i = 0; i < n; i++) grid[i] = i * FILTER_RESPONSE_STEP_HZ;
+  const resp = audioLpfResponse(a.cutoffHz, grid);
+  for (let i = 0; i < resp.magDb.length; i++) {
+    if (!Number.isFinite(resp.magDb[i])) throw new StageError("audioLpfResponse", undefined, `non-finite value at index ${i}`);
+  }
+  return {
+    cutoffHz: a.cutoffHz,
+    hissInjected: a.hissInjected,
+    preWaveform: tagged(windowOf("audioPreWaveform", a.pre), "measured", "amplitude", TIME_AXIS),
+    postWaveform: tagged(windowOf("audioPostWaveform", a.post), "measured", "amplitude", TIME_AXIS),
+    preSpectrum: tagged(computeSpectrum(a.pre, "audioPreSpectrum"), "measured", "dBFS", AUDIO_FREQ_AXIS),
+    postSpectrum: tagged(computeSpectrum(a.post, "audioPostSpectrum"), "measured", "dBFS", AUDIO_FREQ_AXIS),
+    response: tagged({ freqHz: resp.freqHz, magDb: resp.magDb }, "measured", "dB", AUDIO_FREQ_AXIS),
+  };
 }
 
 /**
@@ -215,14 +328,44 @@ export function assembleRenderResult(
   const rfFiltered = computeSpectrum(out.taps.bpf, "rfFilteredSpectrum");
 
   const mapping = mapDialToScaled(state.tuningKhz);
+  const isService = out.plan.kind === "service";
   let offsetHz: TaggedSeries<number>;
-  if (mapping.onBand && mapping.stationId !== null) {
+  let signalStrength: TaggedSeries<number> | null = null;
+  let snr: TaggedSeries<number> | null = null;
+  let metrics: ReceptionMetrics = emptyReceptionMetrics();
+  if (isService) {
+    // Service_Mode (task 13.4): only the Service_Test_Signal. The filter that ran sits at the Station A
+    // centre of `plan.receiverState`, not at the player's dial. No antenna, no noise: no signal
+    // strength, no SNR and no reception metrics (no interferer), all `null`.
+    const peak = findSpectrumPeak(rfInput, SERVICE_SIGNAL.carrierHz, CARRIER_SEARCH_HALF_WIDTH_HZ);
+    if (peak === null || !Number.isFinite(peak.freqHz)) {
+      throw new StageError("tuningOffset", undefined, `no carrier peak found near ${SERVICE_SIGNAL.carrierHz} Hz`);
+    }
+    offsetHz = tagged(peak.freqHz - out.plan.receiverState.bpfCenterHz, "measured", "scaled Hz", null);
+  } else if (mapping.onBand && mapping.stationId !== null) {
     const nominal = STATION_WINDOWS[mapping.stationId === "A" ? 0 : 1].carrierHz;
     const peak = findSpectrumPeak(rfInput, nominal, CARRIER_SEARCH_HALF_WIDTH_HZ);
     if (peak === null || !Number.isFinite(peak.freqHz)) {
       throw new StageError("tuningOffset", undefined, `no carrier peak found near ${nominal} Hz`);
     }
     offsetHz = tagged(peak.freqHz - state.bpfCenterHz, "measured", "scaled Hz", null);
+    // signalStrengthDb: carrier peak of the tuned station in this render's rfInputSpectrum relative to
+    // the unscaled carrier amplitude (maximum antenna gain 1). Clamped at 0 dB: the true value is <= 0
+    // and the three-bin peak estimator is good to about 0.1 dB, so a reading just above 0 is estimator error.
+    const strengthDb = Math.min(0, peak.dbfs - 20 * Math.log10(CARRIER_AMPLITUDE));
+    if (!Number.isFinite(strengthDb)) throw new StageError("signalStrength", undefined, "non-finite signal strength");
+    signalStrength = tagged(strengthDb, "measured", "dB", null);
+    snr = measureSnrOf(out);
+    metrics = measureReceptionMetrics(out, mapping.stationId, snr === null ? null : snr.data);
+    // Task 15.1: Speech_Fidelity metrics against the perfect-tuning reference render of the same setting.
+    const fid = computeSpeechFidelityMetrics(
+      state.rfBandwidthSetting,
+      state.bpfCenterHz,
+      STATION_WINDOWS[mapping.stationId === "A" ? 0 : 1].carrierHz,
+    );
+    metrics.levelLossDb1000 = fid.levelLossDb1000;
+    metrics.fidelity1700Db = fid.fidelity1700Db;
+    metrics.fidelityDeltaDb = fid.fidelityDeltaDb;
   } else {
     const nearest = state.tuningKhz > 1085 ? STATION_WINDOWS[1] : STATION_WINDOWS[0];
     offsetHz = tagged(nearest.carrierHz - mapping.centreHz, "illustrative", "scaled Hz", null);
@@ -231,22 +374,33 @@ export function assembleRenderResult(
   const offsetKhz = tagged(scaledHzToDialKhz(offsetHz.data), offsetHz.tag, "dial kHz", null);
 
   const amWaveform = windowOf("amWaveform", out.taps.bpf);
-  const detectorOut = windowOf("detectorOutput", out.taps.rectifier);
-  const postChain = windowOf("postChainOutput", out.taps.hpf);
-  const reference = referenceEnvelopeOf(mapping.onBand ? mapping.stationId : null);
+  // Detector traces of the detector that ran: M1 rectifier/hpf taps (ideal) or rcDetect/detectorChain (rc).
+  const detectorOut = windowOf("detectorOutput", out.rc ? out.rc.raw : out.taps.rectifier);
+  const postChain = windowOf("postChainOutput", out.rc ? out.rc.post : out.taps.hpf);
+  const reference = isService
+    ? serviceReferenceEnvelope()
+    : referenceEnvelopeOf(
+        mapping.onBand ? mapping.stationId : null,
+        out.plan.kind === "stations" ? out.plan.antennaGains[out.plan.stationId] : 1,
+      );
+  const detectorMetrics: TaggedSeries<DetectorMetrics> | null =
+    out.rc && out.rc.metrics ? tagged(out.rc.metrics, "measured", "ratio", null) : null;
+  // The filter that actually ran (Service_Mode: Station A centre; otherwise the state's own).
+  const filterState: Readonly<ReceiverStateData> = isService ? { ...state, ...out.plan.receiverState } : state;
+  const audioFilter = audioFilterViewOf(out, metrics);
   assertFinite("referenceEnvelope", reference);
   assertFinite("audioOutput", out.normalized);
 
   return {
     renderGeneration: generation,
     stale: false,
-    signalStrengthDb: null,
-    snrDb: null,
+    signalStrengthDb: signalStrength,
+    snrDb: snr,
     tuningOffsetHz: offsetHz,
     tuningOffsetDialKhz: offsetKhz,
     rfInputSpectrum: tagged(rfInput, "measured", "dBFS", SIMULATED_RF_AXIS),
     rfFilteredSpectrum: tagged(rfFiltered, "measured", "dBFS", SIMULATED_RF_AXIS),
-    filterResponse: computeFilterResponse(state),
+    filterResponse: computeFilterResponse(filterState),
     amWaveform: tagged(
       { samples: amWaveform, startSample: WAVEFORM_START_SAMPLE, sampleRate: 48000 },
       "measured",
@@ -256,8 +410,9 @@ export function assembleRenderResult(
     referenceEnvelope: tagged(reference, "illustrative", "amplitude", TIME_AXIS),
     detectorOutput: tagged(detectorOut, "measured", "amplitude", TIME_AXIS),
     postChainOutput: tagged(postChain, "measured", "amplitude", TIME_AXIS),
-    detectorMetrics: null,
-    receptionMetrics: tagged(emptyReceptionMetrics(), "measured", "dB", null),
+    detectorMetrics,
+    receptionMetrics: tagged(metrics, "measured", "dB", null),
+    audioFilter,
     audioOutput: tagged(audio, "measured", "amplitude", TIME_AXIS),
   };
 }

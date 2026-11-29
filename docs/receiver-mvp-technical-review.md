@@ -163,6 +163,14 @@ All three settings keep every edge inside (0, 24000) Hz with at least a 500 Hz m
 
 **sos.ts self-consistency:** `maxPoleRadius` is enforced inside `designButterworthBandpass` (throws if ≥1); all three designs above were produced by that function without error, so they are internally stable by construction. **Independent cross-check against `IIRFilterNode.getFrequencyResponse` and a third-party reference (Req 5.11) is a browser-only measurement, pending Chrome measurement** (same gap as Milestone 1 Req 11).
 
+**Chrome procedure for the `IIRFilterNode.getFrequencyResponse` cross-check (task 10.2; procedure only, no result recorded here).**
+1. `npm.cmd run dev`, open http://localhost:5173/ in Chrome, scroll to "IIRFilterNode vs analytic response" and click "IIRFilterNode response check". No sound plays.
+2. Cases: WIDE, MED and NARROW at 8000 and 16000 scaled Hz, plus clamped WIDE at 6000 Hz (dial 1075) and 18000 Hz (dial 1095). Each case builds one `IIRFilterNode` per SOS row from `bpfSosForSetting` (`buildSosChain` on a 1-sample `OfflineAudioContext`, 48 kHz).
+3. Grid: 5, 10, ..., 23995 Hz (4799 points, DC and Nyquist excluded because a band-pass has exact zeros there). `getFrequencyResponse` is called per node (Chrome gives the response of a single node, not of the chain), and the cascade response is the product of the section magnitudes.
+4. The cascade is converted to dB and compared with `sosResponse` of the same SOS (double precision). Points where the analytic response is below -100 dB are ignored (Float32 rounding in the deep stop band); a non-finite browser value above the floor fails the case.
+5. Pass criterion per case: maximum |difference| <= 0.1 dB with at least one compared point. The page prints the maximum difference, its frequency, compared/ignored/non-finite counts and PASS/FAIL per case, plus a JSON copy with the user agent.
+6. Record the printed numbers and the Chrome version in `docs/development-log.md` ("Browser acceptance") only after a real run. Pure comparison math and its unit tests: `src/verify/iirResponseCheck.ts`, `tests/unit/iirResponseCheck.test.ts` (Node, stand-in magnitudes, no browser result).
+
 ## 8. Antenna model and noise source (Req 8, 9)
 
 Script: `scripts/feasibility/rf.mjs` section 3, `antenna.mjs`.
@@ -178,6 +186,29 @@ Script: `scripts/feasibility/rf.mjs` section 3, `antenna.mjs`.
 **Bandwidth-proportional noise power (Req 9.5):** measured ratio of NARROW (3000 Hz) to a 12000 Hz reference band is −5.87 dB versus the ideal `10·log10(3000/12000) = −6.02 dB` — within 0.15 dB, well inside the 1.5 dB tolerance.
 
 **Composite RF peak (Req 9.7):** both stations at gain 1 plus noise peaks at 0.831, below the 1.0 rectifier clamp limit; `StageError("bpf")` should still be asserted defensively in code for any configuration (including both stations near maximum antenna gain plus a worst-case noise excursion), per the existing Milestone 1 pattern.
+
+### 8.1 Measured with the implemented pipeline (task 12.3)
+
+Source: `tests/unit/antennaSnrWiring.test.ts` (Node, analytic harness: antenna-scaled stations plus the seeded noise, float64 SOS band-pass, rectifier, M1 detector chain, `assembleRenderResult`). Dial 1080 (correct tuning), angle 30° (best, Station A gain 1) and 120° (worst, Station A at `g_floor`). Noise is seed 12345, σ = 0.022, unchanged. SNR is the value `RenderResult.snrDb` reports: target-only and noise-only branches through the render's own RF_Filter, 100–600 ms window. The browser path (Web Audio synthesis and `IIRFilterNode`) is browser acceptance, pending.
+
+| RF_Filter | SNR at best angle (30°) | SNR at worst angle (120°) | DIR at best angle (A gain 1, B gain 0.766) | provisional 25 dB at best | provisional ≤ 10 dB at worst |
+|---|---|---|---|---|---|
+| WIDE (14000 Hz) | 21.73 dB | −4.30 dB | 20.4 dB | **missed by 3.3 dB** | met |
+| MEDIUM (5000 Hz) | 26.00 dB | −0.02 dB | 49.1 dB | met | met |
+| NARROW (3000 Hz) | 28.10 dB | 2.08 dB | 50.2 dB | met | met |
+
+The SNR difference between two angles equals the antenna gain ratio to within 0.05 dB for all three settings (noise independent of the angle, Req 8.4); best minus worst is 26.0 dB for every setting (Req 8.5 asks at least 10 dB). The values agree with the §8 feasibility figures (MEDIUM 25.8, NARROW 28.0, WIDE 22.2) to within 0.5 dB.
+
+**Req 9.6 status (provisional, recorded honestly).** The 25 dB best-angle target is met with MEDIUM and NARROW and missed with WIDE (21.73 dB). No noise level was changed to hide this. If the developer wants 25 dB at best angle for every setting, the proposal is to lower `NOISE_SIGMA` from 0.022 to 0.015 (−3.3 dB): WIDE would reach 25.0 dB, MEDIUM about 29.3 dB, NARROW about 31.4 dB, and the worst-angle values would rise by the same 3.3 dB (WIDE −1.0 dB, NARROW 5.4 dB, all still ≤ 10 dB). The trade-off is a quieter DSP static on off-band and on-band renders. Task A's own threshold (SNR ≥ 20 dB, Req 12.2) is independent of this.
+
+**Two consequences for the task design, flagged for the developer (no change made):**
+
+1. At the default `antennaAngleDeg = 0` the target already has gain cos 30° = 0.866 (−1.25 dB), so with correct tuning the SNR is 20.5 dB (WIDE), 24.7 dB (MEDIUM), 26.8 dB (NARROW). WIDE already clears the Task A threshold of 20 dB at the default angle, so Task A would pass without the player touching the antenna. Options: change the initial antenna angle to a worse one (a different `antennaAngleDeg` default), or raise the Task A threshold above 20.5 dB (any threshold that WIDE cannot reach at angle 0 makes Task A depend on the filter setting, which Req 21 forbids, so the angle default is the cleaner fix). Req 21 forbids a silent reset by the Story_Director, so a changed start angle must be the state default or an announced change.
+2. DIR depends strongly on the antenna angle because the rectifier makes the demodulated whistle scale roughly as the fourth power of Station B's gain. Measured at dial 1080: angle 30° WIDE 20.4 dB, angle 0° WIDE 35.6 dB, MEDIUM 47.9 dB, NARROW 49.0 dB. A WIDE filter at angle 0 therefore already meets the Task C threshold DIR ≥ 30 dB; the storm scenario "angle 0 with WIDE carried over gives NOT_YET" assumed in task 15.3 does not hold. A player who reaches `storm` at the Task A optimum (angle near 30°) has DIR 20 dB with WIDE and a genuine Task C problem. Task 15.3's scenario should use the carried-over angle near 30°, or the default angle should change.
+
+**Definitions of the new `receptionMetrics` members (task 12.3).** `dirDb` is the 3-bin coherent tone power ratio of the 1000 Hz and 1400 Hz components of the demodulated output (`measureDir`, desired tone = the tuned station's), so it includes the noise in the bins and is bounded at about 50 dB. `whistleLevelDb = 10·log10(P1400/P1000)`. `qualityDb = min(snrDb, dirDb)` is informational and not an evaluator input.
+
+**Not measured here.** No Chrome render time with the extra synthesis and noise has been taken; Req 18.8/18.9 timing (§12) must be re-measured. The `IIRFilterNode` versus float64 difference for the SNR target and noise branches is not separately checked in Chrome; the browser result is the check that the combined Web Audio tap agrees with target plus noise within 0.5 dB (`linearityDeltaDb`, not yet surfaced in `RenderResult`).
 
 ## 9. Task D — RC envelope detector (Req 10)
 
@@ -296,6 +327,29 @@ Edges with the final thresholds (service Post_Chain TE ≤ 0.08, broadcast Post_
 
 **Finiteness and bound (Req 10.19):** the recurrence `h[n] = max(x[n], h[n-1]·d)` with `0 < d < 1` is bounded by `max(|x[0..n]|)` for any finite input, so the output is finite and bounded by the input peak. No sweep above produced a non-finite value.
 
+### 9.9 Shipped rc-mode chain: measured pass-region edges (task 13.4; Node measurement, browser PENDING)
+
+**Category: formal implementation (Node), not browser acceptance.** Source: `tests/unit/detectorPassRegion.measure.test.ts` (runs only with `RRL_MEASURE_13_4=1`), log `.tmp-logs/t134-measure3.log`. It calls the shipped `completeRenderChain` (`rcDetect` then `detectorChain`, same Broadcast_Safety_Check with the Detector_Chain only, no Audio_LPF, `broadcastIncludesAudioLpf = false`) on an analytic Service_Test_Signal. Setup: RF_Filter at the Station A centre, no noise, antenna gain 1. The Broadcast_Check_Clip is the Milestone 1 speech WAV prepared in Node (linear-interpolation resample, 80 Hz HPF, 1700 Hz LPF, peak 1; 4.95 s). The browser path (`decodeAudioData`, `renderSpeechPrefilter`) is not measured yet. Thresholds: service Post_Chain TE ≤ 0.08, eta ≥ 0.708, broadcast Post_Chain TE ≤ 0.10, eta ≥ 0.708. Grid 100–450 µs, 5 µs coarse, 1 µs at the edges.
+
+Joint pass region, MEDIUM RF_Filter:
+
+| Carrier phase | Measured joint [µs] | §9.7 feasibility joint [µs] |
+|---|---|---|
+| 0° | **[158, 351]** | [158, 335] |
+| 15° | [162, 340] | [155, 335] |
+| 30° | [153, 334] | [135, 341] |
+| 45° | [127, 347] | [124, 348] |
+
+At phase 0, MEDIUM, single-criterion edges: service TE passes up to 351 µs; service eta from 124 µs; broadcast TE up to 364 µs; broadcast eta from 158 µs. The lower edge (158 µs) comes from the broadcast eta, the upper edge from the service tone TE. Other RF_Filter settings at phase 0: WIDE [158, 342], NARROW [158, 364].
+
+Differences from the provisional [158, 335] µs:
+- The upper edge at phase 0 is 351 µs, 16 µs above the provisional 335 µs. The feasibility script compared against a reference envelope that had not passed through the RF_Filter. The shipped chain passes the reference through the RF_Filter envelope response (`rfFilteredToneEnvelope`), because the band-pass delays the envelope by 9–16 samples, which is outside the ±8-sample alignment window. The delay is not detector distortion, so the shipped value is the one to use.
+- Phases 15° and 30° move by up to 18 µs against §9.7; the lower edge moves up at 15° and 30° (162 and 153 µs, against 155 and 135). The region common to all four phases is [162, 334] µs.
+- Task 13.9 expects "edges within one grid step of 158 and 335 µs". The measured upper edge is 351 µs at phase 0, so that test must use the measured edge, or the developer must decide whether to retune the Service_Test_Signal. Not decided here.
+- Default Tau 1000 µs lies outside every region (NOT_YET).
+
+Not measured yet: the browser path of the clip, noise and antenna gain in the same sweep, and the 35 s Final_Broadcast.
+
 ## 10. Task E — audio low-pass against hiss (Req 11)
 
 Script: `scripts/feasibility/hiss.mjs`.
@@ -317,6 +371,20 @@ All three orders give a non-empty, usable pass region around 1.7–2.2/2.4 kHz. 
 **Independence from the RC_Detector (Req 11.2):** by construction the Audio_LPF is applied strictly after the detector stage in the signal chain and is a separate `sos.ts` design call with its own parameter; no shared state or intermediate value couples `audioLpfCutoffHz` to `detectorTauUs` in this design, so the independence requirement holds structurally once implemented as specified (not separately simulated here beyond the structural argument, consistent with how Property 11 below is written as a design/implementation constraint tested by unit test, not by a numeric sweep).
 
 **Analytic vs `IIRFilterNode.getFrequencyResponse` cross-check (Req 11.11): browser-only, pending Chrome measurement.**
+
+### 10.1 Shipped hiss and Audio_LPF in the render (task 14.3; Node measurement, browser PENDING)
+
+**Category: formal implementation (Node), not browser acceptance.** Source: `tests/unit/audioStage.test.ts` (test "measures the Task E pass region", log `.tmp-logs/t143-meas.log`). Chain in `completeRenderChain` (rc mode): Detector_Chain, Hiss_Source (seed 777, RMS fixed at -18 dB relative to the Reference_Envelope voice after the RF_Filter envelope response and the Detector_Chain, analysis window 4800 to 28799), `normalizeDetectorOutput`, Audio_LPF (8th-order Butterworth). Hiss reduction is the power ratio of the injected hiss through the shipped `audioLpfSos` over the same window; voice loss is a unit sine at 1000 / 1700 Hz through the same filter (power ratio, same window). Cutoff swept in 5 Hz steps over 1200 to 4000 Hz, then both edges refined to 1 Hz.
+
+| Cutoff (Hz) | Hiss reduction (dB) | Voice loss 1000 Hz (dB) | Voice loss 1700 Hz (dB) |
+|---|---|---|---|
+| 1725 | 32.94 | 0.001 | 2.53 |
+| 2000 | 27.28 | 0.000 | 0.30 |
+| 2425 | 20.33 | 0.000 | 0.01 |
+
+Thresholds unchanged: hiss reduction at least 20 dB, voice loss at most 3 dB at 1000 and 1700 Hz. **Measured Pass_Region: [1701, 2449] Hz** (149 passing 5 Hz grid points, contiguous). The provisional [1725, 2425] Hz (§10 above, coarser grid and the speech-proxy hiss of the feasibility script) is slightly narrower on both sides; the shipped value is reported as measured and not forced. The lower edge is set by voice loss at 1700 Hz (3.01 dB at a 1700 Hz cutoff), the upper edge by the 20 dB hiss reduction. A 6000 Hz cutoff gives less than 20 dB reduction (NOT_YET, too much hiss); a 1500 Hz cutoff loses more than 3 dB at 1700 Hz (too dull).
+
+Broadcast_Safety_Check with the player's cutoff (`broadcastIncludesAudioLpf = true`, option `broadcastIncludesAudioLpf` of `completeRenderChain` / `publishRenderResult`): on the synthetic stand-in clip at Tau 200 us and cutoff 2000 Hz the check passes (tracking error at most 0.10, efficiency at least 0.708; the efficiency is identical with and without the Audio_LPF). The measurement on the real stand-in speech clip across the whole Pass_Region is not repeated here. Not measured: browser path, hiss level against real detector output with noise and antenna gain.
 
 ## 11. Long-audio and render-timing feasibility (Req 6, 18)
 
@@ -345,6 +413,27 @@ These numbers only bound the *pure-math* cost per stage; they exclude `OfflineAu
 
 No Web Audio-specific number could be measured in Node (same limitation as §11). The design (see `design.md` §9) specifies: commit-only triggers (drag release / button press / task-parameter commit), a debounce interval (value to be fixed by the pending Chrome measurement of interactive-preview render time, starting candidate 150 ms, inside the "evaluate by measurement" instruction of Req 18.4), a monotonic `renderGeneration` counter with stale-result discard (Req 18.5/18.6), and at-most-one queued pending render (Req 18.7). These are implementable and testable as pure-logic properties independent of actual render latency (see design.md Properties 14–15), so the architecture does not block on the pending Chrome number; only the debounce constant and the 1 s/1.5 s render-time budget check (Req 18.8/18.9) need the Chrome measurement.
 
+### 12.1 Preview render latency procedure and decision rule (task 10.3; result PENDING)
+
+**Status: PENDING. Not run in Chrome; no latency number exists and none is claimed here.**
+
+Procedure (page section "Preview render latency", `src/ui/latencyPanel.ts`; pure statistics in `src/verify/latencyStats.ts`, tests `tests/unit/latencyStats.test.ts`):
+1. `npm.cmd run dev`, open http://localhost:5173/ in Chrome, close other heavy tabs, leave power-saving off.
+2. Leave "Runs per state" at 10 and click "Measure preview render latency". Nothing runs on page load.
+3. The page calls `publishRenderResult` (the same path as the Receiver_Core Render button; render length `RENDER_LENGTH_SAMPLES` = 48000 samples = 1 s) 11 times for each of three states: dial 1080 MED, dial 1090 WIDE, dial 1085 off-band (MED, noise only). The first run of each state is a warm-up and is excluded. Time is `performance.now()` around the awaited promise (wall clock, includes result assembly and the playback `AudioBuffer` creation, excludes drawing).
+4. Read the median and worst per state, click "Copy JSON" (contains every sample, the run count and `navigator.userAgent`), and record Chrome version, machine and numbers in this section and in `docs/development-log.md` ("Browser acceptance"). Repeat once on a second run if the first looks disturbed.
+
+Decision rule (Req 18.8, 18.9):
+- Median of every state at or below 1500 ms: keep the render as is; `DEFAULT_RENDER_DEBOUNCE_MS` (150 ms in `src/receiver/renderScheduler.ts`) stays, record the numbers.
+- Median of any state above 1500 ms: record the proposed reduction before implementation proceeds. Candidates in order of least fidelity loss: cached Noise_Source (seeded, identical per state, render once), fewer band-pass sections, a shorter render window (the analysis window is 100 to 600 ms of the 1 s render, so a shorter render must keep it covered or move the analysis window). Also record the debounce decision: whether 150 ms stays, or is raised toward the measured median so that queued requests collapse instead of piling up.
+- The debounce constant is **not changed by this task**: there is no data yet. It changes only after a recorded Chrome measurement.
+
+| State | Median (ms) | Worst (ms) | Chrome / machine |
+|-------|-------------|------------|------------------|
+| 1080 MED | PENDING | PENDING | PENDING |
+| 1090 WIDE | PENDING | PENDING | PENDING |
+| 1085 off-band | PENDING | PENDING | PENDING |
+
 ## 13. Provisional thresholds carried forward (Req 17.8)
 
 | Requirement | Threshold | Status after this review |
@@ -372,6 +461,14 @@ No Web Audio-specific number could be measured in Node (same limitation as §11)
 ## 14a. Development environment status (Req 17.3) and verification categories (Req 17.7)
 
 **Python/NumPy/SciPy.** Three Python installations are present on this machine: `python`/`python3` resolve to an MSYS2 UCRT build (3.14.7, no numpy/scipy — `ModuleNotFoundError: No module named 'numpy'`, confirmed again in this revision); `py` resolves to the Python Launcher with `-V:3.14` (3.14.7) and `-V:3.13` (3.13) registered, and `py -c "import numpy,scipy"` also fails with `ModuleNotFoundError`. No NumPy or SciPy distribution is installed on any of them. **The independent SciPy/NumPy cross-check of the band-pass, RC recurrence, Audio_LPF and loop-gain formulas (Req 17.2) is not run in this phase and is marked pending**, exactly as it was after the first design pass; this status has not changed. Per Req 17.3, this is recorded as an environment limitation, not fabricated, and does not block P0 or P1. The reproducible procedure for when SciPy/NumPy becomes available: write `scripts/reference/bandpass_ref.py`, `scripts/reference/rc_detector_ref.py`, `scripts/reference/audio_lpf_ref.py` and `scripts/reference/antenna_ref.py` (one per formula family, each emitting a JSON fixture of input/expected-output pairs), then compare against the TypeScript implementation in a Vitest test that loads the JSON fixture. This is scheduled as its own task in the task phase, separate from the P0/P1 implementation tasks.
+
+**Update (task 10.1, RF band-pass SciPy cross-check: DONE).** At task 10.1 time the environment had changed: `py -c "import numpy, scipy"` exits 0 on `py -V:3.14` (`C:\Users\yujin\AppData\Local\Python\pythoncore-3.14-64\python.exe`, Python 3.14.7, NumPy 2.5.3, SciPy 1.18.1). The packages were not installed by this task (no `pip install` was run). `python -c "import numpy, scipy"` (MSYS2 build) still fails with `ModuleNotFoundError: No module named 'numpy'`.
+- Script: `scripts/reference/bandpass_reference.py` writes `tests/reference/bandpass.json`. It has no shebang on purpose: the `py` launcher honours `#!/usr/bin/env python3` and resolves it to the MSYS2 `python3` without NumPy (observed on the first run; the script then failed on `import numpy`).
+- Definition matched: `sections` in `RF_FILTER_TABLE` is the analog Butterworth prototype order N; `designButterworthBandpass` gives band-pass order 2N as N biquads. `scipy.signal.butter(N, [f1, f2], btype="band", output="sos", fs=48000)` also gives order 2N in N sections, so no mapping is needed (WIDE N=3, MEDIUM N=4, NARROW N=4; the script asserts the section count). Both prewarp the edges (W = 2 fs tan(pi f / fs)), use the low-pass to band-pass transform with W0 = sqrt(W1 W2) and B = W2 - W1, then the bilinear transform; both have N zeros at z = +1 and N at z = -1. SciPy normalises the analog prototype to 0 dB at W0, which the bilinear transform maps to fc = (fs/pi) atan(W0/(2 fs)), the same point where TS normalises to 0 dB. Section order and per-section gain split differ and do not affect the cascade magnitude. Edges are centre -/+ effective bandwidth / 2 with the §6a clamp (EDGE_MARGIN_HZ 500).
+- Cases: 3 settings x 9 centres (6000, 7000, 8000, 9600, 12000, 14400, 16000, 17000, 18000 Hz) = 27 cases on a 100 Hz grid from 100 to 23900 Hz; points below -100 dB in the reference are not compared. Clamped WIDE cases: 6000 Hz (dial 1075) and 18000 Hz (dial 1095) at 11000 Hz, 7000 and 17000 Hz at 13000 Hz.
+- Result: `tests/unit/bandpassReference.test.ts` (28 tests) passes with tolerance 0.1 dB. Measured worst |TS - SciPy| over all compared points: 3.88e-12 dB (WIDE at 7000 Hz); MEDIUM/NARROW worst 1.18e-12 dB. Without the JSON the test reports one skipped test titled "pending: tests/reference/bandpass.json not found; ..." (verified by temporarily renaming the file).
+- Reproduce: `py -m pip install numpy scipy` (only if missing), then `py scripts/reference/bandpass_reference.py`, then `npm.cmd test`.
+- Still pending (not covered by 10.1): SciPy cross-checks of the RC detector recurrence, Audio_LPF and antenna loop-gain formulas, and the Chrome `IIRFilterNode.getFrequencyResponse` comparison (task 10.2).
 
 **Chrome / browser.** `chrome.exe` and `msedge.exe` are both present on this machine at their default install paths, so the browser-acceptance procedures of §11 (35 s Final_Broadcast render time and peak memory), the interactive-preview short-block latency test, and the `IIRFilterNode.getFrequencyResponse` cross-check (§7, §10) remain runnable once `src/receiver/` exists; none has been run in this design phase (no code to measure yet), and none is fabricated here.
 

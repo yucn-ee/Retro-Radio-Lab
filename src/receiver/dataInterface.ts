@@ -54,11 +54,21 @@ export interface ReceptionMetrics {
   fidelity1700Db: number | null;
   /** Task B: `fidelity1700Db` minus the same value at perfect tuning, dB. */
   fidelityDeltaDb: number | null;
-  /** Task C: demodulated interference ratio, dB. */
+  /**
+   * Task C: demodulated interference ratio, dB, `10*log10(P_desired / P_interferer)` of the 3-bin tone
+   * powers (1000 Hz and 1400 Hz) of the demodulated output; desired is the tuned station's tone.
+   * Filled by task 12.3 on-band, `null` off-band.
+   */
   dirDb: number | null;
-  /** Informational reception quality from measured SNR and DIR, dB. */
+  /**
+   * Informational reception quality, dB: the smaller of the measured `snrDb` and `dirDb` (the worse
+   * impairment). Filled by task 12.3 on-band, `null` off-band or when either input is missing.
+   */
   qualityDb: number | null;
-  /** Informational: demodulated 1400 Hz whistle relative to the voice, dB. */
+  /**
+   * Informational: demodulated 1400 Hz whistle relative to the 1000 Hz voice, dB,
+   * `10*log10(P_1400 / P_1000)`. Filled by task 12.3 on-band, `null` off-band.
+   */
   whistleLevelDb: number | null;
   /** Task E. */
   hissReductionDb: number | null;
@@ -88,9 +98,18 @@ export interface RenderResult {
   renderGeneration: number;
   /** true only on the previous-result-kept-after-failure path. */
   stale: boolean;
-  /** dB relative to maximum antenna gain, <= 0; `null` until P1 task 12.3. */
+  /**
+   * Task 12.3. dB relative to maximum antenna gain, <= 0: the carrier peak of the tuned station in this
+   * render's `rfInputSpectrum` against the unscaled carrier amplitude. `measured`, unit "dB", axis `null`.
+   * `null` off-band (no carrier to measure).
+   */
   signalStrengthDb: TaggedSeries<number> | null;
-  /** dB, from the Noise_Source superposition; `null` until P1 task 12.3. */
+  /**
+   * Task 12.3. dB, `10*log10(P_target / P_noise)` of the RF_Filter output of the tuned station over the
+   * MC-1 window, from separate target-only and noise-only branches (never from the gain formula alone).
+   * `measured`, unit "dB", axis `null`. `null` off-band (no target signal) and for a result assembled
+   * without the separated branches.
+   */
   snrDb: TaggedSeries<number> | null;
   /** Scaled Hz: measured carrier peak minus `bpfCenterHz` (Req 4.14). */
   tuningOffsetHz: TaggedSeries<number>;
@@ -105,11 +124,39 @@ export interface RenderResult {
   detectorOutput: TaggedSeries<Float32Array>;
   /** Output after the Detector_Chain: the judged trace. */
   postChainOutput: TaggedSeries<Float32Array>;
-  /** `null` while `detectorMode === "ideal"`. */
+  /**
+   * Task 13.4. `null` while `detectorMode === "ideal"`. In `"rc"` mode it is filled from the render
+   * (`measured`, unit "ratio", axis `null`), except `null` off-band (no reference envelope) and when
+   * the Broadcast_Check_Clip is unavailable (reason `taskD.broadcastUnavailable`; Task D stays NOT_YET).
+   */
   detectorMetrics: TaggedSeries<DetectorMetrics> | null;
   /** The object is always present at P0; its members are `null` until computed. */
   receptionMetrics: TaggedSeries<ReceptionMetrics>;
+  /**
+   * Task 14.3. Pre- and post-Audio_LPF audio views of this render. `null` while `detectorMode === "ideal"`
+   * (no hiss, no Audio_LPF in the Milestone 1 chain). `audioOutput` is the post-filter audio in rc mode.
+   */
+  audioFilter: AudioFilterView | null;
   audioOutput: TaggedSeries<AudioBuffer>;
+}
+
+/**
+ * Task 14.3 (Req 11.6, 11.10): the audio before and after the Audio_LPF of the same render window.
+ * Frequencies are post-detector audio Hz, not scaled RF. All members `measured`.
+ */
+export interface AudioFilterView {
+  /** Audio_LPF cutoff that was applied, Hz. */
+  cutoffHz: number;
+  /** True when a Hiss_Source was injected in this render (needs a station or service signal). */
+  hissInjected: boolean;
+  /** Normalised audio after hiss injection, before the Audio_LPF (4800-sample window from 4800). */
+  preWaveform: TaggedSeries<Float32Array>;
+  /** The same window after the Audio_LPF. */
+  postWaveform: TaggedSeries<Float32Array>;
+  preSpectrum: TaggedSeries<Spectrum>;
+  postSpectrum: TaggedSeries<Spectrum>;
+  /** Analytic Audio_LPF response (audio Hz, 5 Hz grid, 0 to 24000 Hz). */
+  response: TaggedSeries<FilterResponse>;
 }
 
 export type TaskStatus = "PASS" | "NOT_YET";
@@ -157,11 +204,12 @@ export async function publishRenderResult(
   state: Readonly<ReceiverStateData>,
   generation: number,
   options?: RenderOptions,
+  chain?: { broadcastIncludesAudioLpf?: boolean },
 ): Promise<RenderResult> {
   if (!Number.isInteger(generation) || generation < 0) {
     throw new RangeError(`publishRenderResult: generation must be an integer >= 0, got ${generation}`);
   }
-  const out = await runRenderChain(state, options);
+  const out = await runRenderChain(state, options, chain);
   if (out === null) {
     throw new RangeError("publishRenderResult: power is off, there is no render to publish");
   }
@@ -191,8 +239,20 @@ function scheduler(): Scheduler<RenderResult> {
  */
 export function requestRender(state: Readonly<ReceiverStateData>): number {
   const s = scheduler();
-  if (!state.power) return s.getGeneration();
+  if (!state.power) {
+    s.invalidate();
+    return s.getGeneration();
+  }
   return s.requestRender(state);
+}
+
+/**
+ * Call when power changes (optional; `requestRender` with `power: false` does the same). On `false` it
+ * invalidates the shared scheduler: pending request and timer are cleared, an in-flight render's result
+ * or failure is dropped, and the latest result is forgotten. `true` is a no-op. Idempotent.
+ */
+export function notifyPowerChanged(power: boolean): void {
+  if (!power) scheduler().invalidate();
 }
 
 /** Subscribe to published results (fresh, and the stale copy after a failed render). Returns unsubscribe. */

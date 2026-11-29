@@ -135,80 +135,80 @@ Rules that apply to every task:
   - Ensure `npm.cmd run typecheck`, `npm.cmd test` and `npm.cmd run build` pass. Confirm `src/receiver/` has no import from `src/game-preview/*`, DOM or `window`. Ask the user if questions arise.
 
 - [ ] 10. [P0] Scheduled verification tasks (do not block P0 development)
-  - [ ] 10.1 Create `scripts/reference/` Python scripts and the Node comparison test for the RF band-pass
+  - [x] 10.1 Create `scripts/reference/` Python scripts and the Node comparison test for the RF band-pass
     - `scripts/reference/bandpass_reference.py` (SciPy `butter(..., output="sos")`) writes `tests/reference/bandpass.json` for the three settings at several centres. A Node test compares `sosResponse` of `bpfSosForSetting` to the JSON within 0.1 dB when the JSON exists.
     - The environment currently lacks NumPy and SciPy. Do not fabricate the JSON. If it cannot be generated, the test is skipped with an explicit "pending" message, and the limitation plus the exact manual procedure (`py -m pip install numpy scipy`, then run the script) is recorded in `docs/receiver-mvp-technical-review.md` §14a and `docs/development-log.md` as "cross-check pending".
     - _Requirements: 17.2, 17.3, 5.11_
 
-  - [ ] 10.2 Add a browser check page section comparing `IIRFilterNode.getFrequencyResponse` with analytic `sosResponse`
+  - [x] 10.2 Add a browser check page section comparing `IIRFilterNode.getFrequencyResponse` with analytic `sosResponse`
     - In the Milestone 1 test page, for WIDE/MED/NARROW at Station A and B centres on a 5 Hz grid, display the maximum difference in dB and a pass/fail against 0.1 dB. Procedure recorded in the Technical_Review; the Chrome result is entered only after a real run (browser acceptance, pending until run).
     - _Requirements: 5.11, 17.7_
 
-  - [ ] 10.3 Add a browser short-block render latency measurement to the test page
+  - [x] 10.3 Add a browser short-block render latency measurement to the test page
     - Run the interactive preview render (1 s or less) N times, display the median and worst time, and record the result in Technical_Review §12. If the median exceeds 1500 ms, record the proposed reduction (shorter window, fewer sections, cached noise) and the debounce constant decision for `renderScheduler.ts`. Result pending until run in Chrome; never invented.
     - _Requirements: 18.3, 18.4, 18.8, 18.9, 17.7_
 
-  - [ ] 10.4 Add a browser 35 s Final_Broadcast render time and peak memory measurement to the test page
+  - [~] 10.4 Add a browser 35 s Final_Broadcast render time and peak memory measurement to the test page
     - Runs after task 16.1 exists. Follow Technical_Review §11 steps; record time and memory in Chrome, and decide the pre-render branch of Requirement 6.12 (more than 10 s on the reference machine). Result pending until run.
     - _Requirements: 6.11, 6.12, 17.7_
 
-- [ ] 11. [P0] Documentation sync after the P0 batch
-  - [ ] 11.1 Sync `docs/game-design/integration-contract.md` with the implemented `src/receiver/` exports
+- [x] 11. [P0] Documentation sync after the P0 batch
+  - [x] 11.1 Sync `docs/game-design/integration-contract.md` with the implemented `src/receiver/` exports
     - Match the shipped type names, field ranges, `deriveM1State`, scheduler behaviour, cue labels and tag rules. List any difference from the earlier stub as a change note for Codex.
     - _Requirements: 19.2, 19.3, 3.3_
 
-  - [ ] 11.2 Update `.kiro/steering/project-rules.md` DSP rule 6 and `docs/game-design/audio-cue-sheet.md`
+  - [x] 11.2 Update `.kiro/steering/project-rules.md` DSP rule 6 and `docs/game-design/audio-cue-sheet.md`
     - State that WIDE/MED/NARROW now drive the real Butterworth band-pass (nominal 14000/5000/3000 Hz with clamped effective bandwidth), only after tasks 5.1 and 5.2 pass. Correct the dial range to 600-1600, record the Final_Broadcast calibrated-chain rule and cue labels; distinguish the whistle-leak playback mix gain from the measured DIR of each setting.
     - Do not claim real-time demodulation, continuous tuning or live filtering.
     - _Requirements: 19.4, 19.7, 19.9_
 
-  - [ ] 11.3 Write the P0 entry in `docs/development-log.md`
+  - [x] 11.3 Write the P0 entry in `docs/development-log.md`
     - Sections "Feasibility verification", "Formal implementation" (task IDs, test counts, command results) and "Browser acceptance" (done or pending), kept separate.
     - _Requirements: 17.7, 17.10_
 
-- [ ] 12. [P1] Antenna model, noise source and measured SNR (Task A)
-  - [ ] 12.1 Create `src/receiver/antennaModel.ts`
+- [x] 12. [P1] Antenna model, noise source and measured SNR (Task A)
+  - [x] 12.1 Create `src/receiver/antennaModel.ts`
     - `antennaGain(angle, bearing) = max(|cos(bearing-angle)|, 0.05)`, `BEARING_TARGET_DEG = 30`, `BEARING_INTERFERER_DEG = 70`, `signalStrengthDb`. Document model limits in TSDoc (single plane, no ground effect, no polarisation loss, 180 degree range).
     - _Requirements: 8.1, 8.2, 8.5, 8.6, 8.8, 8.9, 8.10_
 
-  - [ ] 12.2 Complete `src/receiver/noiseSource.ts` and add `src/receiver/snr.ts`
+  - [x] 12.2 Complete `src/receiver/noiseSource.ts` and add `src/receiver/snr.ts`
     - Keep the seeded Box-Muller generator from 7.1. Add the peak guard (`StageError("bpf")` if the composite RF peak reaches 1.0) and SNR from three renders (target only, noise only, combined) over the steady-state window. Antenna angle never changes noise amplitude.
     - _Requirements: 9.1, 9.2, 9.3, 9.6, 9.7, 8.4_
 
-  - [ ] 12.3 Wire antenna gain per station and SNR into `renderPipeline.ts`
+  - [x] 12.3 Wire antenna gain per station and SNR into `renderPipeline.ts`
     - Apply a per-station gain before summing, report `signalStrengthDb` and measured `snrDb` in `RenderResult`, and make the `rfInputSpectrum` carrier check use `20*log10(A_c*antennaGain)`. Extend the test page to show them.
     - Acceptance: at the best angle with correct tuning SNR is at least 25 dB and at the worst at most 10 dB (provisional); record measured values in the Technical_Review.
     - _Requirements: 8.3, 8.4, 8.7, 9.3, 9.6, 7.6_
 
-  - [ ]* 12.4 Write property test for antenna gain bounds, symmetry and noise independence
+  - [x]* 12.4 Write property test for antenna gain bounds, symmetry and noise independence
     - **Property 5: Antenna gain bounds, symmetry and noise independence**
     - **Validates: Requirements 8.1, 8.4, 8.9**
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
-  - [ ]* 12.5 Write property test for SNR superposition linearity
+  - [x]* 12.5 Write property test for SNR superposition linearity
     - **Property 7: SNR superposition linearity**
     - **Validates: Requirements 9.4**
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
-  - [ ]* 12.6 Write property test for noise power versus bandwidth
+  - [x]* 12.6 Write property test for noise power versus bandwidth
     - **Property 8: Noise power scales with bandwidth**
     - **Validates: Requirements 9.5**
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
-- [ ] 13. [P1] RC detector and Service_Mode test signal (Task D)
-  - [ ] 13.1 Create `src/receiver/rcDetector.ts`
+- [x] 13. [P1] RC detector and Service_Mode test signal (Task D)
+  - [x] 13.1 Create `src/receiver/rcDetector.ts`
     - Pure `rcDetect(x, tauUs, fs)`, `rcDecayFactor`, `detectorChain` (Milestone 1 `DETECTOR_LPF_HZ`/`DETECTOR_HPF_HZ` constants imported from `src/audio/receiver.ts`). Non-finite input or tau outside [20, 2000] throws (`StageError("detector")` or `RangeError`).
     - _Requirements: 10.1, 10.2, 10.4, 10.19_
 
-  - [ ] 13.2 Create `src/receiver/detectorMetrics.ts`
+  - [x] 13.2 Create `src/receiver/detectorMetrics.ts`
     - `alignedTrackingError` (integer lag within +-8 samples, 0.1-sample linear refinement, DC removal, least-squares gain; silent output returns `Infinity`), `detectorEfficiency`, `rawRippleRatio`.
     - _Requirements: 10.8, 10.10, 10.15_
 
-  - [ ] 13.3 Create `src/receiver/serviceSignal.ts` and the Broadcast_Check_Clip helper
+  - [x] 13.3 Create `src/receiver/serviceSignal.ts` and the Broadcast_Check_Clip helper
     - `SERVICE_SIGNAL = { carrierHz: 8000, toneHz: 1200, modIndex: 0.6, carrierAmplitude: 0.25 }`, `serviceStationConfig()` for `renderSynthesis`, and a Broadcast_Check_Clip (at most 5 s, Station A, m 0.8) built from the Final_Broadcast speech buffer. Missing clip throws `SpeechClipMissingError` and leaves Task D NOT_YET (`taskD.broadcastUnavailable`); no fabricated metric.
     - _Requirements: 10.6, 10.7, 10.17, 3.7_
 
-  - [ ] 13.4 Add `detectorMode = "rc"` to `renderPipeline.ts`
+  - [x] 13.4 Add `detectorMode = "rc"` to `renderPipeline.ts`
     - In `"rc"` mode run `rcDetect` then `detectorChain` on the RF_Filter tap, then (later) hiss, `normalizeDetectorOutput`, Audio_LPF, using the same chain for Station A/B, Service_Mode and the Final_Broadcast. `"ideal"` mode unchanged. In Service_Mode feed only the service signal (no antenna, no noise, no Station A/B). Publish `detectorOutput` (raw), `postChainOutput` (judged), `referenceEnvelope`, `detectorMetrics` (raw and judged, broadcast check without Audio_LPF during Task D). Extend the test page with a Tau control and the raw versus judged traces.
     - Acceptance (provisional until measured in the build): joint pass region about 158-335 us at carrier phase 0 (service tone: post-chain TE at most 0.08; eta at least 0.708; broadcast TE at most 0.10, eta at least 0.708); record measured edges at carrier phases 0, 15, 30 and 45 degrees in the Technical_Review.
     - _Requirements: 10.3, 10.4, 10.5, 10.6, 10.8, 10.12, 10.13, 10.14, 10.16, 10.18, 6.2, 6.9_
@@ -237,16 +237,16 @@ Rules that apply to every task:
     - Clean service tone and Broadcast_Check_Clip at carrier phase 0: Tau 200 us passes; 100 us fails with weak output (eta about 0.64); 400 us fails with clipping (post-chain TE about 0.11); edges within one grid step of 158 and 335 us. Default Tau 1000 us is NOT_YET. Changing `detectorTauUs` changes the rc-mode output; in ideal mode it does not.
     - _Requirements: 10.10, 10.11, 10.12, 10.13, 10.16_
 
-- [ ] 14. [P1] Hiss source and Audio_LPF (Task E)
-  - [ ] 14.1 Create `src/receiver/hissSource.ts`
+- [x] 14. [P1] Hiss source and Audio_LPF (Task E)
+  - [x] 14.1 Create `src/receiver/hissSource.ts`
     - Seeded (777) shaped noise, 3000 Hz high-pass and 10000 Hz low-pass (order 4 each), RMS fixed at -18 dB relative to the voice component of the Reference_Envelope through the Detector_Chain (not taken from the detector output). Document the physical story and Nyquist margin.
     - _Requirements: 11.3, 11.4, 11.5_
 
-  - [ ] 14.2 Create `src/receiver/audioLpf.ts`
+  - [x] 14.2 Create `src/receiver/audioLpf.ts`
     - `audioLpfSos(cutoffHz)` as an 8th-order Butterworth low-pass via `designButterworthLowpass`, analytic response, independent of `detectorTauUs`.
     - _Requirements: 11.1, 11.2, 11.11_
 
-  - [ ] 14.3 Add hiss injection and Audio_LPF to `renderPipeline.ts`
+  - [x] 14.3 Add hiss injection and Audio_LPF to `renderPipeline.ts`
     - Order: Detector_Chain, hiss, `normalizeDetectorOutput`, Audio_LPF. Expose pre-filter and post-filter audio waveform and spectrum, hiss reduction and voice loss at 1000 and 1700 Hz, and the Broadcast_Safety_Check re-run with the player's cutoff (`broadcastIncludesAudioLpf = true` during Task E). Extend the test page with a cutoff control.
     - Provisional Pass_Region [1725, 2425] Hz (hiss reduction at least 20 dB, voice loss at most 3 dB); record measured values.
     - _Requirements: 11.5, 11.6, 11.7, 11.8, 11.9, 11.10, 11.13, 11.14, 10.14_
@@ -276,11 +276,11 @@ Rules that apply to every task:
     - _Requirements: 11.7, 11.13, 11.14_
 
 - [ ] 15. [P1] Five Task_Evaluators
-  - [ ] 15.1 Create `src/receiver/taskEvaluators.ts`
+  - [-] 15.1 Create `src/receiver/taskEvaluators.ts`
     - `evaluateTaskA(snrDb)` (SNR at least 20 dB with correct tuning, no dependence on `rfBandwidthSetting`), `evaluateTaskB(levelLossDb1000, fidelityDeltaDb)` (level loss at most 3 dB and Speech_Fidelity change at least -3 dB versus perfect tuning; no offset-to-bandwidth condition), `evaluateTaskC(dirDb, fidelity1700Db)` (DIR at least 30 dB and `fidelity1700Db` at least -3 dB; this is the Speech_Fidelity gate, not the Basic_Retention of Property 4), a `null` input gives `NOT_YET` with a `.unavailable` reason key; this task also computes `levelLossDb1000`, `fidelity1700Db` and `fidelityDeltaDb` in `receptionMetrics` (perfect-tuning reference render of the same setting), `evaluateTaskD` and `evaluateTaskE` per design. Pure functions reading only measured metrics, never a hard-coded knob value. Each `NOT_YET` returns the failing metric key and its shortfall.
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.9, 12.10, 12.13_
 
-  - [ ] 15.2 Add `withConsecutivePass` to `taskEvaluators.ts`
+  - [~] 15.2 Add `withConsecutivePass` to `taskEvaluators.ts`
     - Two consecutive qualifying commit renders are required before PASS is reported, independent of wall-clock time.
     - _Requirements: 12.11, 21.5_
 
@@ -299,7 +299,7 @@ Rules that apply to every task:
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
 - [ ] 16. [P1] Final broadcast through the player's calibrated chain
-  - [ ] 16.1 Create `src/receiver/finalBroadcast.ts`
+  - [-] 16.1 Create `src/receiver/finalBroadcast.ts`
     - Render the Nov. 4 sign-off (Station A, 8000 Hz, m 0.8) through the antenna, noise, RF_Filter, rc detector at the live `detectorTauUs`, hiss, Audio_LPF at the live cutoff, using one long render or sequential chunk renders. Never play the clean source file. If the measured render exceeds 10 s (task 10.4 decides), expose a pre-render with a loading state and start playback only after it resolves. Label the output `AM pipeline render`.
     - _Requirements: 6.9, 6.10, 6.12, 6.13, 13.8_
 
@@ -307,24 +307,24 @@ Rules that apply to every task:
     - Changing `detectorTauUs` changes the final broadcast output in rc mode; the clean source buffer is never returned; loading state precedes playback.
     - _Requirements: 6.9, 6.10, 6.13_
 
-- [ ] 17. [P1] Checkpoint - Ensure all tests pass
+- [~] 17. [P1] Checkpoint - Ensure all tests pass
   - Ensure typecheck, `npm.cmd test` and `npm.cmd run build` pass. Confirm provisional thresholds (Task A SNR 20 dB, Task C DIR 30 dB, Task D region, Task E region) are recorded with measured values in the Technical_Review. Ask the user if questions arise.
 
 - [ ] 18. [P1] Documentation and verification sync after the P1 batch
-  - [ ] 18.1 Sync `docs/game-design/integration-contract.md` with P1 exports
+  - [~] 18.1 Sync `docs/game-design/integration-contract.md` with P1 exports
     - Task evaluator signatures and reason keys, `detectorMode` timeline and latch, raw versus judged fields, final broadcast API, no-silent-reset rule.
     - _Requirements: 19.2, 21.2, 21.6_
 
-  - [ ] 18.2 Write the P1 entry in `docs/development-log.md`
+  - [~] 18.2 Write the P1 entry in `docs/development-log.md`
     - Separate sections for feasibility, formal implementation and browser acceptance; list every provisional threshold with its measured confirmation.
     - _Requirements: 17.7, 17.8, 17.10_
 
-  - [ ] 18.3 Extend `scripts/reference/` and the Node comparison tests for the RC recurrence, Audio_LPF and loop gain
+  - [~] 18.3 Extend `scripts/reference/` and the Node comparison tests for the RC recurrence, Audio_LPF and loop gain
     - Same rules as 10.1: reproducible scripts, JSON only from a real run, tests skip with a "pending" message while NumPy/SciPy are missing, limitation reported, nothing fabricated.
     - _Requirements: 17.2, 17.3, 10.20, 11.11_
 
 - [ ] 19. [P2] Story director support code in `src/receiver/` (no game-preview changes)
-  - [ ] 19.1 Create `src/receiver/storyDirector.ts`
+  - [~] 19.1 Create `src/receiver/storyDirector.ts`
     - Pure, DOM-free state machine over the seven beats and tasks A to E: task gating of beats, `detectorMode` set to `"rc"` on Task D entry and latched, `wait` order Task D then Task E then companionship wait (hidden accumulated tuned time, no countdown), `farewell` locked until all five tasks PASS and the wait completes, closes the Service_Analyzer after D and E. Never resets any control parameter on a beat transition; any change that affects reception quality emits an observable response event (caption key or meter change), never a silent change. No new beat, task or stage. Codex consumes it; do not edit `src/game-preview/*`.
     - _Requirements: 13.4, 13.5, 13.6, 13.7, 10.3, 21.2, 21.5, 21.6_
 
@@ -339,12 +339,12 @@ Rules that apply to every task:
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
 - [ ] 20. [P2] Picture-book cutscene spec support (data only)
-  - [ ] 20.1 Create `src/receiver/cutscenes.ts` with typed data for at most six illustrations
+  - [~] 20.1 Create `src/receiver/cutscenes.ts` with typed data for at most six illustrations
     - Each entry: id, beat, caption i18n key, file name convention. The storm cut-off reuses illustration 3 with no seventh entry; the host appears in none. No images, no player.
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6_
 
 - [ ] 21. [P2] Notebook tutorial content data and unlock conditions
-  - [ ] 21.1 Create `src/receiver/notebook.ts` with the twelve pages as data
+  - [~] 21.1 Create `src/receiver/notebook.ts` with the twelve pages as data
     - Page ids, English text keys, everyday explanation, operation hint, optional advanced section, unlock condition from a beat or task state. "Envelope Detection" and "RC Time Constant" explain that raw ripple is expected and removed by later filtering, that large Tau clips falling edges, and that small Tau gives a weak signal; never claim ripple alone makes Tau wrong. No art.
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7_
 
@@ -352,11 +352,11 @@ Rules that apply to every task:
     - At most six cutscenes; twelve notebook pages; every unlock condition refers to an existing beat or task; no page requires a calculation.
     - _Requirements: 14.1, 15.1, 15.3, 15.4_
 
-- [ ] 22. [P2] Documentation sync after the P2 batch
+- [~] 22. [P2] Documentation sync after the P2 batch
   - Sync `integration-contract.md` with the story director, cutscene and notebook exports. Write the P2 entry in `docs/development-log.md` with the three separate categories.
   - _Requirements: 19.2, 17.7_
 
-- [ ] 23. [P2] Checkpoint - Ensure all tests pass
+- [~] 23. [P2] Checkpoint - Ensure all tests pass
   - Ensure typecheck, `npm.cmd test` and `npm.cmd run build` pass. Ask the user if questions arise.
 
 - [ ] 24. [P3] Optional: free experiment mode and extra visuals (cut first)
@@ -368,7 +368,7 @@ Rules that apply to every task:
     - Data-only helpers for extra analyzer visuals (waveform decimation, spectrum peak labels); tags preserved, no new DSP claims.
     - _Requirements: 16.4, 3.8_
 
-- [ ] 25. Final checkpoint - Ensure all tests pass
+- [~] 25. Final checkpoint - Ensure all tests pass
   - Ensure typecheck, `npm.cmd test` and `npm.cmd run build` pass. Confirm no file under `src/game-preview/*`, `game-preview.html` or Codex assets changed. Ask the user if questions arise.
 
 ## Notes

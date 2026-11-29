@@ -35,15 +35,21 @@ const ALL_KEYS = [
   "rfInputSpectrum", "rfFilteredSpectrum", "filterResponse", "amWaveform", "referenceEnvelope",
   "detectorOutput", "postChainOutput", "detectorMetrics", "receptionMetrics", "audioOutput",
 ] as const;
-const NULLABLE = new Set<string>(["signalStrengthDb", "snrDb", "detectorMetrics"]);
+/** Task 12.3: signalStrengthDb and snrDb exist on-band; off-band there is no carrier and no target signal. */
+const nullableKeys = (onBand: boolean): Set<string> =>
+  new Set<string>(onBand ? ["detectorMetrics"] : ["signalStrengthDb", "snrDb", "detectorMetrics"]);
+const TASK_12_3_METRICS = ["dirDb", "qualityDb", "whistleLevelDb"];
 const TAGS = new Set(["measured", "illustrative"]);
 
-let stationsCache: Float32Array | null = null;
-function stationRf(): Float32Array {
-  if (stationsCache) return stationsCache;
+const stationsCache = new Map<string, Float32Array>();
+function stationRf(only?: "A" | "B"): Float32Array {
+  const key = only ?? "both";
+  const cached = stationsCache.get(key);
+  if (cached) return cached;
   const x = new Float32Array(RENDER_LENGTH_SAMPLES);
   for (const st of defaultStations()) {
     if (st.modulator.kind !== "tone") throw new Error("tone expected");
+    if (only !== undefined && st.id !== only) continue;
     for (let n = 0; n < x.length; n++) {
       const t = n / FS;
       x[n] +=
@@ -52,7 +58,8 @@ function stationRf(): Float32Array {
         Math.sin(2 * Math.PI * st.carrierHz * t);
     }
   }
-  return (stationsCache = x);
+  stationsCache.set(key, x);
+  return x;
 }
 let noiseCache: Float32Array | null = null;
 const noiseRf = (): Float32Array => (noiseCache ??= generateNoise(RENDER_LENGTH_SAMPLES));
@@ -83,7 +90,10 @@ function makeOut(state: State): RenderChainOutput {
   mean /= rectifier.length;
   const hpf = rectifier.map((v) => v - mean);
   const taps = { bpf, rectifier, lpf: hpf, hpf, sampleRate: 48000 } as unknown as ReceiverTaps;
-  return { plan, rf, taps, normalized: hpf };
+  // Separated branches for the SNR (on-band only): the tuned station alone and the seeded noise.
+  const separated =
+    plan.kind === "stations" ? { rfTarget: stationRf(plan.stationId), rfNoise: noiseRf() } : {};
+  return { plan, rf, ...separated, taps, normalized: hpf };
 }
 
 const fakeAudio = { length: RENDER_LENGTH_SAMPLES } as unknown as AudioBuffer;
@@ -95,7 +105,11 @@ const stateArb = fc.record({
   volume: fc.double({ min: 0, max: 1, noNaN: true }),
   detectorTauUs: fc.integer({ min: 20, max: 2000 }),
   audioLpfCutoffHz: fc.integer({ min: 1200, max: 6000 }),
-  serviceMode: fc.boolean(),
+  // Task 13.4: Service_Mode now selects a different input (the service plan has its own tags and nulls:
+  // no signal strength, no SNR, always-measured offset). It is covered in detectorStage.test.ts, so this
+  // station/noise property fixes it to false. `detectorMode` stays random: this harness supplies no `rc`
+  // output, so it exercises the ideal-tap fallback of the assembler for both values.
+  serviceMode: fc.constant(false),
   detectorMode: fc.constantFrom("ideal", "rc"),
 });
 
@@ -131,20 +145,27 @@ function property16(assemble: Assembler) {
     const rec = r as unknown as Record<string, unknown>;
 
     // Shape: every key present, missing values are exactly null.
+    const mapping = mapDialToScaled(state.tuningKhz);
+    const nullable = nullableKeys(mapping.onBand);
     for (const k of ALL_KEYS) {
       expect(Object.prototype.hasOwnProperty.call(rec, k), `key ${k}`).toBe(true);
       expect(rec[k], `value ${k}`).not.toBeUndefined();
-      if (!NULLABLE.has(k)) expect(rec[k], `non-null ${k}`).not.toBeNull();
+      if (!nullable.has(k)) expect(rec[k], `non-null ${k}`).not.toBeNull();
     }
-    for (const k of NULLABLE) expect(rec[k]).toBeNull();
+    for (const k of nullable) expect(rec[k]).toBeNull();
     for (const [name, m] of Object.entries(r.receptionMetrics.data)) {
-      expect(m, `receptionMetrics.${name}`).toBeNull();
+      if (mapping.onBand && TASK_12_3_METRICS.includes(name)) {
+        expect(typeof m, `receptionMetrics.${name}`).toBe("number");
+        expect(Number.isFinite(m as number), `receptionMetrics.${name} finite`).toBe(true);
+      } else {
+        expect(m, `receptionMetrics.${name}`).toBeNull();
+      }
     }
 
     // Every non-null field is a TaggedSeries with tag, unit and an honest axis; arrays finite.
     const series: [string, { data: unknown; tag: string; unit: string; axis: { label: string; unit: string } | null }][] =
       ALL_KEYS.filter((k) => typeof rec[k] === "object" && rec[k] !== null).map((k) => [k, rec[k] as never]);
-    expect(series.length).toBe(ALL_KEYS.length - 3 - 2); // minus three null fields and renderGeneration/stale
+    expect(series.length).toBe(ALL_KEYS.length - nullable.size - 2); // minus the null fields and renderGeneration/stale
     for (const [k, s] of series) {
       expect(TAGS.has(s.tag), `tag of ${k}`).toBe(true);
       expect(typeof s.unit === "string" && s.unit.length > 0, `unit of ${k}`).toBe(true);
@@ -161,8 +182,11 @@ function property16(assemble: Assembler) {
     expect(Number.isFinite(r.tuningOffsetHz.data)).toBe(true);
     expect(Number.isFinite(r.tuningOffsetDialKhz.data)).toBe(true);
 
-    // Tag decisions (task 8.1).
-    const mapping = mapDialToScaled(state.tuningKhz);
+    // Tag decisions (task 8.1; signalStrengthDb and snrDb are `measured` since task 12.3).
+    if (mapping.onBand) {
+      expect(r.signalStrengthDb!.tag).toBe("measured");
+      expect(r.snrDb!.tag).toBe("measured");
+    }
     const onBandTag = mapping.onBand ? "measured" : "illustrative";
     expect(r.tuningOffsetHz.tag).toBe(onBandTag);
     expect(r.tuningOffsetDialKhz.tag).toBe(onBandTag);
