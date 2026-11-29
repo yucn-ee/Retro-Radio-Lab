@@ -1,6 +1,5 @@
 #game-host [data-faint] { opacity: .42; }
 
-#game-host #host-workshop-notebook { pointer-events: none; }
 #game-host #host-workshop-notebook:is(:hover, :focus-visible) .notebook-hit { opacity: .3; }
 #game-host .workshop[data-view="radio"] :is(#host-workshop-notebook, #host-bobo) { visibility: hidden; }
 #game-host .bench-receiver { position: relative; }
@@ -23,3 +22,21 @@
 #storm-dock .storybook-page { width: 100%; }
 #storm-dock .storybook-art { max-width: 34rem; width: 100%; margin-inline: auto; }
 .game-engineering { max-width: calc(100vw - 1.5rem); overflow-wrap: anywhere; }
+
+.game-audio-status {
+  margin: .25rem auto;
+  max-width: min(42rem, calc(100vw - 2rem));
+  width: fit-content;
+  padding: .2rem .5rem;
+  border-radius: .4rem;
+  color: #514153;
+  background: #f3e9d8ed;
+  font: 650 .8rem/1.4 Nunito, sans-serif;
+  text-align: center;
+}
+
+/* Keep source labels and task feedback inside the existing mobile dialogue safe area. */
+#game-host #workshop #story-reading {
+  max-height: min(38dvh, calc(var(--reading-space) + 4rem));
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+}

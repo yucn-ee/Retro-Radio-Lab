@@ -68,6 +68,17 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage, playPage
     await (await player).openRecordingPhoto();
   });
   let current = 0;
+  let unlocked: ReadonlySet<string> | undefined;
+  const allowed = (index: number) => pages[index] && (!unlocked || unlocked.has(pages[index].id));
+  function adjacent(offset: 1 | -1) {
+    let index = current + offset;
+    while (pages[index] && !allowed(index)) index += offset;
+    return index;
+  }
+  function updateNavigation() {
+    previous.disabled = !pages[adjacent(-1)];
+    next.disabled = !pages[adjacent(1)];
+  }
 
   const topicButtons = pages.map((page, index) => {
     select.add(new Option(page.title, page.id));
@@ -141,8 +152,7 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage, playPage
     }
     const focusWasPrevious = document.activeElement === previous;
     const focusWasNext = document.activeElement === next;
-    previous.disabled = index === 0;
-    next.disabled = index === pages.length - 1;
+    updateNavigation();
     if (focusWasPrevious && previous.disabled) next.focus();
     if (focusWasNext && next.disabled) previous.focus();
     if (notify && changed) visit();
@@ -153,13 +163,14 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage, playPage
   }
 
   function jumpTo(index: number) {
+    if (!allowed(index)) return;
     turn.cancel();
     if (index === current) indexMenu.open = false;
     else if (pages[index]) show(index);
   }
 
   function turnBy(offset: 1 | -1) {
-    const index = current + offset;
+    const index = adjacent(offset);
     if (turn.turning || !pages[index] || sticky.open) return;
     const incoming = spread.cloneNode(true) as HTMLElement;
     paintSpread(incoming, index);
@@ -182,6 +193,21 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage, playPage
 
   return {
     reader, heading, visit, closeSticky: () => sticky.close(), cancelTurn: turn.cancel,
+    setUnlocked(ids: readonly string[]) {
+      if (unlocked && ids.length === unlocked.size && ids.every((id) => unlocked!.has(id))) return;
+      unlocked = new Set(ids);
+      for (let i = 0; i < pages.length; i++) {
+        topicButtons[i].disabled = select.options[i].disabled = !allowed(i);
+        topicButtons[i].textContent = select.options[i].textContent = pages[i].title + (allowed(i) ? "" : " · Locked");
+      }
+      const first = pages.findIndex((_, index) => allowed(index));
+      spread.hidden = first === -1;
+      if (!allowed(current)) {
+        turn.cancel();
+        if (first !== -1) show(first, false);
+        else previous.disabled = next.disabled = true;
+      } else updateNavigation();
+    },
     reset() { turn.cancel(); show(0, false); },
   };
 }

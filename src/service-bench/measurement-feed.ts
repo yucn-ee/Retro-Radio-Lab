@@ -3,6 +3,7 @@ import {
   type ReceiverStateData, type RenderResult, type TaskMonitorUpdate, type MvpTaskId, type RenderRequestOptions,
 } from "../receiver";
 import { receiverFrames } from "./measurements";
+import { sameReceiverSettings } from "./bench-state";
 
 export interface MeasurementPublication {
   readonly settings: Readonly<ReceiverStateData>;
@@ -51,10 +52,12 @@ export function createMeasurementFeed(publish: (display: MeasurementDisplay) => 
       if (context && tasks?.confirmed[context.task()].reasonKey === `task${context.task()}.confirming`) {
         const snapshot = context.current();
         const task = context.task();
-        if (snapshot !== settings) return;
+        if (!sameReceiverSettings(snapshot, settings)) return;
         confirmation = setTimeout(() => {
           confirmation = undefined;
-          if (!pending && context.current() === snapshot && snapshot.power && context.task() === task) request(snapshot, options);
+          const current = context.current();
+          // Playback gain changes create a new store object but do not change receiver evidence.
+          if (!pending && current.power && sameReceiverSettings(current, snapshot) && context.task() === task) request(current, options);
         }, 180);
       }
     });

@@ -7,7 +7,8 @@ const core = vi.hoisted(() => ({
   tasks: undefined as undefined | ((value: TaskMonitorUpdate) => void),
   error: undefined as undefined | (() => void),
 }));
-vi.mock("../../src/receiver", () => ({
+vi.mock("../../src/receiver", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/receiver")>()),
   ...core,
   onTaskResults: (fn: typeof core.tasks) => { core.tasks = fn; return () => {}; },
   onRenderResult: (fn: typeof core.result) => { core.result = fn; return () => {}; },
@@ -26,7 +27,11 @@ function setup() {
   const update = { generation: 1, confirmed: { E: { reasonKey: "taskE.confirming" } } } as TaskMonitorUpdate;
   core.tasks!(update);
   core.result!({ renderGeneration: 1, stale: false } as RenderResult);
-  return { feed, snapshot, change() { current = { ...snapshot, detectorTauUs: 300 }; feed.invalidate(); } };
+  return {
+    feed, snapshot,
+    volume() { current = { ...snapshot, volume: .7 }; return current; },
+    change() { current = { ...snapshot, detectorTauUs: 300 }; feed.invalidate(); },
+  };
 }
 afterEach(() => vi.useRealTimers());
 
@@ -47,6 +52,14 @@ describe("confirmation render scheduling", () => {
     run.change();
     vi.advanceTimersByTime(1000);
     expect(core.requestRender).toHaveBeenCalledTimes(1);
+    run.feed.clear();
+  });
+  it("does not strand a confirming result after a playback-only volume adjustment", () => {
+    const run = setup();
+    const current = run.volume();
+    vi.advanceTimersByTime(180);
+    expect(core.requestRender).toHaveBeenCalledTimes(2);
+    expect(core.requestRender).toHaveBeenLastCalledWith(current, { broadcastIncludesAudioLpf: true });
     run.feed.clear();
   });
   it("cancels the follow-up on power off or a stale failure", () => {

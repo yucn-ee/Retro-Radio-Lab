@@ -1,4 +1,4 @@
-import type { ReceiverStateData, RenderResult, RfBandwidthSetting, TaskResult, TaskMonitorUpdate } from "../receiver";
+import type { ReceiverStateData, RenderResult, RfBandwidthSetting, TaskResult, TaskMonitorUpdate, StoryDirectorSnapshot, StoryDirectorEvent } from "../receiver";
 import type { CutsceneOutcome, CutsceneRequest } from "../storybook/scenes";
 
 export type StoryBeat = "intro" | "static" | "listener" | "storm" | "wait" | "farewell" | "ending";
@@ -68,6 +68,8 @@ export interface DirectorAdapter {
   onEvent(event: GameEvent): void;
   // P1 adapters may expose only results from the live receiver session.
   getTaskResult?(task: TaskId): TaskResult | undefined;
+  getSnapshot?(): StoryDirectorSnapshot;
+  subscribe?(listener: (event: StoryDirectorEvent, snapshot: StoryDirectorSnapshot) => void): () => void;
   dispose?(): void;
 }
 

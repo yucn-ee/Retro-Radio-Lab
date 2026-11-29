@@ -1,0 +1,17 @@
+import { loadSpeechClip, renderSpeechPrefilter } from "../audio/speech";
+import type { StoryDirectorOptions } from "../receiver";
+
+// Input master only: never exposed to the host's HTMLAudio playback table.
+const masters = import.meta.glob<string>("../receiver/assets/vo-nov4-signoff.{ogg,wav}", {
+  eager: true, query: "?url", import: "default",
+});
+const master = masters["../receiver/assets/vo-nov4-signoff.ogg"] ?? masters["../receiver/assets/vo-nov4-signoff.wav"];
+
+export const finalMessageOptions: StoryDirectorOptions = master ? {
+  messageSource: "Nov. 4 sign-off · supplied recording",
+  async loadMessage() {
+    const encoded = await loadSpeechClip((url) => fetch(url), master);
+    const filtered = await renderSpeechPrefilter(encoded);
+    return filtered.modulator.getChannelData(0).slice();
+  },
+} : {};

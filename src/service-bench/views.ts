@@ -148,6 +148,7 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
   layout();
 
   return {
+    setNotebookUnlocked: notebook.setUnlocked,
     selectTab(name: ViewName) { if (compact.matches) selectTab(name); },
     reset() {
       dialog.close();

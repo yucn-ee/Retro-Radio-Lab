@@ -126,6 +126,7 @@ export function mountServiceBench(host?: BenchHost) {
   });
   mountAnalyzerArt();
   const objective = mountObjectiveHud(() => {});
+  let storyClue = "";
   if (!host) mountDeskNote(() => {});
   const bobo = mountBobo((greeted) => {
     if (host) {
@@ -154,7 +155,7 @@ export function mountServiceBench(host?: BenchHost) {
   function renderObjective() {
     if (host) {
       objective.render(story?.objective ? {
-        objective: story.objective, target: "note", clue: "", canReveal: false,
+        objective: story.objective, target: "note", clue: storyClue, canReveal: false,
       } : undefined);
       return;
     }
@@ -396,6 +397,8 @@ export function mountServiceBench(host?: BenchHost) {
   } : undefined);
 
   return {
+    setNotebookUnlocked: views.setNotebookUnlocked,
+    setStoryClue(clue: string) { storyClue = clue; renderObjective(); },
     cancelGestures: radio.cancelGestures,
     getMeasurement: () => currentPublication()?.result ?? null,
     getTasks: () => currentPublication()?.tasks ?? null,

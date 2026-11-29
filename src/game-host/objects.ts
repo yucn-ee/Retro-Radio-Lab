@@ -108,6 +108,7 @@ export function mountGameObjects(emit: (event: GameEvent) => void) {
       cassette.close();
       note.close();
       transcript.close();
+      getElement<HTMLDialogElement>("notebook-sticky-reader").close();
       getElement<HTMLDialogElement>("notebook-dialog").close();
     },
   };

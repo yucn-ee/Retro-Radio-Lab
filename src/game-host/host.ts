@@ -3,13 +3,15 @@ import { mountDeskNote } from "../game-preview/desk-note";
 import { mountWorkshopArtwork } from "../game-preview/illustrations";
 import { mountPrologue } from "../game-preview/prologue";
 import { mountWorkshop } from "../game-preview/workshop";
-import { createReceiverState, GAME_DIAL, RECEIVER_CONTROL_DEFAULTS, type RenderResult, type TaskMonitorUpdate } from "../receiver";
+import { createReceiverState, GAME_DIAL, RECEIVER_CONTROL_DEFAULTS, type RenderResult, type TaskMonitorUpdate, type TaskResult, type StoryDirectorSnapshot } from "../receiver";
 import { taskLabel } from "../service-bench/task-label";
 import { mountServiceBench } from "../service-bench/bench";
 import { mountStorybook } from "../storybook/player";
 import type { CutsceneOutcome, CutsceneRequest } from "../storybook/scenes";
+import { createCutsceneQueue } from "./cutscene-queue";
+import { storyClue } from "./guidance";
 import { createGameAudio } from "./audio";
-import type { ConnectDirector, DirectorAdapter, GameEvent, GameSessionPort, GameView, StoryPresentation, TaskId } from "./contracts";
+import type { ConnectDirector, DirectorAdapter, GameEvent, GameSessionPort, GameView, StoryPresentation, TaskId, BroadcastCue } from "./contracts";
 import { composeGame } from "./layout";
 import { mountGameObjects } from "./objects";
 import "./styles.css";
@@ -30,6 +32,11 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
   let scene: GameView = "workshop";
   let story = intro;
   let begun = false;
+  let snapshot: StoryDirectorSnapshot | undefined;
+  let unsubscribeDirector: (() => void) | undefined;
+  let sessionNumber = 0;
+  const latched: Partial<Record<TaskId, TaskResult>> = {};
+  const unavailableCues = new Set<BroadcastCue>();
   let lastInput = performance.now();
   const measurementListeners = new Set<(result: RenderResult | null) => void>();
   const taskListeners = new Set<(update: TaskMonitorUpdate | null) => void>();
@@ -38,7 +45,12 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
 
   function emit(event: GameEvent) {
     if (session.signal.aborted || !begun) return;
-    if (director) director.onEvent(event);
+    if (director) {
+      director.onEvent(event);
+      // Some public state changes (e.g. power-off -> farewell idle) emit a presentation only.
+      const latest = director.getSnapshot?.();
+      if (latest) syncDirector(latest);
+    }
     else if (event.type === "power.changed") {
       present({ ...intro, objective: event.on ? "Sweep the dial and watch the analyzer." : intro.objective });
     }
@@ -49,7 +61,23 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     for (const event of events) if (session === active) emit(event);
   });
   const player = mountStorybook({ stormDock: layout.stormDock });
+  let memoryMusic = 0;
+  const memories = createCutsceneQueue(async (request) => {
+    const owner = ++memoryMusic;
+    if (receiver.get().power) void audio.playCue({ cueId: "music.storybook", runId: `memory-${sessionNumber}-${owner}` });
+    try { return await player.showCutscene(request); }
+    finally { if (memoryMusic === owner) audio.stopCue("music.storybook"); }
+  }, () => {
+    memoryMusic++;
+    audio.stopCue("music.storybook");
+    player.dismiss();
+  });
   const objects = mountGameObjects(emit);
+  const audioStatus = document.createElement("p");
+  audioStatus.className = "game-audio-status";
+  audioStatus.id = "game-audio-status";
+  audioStatus.setAttribute("role", "status");
+  getElement("story-reading").append(audioStatus);
   mountWorkshopArtwork({ imageId: "host-workshop-art", notebookId: "host-workshop-notebook", boboId: "host-bobo" });
   mountDeskNote((side) => {
     workshop.setNoteDiscovered(true);
@@ -80,9 +108,9 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
   const engineeringSelect = getElement<HTMLSelectElement>("task-select");
   for (const id of tasks) engineeringSelect.add(new Option("Task " + id, id));
   const debug = getElement("bench-debug");
-  debug.hidden = false;
+  debug.hidden = Boolean(connectDirector) && new URLSearchParams(location.search).get("dev") !== "1";
   debug.querySelector("summary")!.textContent = "Engineering";
-  getElement("task-help").textContent = "Select the measurement context. Story progression awaits the Story Director.";
+  getElement("task-help").textContent = "Development preview only. Story Director selects the live task context.";
   debug.querySelector("label")!.textContent = "Engineering task";
   engineeringSelect.addEventListener("change", () => bench.setEngineeringTask(engineeringSelect.value as TaskId));
   const prologue = mountPrologue();
@@ -95,13 +123,13 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
   function dismissIllustration() {
     storm = undefined;
     layout.illustrationShortcut.hidden = true;
-    player.dismiss();
+    memories.clear();
   }
 
-  function changeView(view: GameView, fromWorkshop = false) {
+  function changeView(view: GameView, fromWorkshop = false, preserveMemories = false) {
     if (scene === view) return;
     objects.close();
-    dismissIllustration();
+    if (!preserveMemories) dismissIllustration();
     scene = view;
     layout.arrange(view === "analyzer");
     if (view === "analyzer") layout.backWorkshop.focus({ preventScroll: true });
@@ -109,25 +137,27 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     emit({ type: "view.changed", view });
   }
 
-  function goTo(view: GameView) {
-    if (!begun || scene === view) return;
+  function goTo(view: GameView, preserveMemories = false) {
+    if (!begun) return;
+    // A Director transition can target the current scene while a local reader or mobile tab is open.
+    if (preserveMemories) objects.close();
     if (view === "analyzer") {
       bench.cancelGestures();
       bench.showAnalyzer();
     }
-    changeView(view);
+    changeView(view, false, preserveMemories);
   }
 
   function renderTaskAvailability() {
     const result = bench.getTasks();
     layout.engineering.textContent = tasks.map((task) => {
-      const value = result?.confirmed[task];
+      const value = latched[task] ?? result?.confirmed[task];
       if (!value) return task + " · Unavailable";
       return task + " · " + taskLabel(value);
     }).join(" / ");
     const task = engineeringSelect?.value as TaskId;
     const metrics = result?.confirmed[task]?.metrics;
-    layout.engineering.title = result ? JSON.stringify(result.confirmed, null, 2) : "No current measurement";
+    layout.engineering.title = JSON.stringify({ current: result?.confirmed ?? null, latched }, null, 2);
     if (metrics) {
       const fields = task === "D" ? [["TE", "trackingErrorPost", ""], ["η", "efficiency", ""]]
         : task === "E" ? [["Hiss reduction", "hissReductionDb", " dB"], ["Voice loss", "voiceLossDb1700", " dB"]]
@@ -140,22 +170,36 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
   }
 
   function present(next: StoryPresentation) {
+    const changedBeat = story.beat !== next.beat;
     story = next;
+    if (changedBeat && next.beat === "storm") void audio.playCue({ cueId: "amb.rain.loop", runId: `rain-${sessionNumber}` });
+    if (changedBeat && (next.beat === "farewell" || next.beat === "ending")) {
+      audio.stopCue("amb.rain.loop");
+      audio.stopCue("music.storybook");
+    }
+    if (changedBeat && next.beat !== "storm") audio.stopCue("vo.nov3.signoff");
     layout.workshop.dataset.chapter = next.beat;
     bench.present(next);
+    bench.setStoryClue(storyClue(next, snapshot));
     sheet.hidden = !next.line;
-    line.textContent = next.line ?? "";
+    getElement("story-reading").dataset.speaker = next.speaker === "Moonlight Radio" ? "host" : next.speaker === "Bobo" ? "bobo" : "player";
+    const voice = document.createElement("span");
+    voice.className = "speaker-name";
+    voice.textContent = next.speaker ?? "Inner voice";
+    const copy = document.createElement("p");
+    copy.textContent = next.line ?? "";
+    line.replaceChildren(voice, copy);
     actionLabel.textContent = next.action ?? "";
     action.hidden = !next.action;
     objects.present(next.cassetteAvailable ?? false, next.transcript);
+    syncAudioStatus();
     renderTaskAvailability();
   }
 
   function showCutscene(request: CutsceneRequest, runId?: string): Promise<CutsceneOutcome> {
     if (!begun) return Promise.resolve("interrupted");
     if (request.id !== "ill3") {
-      dismissIllustration();
-      return player.showCutscene(request);
+      return memories.show(request);
     }
     if (!runId) return Promise.resolve("interrupted");
     if (request.mode === "storm-cut" || request.captionId === "cap.ill3.cut") {
@@ -191,14 +235,14 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
         taskListeners.add(notify);
         return () => { taskListeners.delete(notify); };
       },
-      setEngineeringTask(task) { if (!signal.aborted) bench.setEngineeringTask(task); },
+      setEngineeringTask(task) { if (!signal.aborted) { engineeringSelect.value = task; bench.setEngineeringTask(task); } },
       onMeasurement(listener) {
         if (signal.aborted) return () => {};
         const notify = (result: RenderResult | null) => { if (!signal.aborted) listener(result); };
         measurementListeners.add(notify);
         return () => { measurementListeners.delete(notify); };
       },
-      goTo(view) { if (!signal.aborted) goTo(view); },
+      goTo(view) { if (!signal.aborted) goTo(view, true); },
       present(next) { if (!signal.aborted) present(next); },
       showCutscene(request, runId) {
         return signal.aborted ? Promise.resolve("interrupted") : showCutscene(request, runId);
@@ -209,7 +253,16 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
       playCue(request) {
         if (signal.aborted || !begun) return Promise.resolve("interrupted");
         if (!receiver.get().power && request.cueId !== "music.storybook") return Promise.resolve("interrupted");
-        return audio.playCue(request);
+        const active = session;
+        return audio.playCue(request).then((result) => {
+          if (active !== session || signal.aborted) return "interrupted";
+          if (request.cueId === "vo.nov3.signoff" || request.cueId === "vo.nov4.signoff") {
+            if (result === "unavailable") unavailableCues.add(request.cueId);
+            else unavailableCues.delete(request.cueId);
+            syncAudioStatus();
+          }
+          return result;
+        });
       },
       stopCue(cueId) { if (!signal.aborted) audio.stopCue(cueId); },
       setGain(cueId, gainDb) { if (!signal.aborted) audio.setGain(cueId, gainDb); },
@@ -217,10 +270,37 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     };
   }
 
+  function syncAudioStatus() {
+    const preparing = snapshot?.broadcastStatus === "loading" || snapshot?.farewellPhase === "preparing";
+    audioStatus.textContent = !receiver.get().power ? "" : preparing ? "Preparing calibrated playback…"
+      : snapshot?.farewellPhase === "unavailable" ? "Recording unavailable · Transcript is available."
+      : snapshot?.broadcastIsStandIn ? "Test speech · calibrated receiver output. Host recording pending."
+      : story.beat === "storm" && unavailableCues.has("vo.nov3.signoff") ? "Tape audio unavailable · captions remain available." : "";
+    audioStatus.hidden = !audioStatus.textContent;
+  }
+
+  function syncDirector(next: StoryDirectorSnapshot) {
+    snapshot = next;
+    bench.setNotebookUnlocked(next.notebookUnlocked);
+    bench.setStoryClue(storyClue(story, next));
+    layout.workshop.dataset.storyBeat = next.beat;
+    layout.workshop.dataset.waitPhase = next.waitPhase ?? "";
+    layout.workshop.dataset.farewellPhase = next.farewellPhase;
+    syncAudioStatus();
+    renderTaskAvailability();
+  }
+
   function restart() {
     begun = false;
     session.abort();
+    unsubscribeDirector?.();
+    unsubscribeDirector = undefined;
     director?.dispose?.();
+    snapshot = undefined;
+    for (const task of tasks) delete latched[task];
+    audioStatus.textContent = "";
+    unavailableCues.clear();
+    sessionNumber++;
     director = undefined;
     measurementListeners.clear();
     taskListeners.clear();
@@ -238,6 +318,13 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     present(intro);
     session = new AbortController();
     director = connectDirector?.(makePort(session.signal));
+    if (director?.getSnapshot) {
+      syncDirector(director.getSnapshot());
+      unsubscribeDirector = director.subscribe?.((event, next) => {
+        if (event.type === "task.latched") latched[event.task] = event.result;
+        syncDirector(next);
+      });
+    }
     renderTaskAvailability();
     prologue.showOnce(() => {
       begun = true;
