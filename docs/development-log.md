@@ -1298,3 +1298,18 @@ Typecheck reported one error in the test file only: `tests/unit/storyDirector.te
 **Pending.** Typecheck after the fix, the full `npm.cmd test` regression and `npm.cmd run build`.
 
 **Not done.** Browser acceptance of the director inside Codex's host (Codex wiring); notebook unlock method on the port; clue ladders and i18n keys; tasks 20 and 21 (data modules) still to be reconciled with Codex's `scenes.ts` and its 11-page notebook (tasks.md says twelve pages); P3 deferred.
+
+
+## 2026-11-30 — Codex playable MVP integration
+
+Merged UI/curriculum `fd03326f956b7b731582ca4caaec616041102906` and Kiro `524eb218cf7f18076faefd34be9c860332f5422b` into independent `integration/rrl-playable-mvp` (merge `d8ea6f4`). No textual merge conflicts. Receiver/DSP, formal thresholds and Kiro tests are unchanged; art, A-layout coordinates and eleven lessons are retained.
+
+Connected the official Story Director through Game Host, including initial snapshots and notebook unlock events, automatic B–E context/confirmation flow, latched result display, queued memories, reader cleanup and a calibrated final-message input slot. Host lifecycle ownership cancels ready and loading broadcast caches on power off/restart/departure. A presentation-only farewell state change is refreshed through `getSnapshot()` after the input event. Developer task selection is hidden in normal play. Context clues and missing/test-audio provenance use the existing UI; a phone safe-area correction keeps that text inside the dialogue bounds.
+
+Actual Chromium 156 runs at 1920×1080, 1366×768 and 390×844 reached Home and replay using real B–E results, with no forced progress or Debug task switch. Real C: DIR 49.096929 dB, fidelity −0.487020 dB; D: post TE 0.01649494, efficiency 0.78469869; E: hiss reduction 27.276566 dB, 1700 Hz loss 0.30348331 dB. Additional walks verified failed parameters, confirming power interruption, HOLD/COMPARE, skipped Storm with delayed cut, missing-source transcript fallback, farewell power/restart/run isolation and the twenty-second idle Home path. Notebook unlock/navigation/KaTeX and actual mouse/touch knob drags also passed.
+
+Chrome 35 s public render benchmark (repeated existing M1 speech, benchmark only): 804.2 ms Core / 809 ms wall; typed-array backing storage snapshots 14,471,511 → 176,559,315 bytes, not peak RSS. A concurrent click succeeded with 559 ms delay: the existing main-thread Core still has short input hitches. No DSP optimization or fabricated quality measurement was introduced. Formal 35 s voice, six story paintings, optional music/rain/tape effects and human listening/device acceptance remain pending.
+
+Validation: typecheck and build passed; full Vitest suite 793 passed, 1 existing opt-in measurement skipped. Formal tests were not modified. Native CDP scripts and a detailed handoff/evidence guide are included; see `docs/ui/playable-mvp-handoff.md` and integration-contract §0c. No main merge or deployment.
+
+A final real-browser regression reproduced confirming being stranded by a volume-only store-object change. The UI feed now compares the existing physical-receiver settings helper rather than object identity for that pending confirmation, requests the current snapshot once, and retains power/task/pending-generation/invalidation guards. DSP-affecting edits still cancel the follow-up. The failing/passing browser reproduction and a UI-feed regression test verify this; no DSP evaluator or threshold changed.

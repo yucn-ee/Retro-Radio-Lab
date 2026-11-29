@@ -1,5 +1,7 @@
 # Integration Contract: Story, Gameplay, Receiver and Audio
 
+Current integrated evidence: see §0c (2026-11-30). Historical status notes below are superseded there and by §0b.
+
 Status: contract for Codex, updated for the feature `receiver-mvp-dsp` (`.kiro/specs/receiver-mvp-dsp/`, requirements and design approved). Names are proposals; Codex may rename them as long as the mapping stays one-to-one. Types below are the typed stubs Codex can build against before the DSP exists.
 
 Related: `story-rewrite.md` (text, timeline, illustrations), `gameplay-flow.md` (rules, tasks, Notebook), `audio-cue-sheet.md` (cues), `../project-brief.md`, `../receiver-mvp-technical-review.md` (numbers behind every threshold).
@@ -126,11 +128,23 @@ mountGameHost((port) => connectStoryDirector(port, {
    - **Presentation.** Every state change calls `port.present` with `beat`, `title`, `objective`, `line` and `speaker` (English text from `story-rewrite.md` §6, Task A lines removed), `action`, `transcript` (`vo.nov3.signoff` in storm, `vo.nov4.signoff` in farewell and ending), `cassetteAvailable` (after the first cut) and `bobo` (`hidden` with the radio off or in intro; `static` visible pose 8 only while tuned; later beats visible while tuned, faint otherwise; Home visible pose 6). Clue ladders and i18n keys are not part of this revision.
    - **Not done in this revision.** No host change, no UI change, no notebook unlock port method, no clue ladder; Task 20 (cutscene data module) and Task 21 (notebook content module) still have to be reconciled with Codex's existing `scenes.ts` (6 scenes) and `notebook-pages.ts` (11 pages; the tasks.md text says twelve because it predates the antenna removal).
 
+## 0c. Playable host integration — 2026-11-30
+
+Integration branch `integration/rrl-playable-mvp` combines UI/curriculum `fd03326f956b7b731582ca4caaec616041102906` with Receiver/Director `524eb218cf7f18076faefd34be9c860332f5422b`. No textual conflicts; Kiro's `src/receiver/`, algorithms, thresholds and tests are retained unchanged. This section records the host binding, not a new DSP contract. Full evidence and missing assets: [Playable MVP handoff](../ui/playable-mvp-handoff.md).
+
+- The formal entry is `/game.html`. Its host calls the public `connectStoryDirector(port, options)` through `src/game-host/story-connection.ts`. The adapter supplies the public `createFinalBroadcastPrerender`; it owns only ready/loading cache cancellation on power off, session abort and departure from Farewell. No story evaluator is substituted.
+- One ReceiverState, measurement subscription and render lifecycle span all views. `setEngineeringTask` is selected by the Director, not a required manual menu. D/E choose RC/service automatically; leaving service preserves RC and the player's tuning, RF width, Tau, LPF and volume. The guarded 180 ms confirmation render satisfies §0b item 6. Physical receiver settings, task, power and generation must still match; a playback-only volume change may replace the store object without cancelling the already-needed confirmation. Volume does not independently trigger rendering.
+- The host consumes the initial `getSnapshot()` and `subscribe` events, including `notebook.unlocked`. It also refreshes the snapshot after an input event because a presentation-only change need not emit a separate status event. All eleven IDs remain. Reading/math/references are optional.
+- Queued memories prevent synchronous `ill1`/`ill2` requests from replacing one another. Director-driven view changes preserve queued `ill4`; local readers close even if the target analyzer scene was already selected. Storm remains nonmodal and a late cut cannot reopen a skipped run.
+- UI/audio slots preserve one program owner and distinct music/rain/effect owners. The Nov. 4 master is input-only: `src/receiver/assets/vo-nov4-signoff.ogg` (or `.wav`) is discovered by the host, prefiltered with the existing speech API and passed to the public calibrated render. Until supplied, the Core's M1 speech stand-in is explicitly labelled as test speech. Missing audio uses the authored transcript/fallback; it never creates a task PASS.
+- Chromium full real-gate walks reached Home and replay at 1920×1080, 1366×768 and 390×844. Extra checks covered power during confirmation/playback, stale cache disposal, failed parameters, HOLD/COMPARE, skipped Storm, missing final audio/transcript completion and the real idle Home path. No Debug, forced clock or fake PASS was used.
+- Chrome's 35 s benchmark took 804.2 ms (809 ms wall clock) using a benchmark-only repeated test clip. A concurrent UI click took 559 ms; typed-array backing storage snapshots rose from 14,471,511 to 176,559,315 bytes. These are not peak RSS or final-audio listening evidence. Formal voice/illustrations and physical mobile/audio mixing acceptance remain pending.
+
 ## 1. Ownership
 
 - The game UI (Codex) owns DOM, input and views. It writes **control** fields into Receiver_State and reads everything else.
 - **Receiver_Core** (`src/receiver/`, Kiro, pure TypeScript, no DOM, no `window`, no import from `src/game-preview/*`) owns the Receiver_State object, the DSP render, the data interface and the task evaluators.
-- A story director module (Codex) reads game events and task results, keeps the beat state, and emits requests (sections 8 and 9). It never calls DSP functions per frame.
+- The formal Story Director (Kiro, `src/receiver/storyDirector.ts`) reads game events and confirmed task results and emits requests (§0b/§0c). Codex owns its host/UI binding. It never calls DSP functions per frame.
 - **One state object.** The Vintage Radio View, the Service Analyzer (Modern SDR View) and the DSP chain all read the same Receiver_State. Nobody keeps a copy (steering DSP rule 2). During parallel development Codex's radio settings object (`frequencyKhz`, `bandwidth`, `power`) may be an adapter over a stub of this state; the mapping is `frequencyKhz -> tuningKhz`, `bandwidth -> rfBandwidthSetting`, `power -> power`, and the adapter is removed when P0 lands.
 
 ## 2. Data tag rule

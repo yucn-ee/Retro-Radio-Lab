@@ -1,4 +1,10 @@
-﻿# Handoff
+# Handoff
+
+## Playable MVP — 2026-11-30
+
+`integration/rrl-playable-mvp` integrates notebook/UI `fd03326` with Receiver Core, Final Broadcast and Story Director `524eb218`. Open `/game.html` after `npm run dev`. Seven beats and real B–E gates, six replaceable story illustrations, eleven unlocked notebook lessons, shared state/audio and replay are connected. Task A and loop antenna remain absent. Formal story art/voices are pending; captions/placeholders and clearly labelled Core test speech allow acceptance of the flow.
+
+See [the current MVP handoff](ui/playable-mvp-handoff.md) for source commits, semantic merge decisions, actual Chromium walks/measurements, Chrome 35 s render/memory figures, reproduction scripts, missing filenames and known limits. The sections below preserve the historical Milestone 1 handoff and do not replace §0b/§0c of the latest integration contract. No main merge or deployment was performed.
 
 ## Milestone 1 final handoff (AM receiver technical prototype)
 
