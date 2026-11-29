@@ -308,11 +308,13 @@ Rules that apply to every task:
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
 - [ ] 16. [P1] Final broadcast through the player's calibrated chain
-  - [-] 16.1 Create `src/receiver/finalBroadcast.ts`
+  - [x] 16.1 Create `src/receiver/finalBroadcast.ts`
+    - 2026-11-30 update: fixed MVP antenna (`MVP_ANTENNA_POLICY`), the player's tuning (RF_Filter centre from the dial; off-band noise only, Station B tuning gives the whistle station), `FinalBroadcastCancelledError` and `AbortSignal` checks between stages, pre-render `cancel()` / `restart()` / `isStale()` with run ids, `finalBroadcastParamsOf`, `messageSource` (`FINAL_BROADCAST_STAND_IN_SOURCE` for the default loader). Accepted on the developer's targeted run (development log, Task 16); typecheck, full suite and build to pass before the commit. The Nov. 4 sign-off audio and the Chrome timing (10.4) remain open.
     - Render the Nov. 4 sign-off (Station A, 8000 Hz, m 0.8) through the antenna, noise, RF_Filter, rc detector at the live `detectorTauUs`, hiss, Audio_LPF at the live cutoff, using one long render or sequential chunk renders. Never play the clean source file. If the measured render exceeds 10 s (task 10.4 decides), expose a pre-render with a loading state and start playback only after it resolves. Label the output `AM pipeline render`.
     - _Requirements: 6.9, 6.10, 6.12, 6.13, 13.8_
 
-  - [ ]* 16.2 Write unit tests for the final broadcast
+  - [x]* 16.2 Write unit tests for the final broadcast
+    - Written: `tests/unit/finalBroadcast.test.ts` (reproducible two-tone test signal, not broadcast material; tone-fit SINAD quality metric; Task D x E pass-region corners; failing settings; calibration, antenna, off-band; pre-render loading, cancel, supersede, stale, error; 35 s render and mid-render cancel in Node). `src/receiver/finalBroadcast.test.ts` is outside the vitest include pattern and never ran; kept compiling, delete on the developer's decision. Developer run: 17 tests passed; corners 18.82-19.76 dB, calibrated 19.31 dB, failing settings 11.81 / 16.08 / 1.11 dB, 35 s tail 19.47 dB.
     - Changing `detectorTauUs` changes the final broadcast output in rc mode; the clean source buffer is never returned; loading state precedes playback.
     - _Requirements: 6.9, 6.10, 6.13_
 

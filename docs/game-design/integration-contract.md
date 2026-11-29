@@ -62,6 +62,32 @@ import {
    - Do it at most once per `confirming` update; if the state changed in between, the normal commit render already counts.
    - The DSP is deterministic (seeded noise), so the confirmation render of the same snapshot reproduces the first numbers. What the rule guards against is a single result that was stale, superseded, from before a power cycle or from a state the player had already left; it is not a second random draw.
 7. **Task B to Task C flow.** Task B passes with any filter setting the player happens to use, and the setting carries over into `storm` unchanged. With WIDE carried over, Task C fails on interference at perfect tuning; switching to MEDIUM passes at dial 1078..1082 at least (MEDIUM's fidelity1700 is -3.23 dB at dial 1083, so a player there may need to tune back by one step, which Task B tolerates). This is a normal operation, not a dead end; measured in `tests/unit/taskCFixedAntenna.test.ts` ("Task B to Task C flow").
+8. **Final_Broadcast (task 16, Receiver_Core; Node tests passed, browser playback and Chrome timing pending).** Rendered through the player's calibrated receive chain, never the clean file:
+
+```ts
+import {
+  createFinalBroadcastPrerender, // (getState, deps?) => FinalBroadcastPrerender
+  renderFinalBroadcast,          // (state, message, { antenna?, signal?, messageSource? }) => Promise<FinalBroadcastResult | null>
+  finalBroadcastParamsOf,        // (state) => FinalBroadcastParams (pure, no render)
+  FinalBroadcastCancelledError,
+  FINAL_BROADCAST_LABEL,         // "AM pipeline render"
+  FINAL_BROADCAST_STAND_IN_SOURCE,
+  toAudioBuffer,                 // (samples) => AudioBuffer (browser), for playback
+  type FinalBroadcastResult,     // { samples, sampleRate, lengthSamples, durationS, label, inputLabel, messageSource, params, renderMs }
+  type FinalBroadcastStatus,     // "idle" | "loading" | "ready" | "error" | "cancelled"
+} from "../receiver";
+
+const pre = createFinalBroadcastPrerender(() => store.get()); // default loader: stand-in clip
+```
+
+   - Reads `power`, `tuningKhz`, `rfBandwidthSetting`, `detectorTauUs`, `audioLpfCutoffHz` from `getState()` when a render starts. Fixed antenna; `antennaAngleDeg` and `detectorMode` are not read (the RC detector is always used).
+   - Chain: Station A carries the message (8000 Hz, m 0.8), Station B whistle and the seeded noise are present as in any station render. The RF_Filter sits at the player's dial: off-band (including 1085) the output is noise only; on the Station B window it is the whistle station. The story director should enter `farewell` only with the radio tuned to Station A (Task B to E already require it).
+   - Start the pre-render when `farewell` becomes reachable (for example once Task E is confirmed and the companionship wait starts), show a loading state while `status()` is `loading`, and start playback only after `ready()` resolves.
+   - Before playback: if `pre.isStale()` (the player changed tuning, RF setting, Tau or cutoff, or power is off), call `pre.restart()` and wait again. Never play a stale result.
+   - `pre.cancel()` on power off or when leaving `farewell`: the loading render rejects with `FinalBroadcastCancelledError` (ignore it), its result is never published, and a later `start()` renders again. A superseded run (after `restart()`) never overwrites the newer one.
+   - `status() === "error"`: show the failure (for example a missing clip) and offer a retry (`start()`).
+   - `result.messageSource` is `FINAL_BROADCAST_STAND_IN_SOURCE` until the Nov. 4 sign-off audio exists: do not ship or describe it as the final broadcast. Pass the final audio through `deps.loadMessage` (|x| <= 1, 48 kHz, speech pre-filtered at 1700 Hz) and a `deps.messageSource` naming it.
+   - Playback: `toAudioBuffer(result.samples)`; volume and fades are the playback mix. Render time for 35 s in Chrome is task 10.4 (pending); keep the loading state regardless.
 - Codex Game Host and Notebook handoff files on `origin/codex/notebook-page-turn` (9264e07) were not read in this revision (no terminal access in this round); the interface above has not been checked against them yet.
 
 ## 1. Ownership
