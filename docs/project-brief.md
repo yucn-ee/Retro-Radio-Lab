@@ -50,7 +50,7 @@ This is not magic or nostalgia fiction. The game simulates a real signal process
 **Planned, not yet built (feature `receiver-mvp-dsp`, `.kiro/specs/receiver-mvp-dsp/`):**
 
 - Selectable real RF bandwidths: WIDE 14000 Hz, MED 5000 Hz, NARROW 3000 Hz (real Butterworth band-passes)
-- Antenna directivity model (figure-eight loop pattern) with a seeded noise source and measured SNR
+- Seeded noise source and measured SNR with a fixed antenna gain (a figure-eight loop antenna model is implemented but not used by the MVP)
 - RC envelope detector with an adjustable time constant, judged after the fixed post-detector filter
 - Adjustable audio low-pass filter against a seeded high-frequency hiss source
 - Dial-to-carrier mapping: piecewise per-station windows, 1 kHz dial step (corrected from an earlier 10 kHz step), 10 dial-kHz-wide window per station (dial 1080 to 8000 Hz, 1090 to 16000 Hz, 400 Hz per dial-kHz, dial 1085 an explicit off-band guard position between the two, off-band dial positions give noise only); real RF band-pass bandwidths clamp their effective width near the few dial positions closest to a window's outer edge, so no filter is ever built outside the legal frequency range
@@ -61,15 +61,14 @@ Inside the story, the radio receives Granddad's tape through his bench test rig 
 
 ---
 
-## MVP Scope: five engineering tasks
+## MVP Scope: four engineering tasks
 
-The player solves five real reception problems on the same radio and a Service Analyzer view. Each task maps to an existing beat; no beat and no stage is added.
+The player solves four real reception problems on the same radio and a Service Analyzer view. Each task maps to an existing beat; no beat and no stage is added. Task A (Antenna Alignment) and the separate loop antenna were removed from the competition MVP on 2026-11-30 (developer decision); the remaining tasks keep their letters. The radio uses a fixed antenna gain; background noise, measured SNR and the adjacent whistle stay real.
 
 | Task | Beat | Topic | What the player does |
 |------|------|-------|----------------------|
-| A | `static` | Antenna Alignment | Rotate the antenna to raise the signal above the noise, judged on measured signal-to-noise ratio alone (no required filter setting) |
 | B | `static` | Frequency Tuning | Fine-tune the dial (1 kHz step) using the meter and the local spectrum |
-| C | `storm` | RF Band-pass Filtering | Choose the RF bandwidth that removes the adjacent whistle without losing the voice; the player's antenna and filter settings carry over unchanged from `static`, so this is a genuinely new problem, not pre-solved by Task A |
+| C | `storm` | RF Band-pass Filtering | Choose the RF bandwidth that removes the adjacent whistle without losing the voice; the filter setting carries over unchanged from `static` (WIDE by default), so this is a genuinely new problem |
 | D | `wait` (first part) | Envelope Detector Calibration | Set the RC time constant on a service test signal |
 | E | `wait` (second part) | Audio Low-pass Filtering | Cut high-frequency hiss without making the voice dull |
 
@@ -84,7 +83,7 @@ Detailed flow: `docs/game-design/gameplay-flow.md`. The four fixed stages contai
 | Chapter | Story beats | Description |
 |---------|-------------|-------------|
 | Prologue | `intro` | Read Granddad's repair tag; power on the radio |
-| Stage 1 — Tune | `static`, `listener` | Find the voice in the static (Tasks A, B); Bobo appears while the station is tuned; read the note and photo; name Bobo |
+| Stage 1 — Tune | `static`, `listener` | Find the voice in the static (Task B); Bobo appears while the station is tuned; read the note and photo; name Bobo |
 | Stage 2 — Filter | `storm`, `wait` | Filter out the adjacent whistle so the host's voice rises above it (Task C); hear the storm cut-off; calibrate the detector and the audio filter (Tasks D, E); stay tuned with Bobo through the silent tape |
 | Ending | `farewell`, `ending` | The complete good night plays through the player's calibrated receiver; the player switches the radio off and Bobo stays |
 
@@ -136,7 +135,7 @@ Existing art is reused. New art is limited to the picture-book illustrations (at
 
 **In scope:**
 - Single linear narrative, one ending
-- Two gameplay stages (tune + filter) containing five engineering tasks (A to E)
+- Two gameplay stages (tune + filter) containing four engineering tasks (B to E)
 - Real AM DSP pipeline in browser (offline renders on commit events)
 - Vintage + Service Analyzer dual view
 - Up to six picture-book illustrations; notebook tutorial pages (content spec)
@@ -152,7 +151,8 @@ Existing art is reused. New art is limited to the picture-book illustrations (at
 - Full voice acting
 - Heavy animation
 - A Signal Generator device (the service test signal comes from the existing receiver)
-- More than seven beats, five tasks or six illustrations
+- More than seven beats, four tasks (B to E) or six illustrations
+- An antenna alignment task or a separate loop antenna control (removed 2026-11-30)
 - Real-time demodulation, continuous tuning, AudioWorklet
 
 ---

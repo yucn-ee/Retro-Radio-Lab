@@ -52,6 +52,13 @@ export interface Scheduler<R extends SchedulableResult> {
   getGeneration(): number;
   /** Cancel the debounce timer and pending request; in-flight results are discarded. */
   dispose(): void;
+  /**
+   * Power-off invalidation. Clears the pending request and debounce timer, bumps the generation (only
+   * when something was pending, in flight or published, so repeated calls are idempotent), and forgets
+   * the latest result. An in-flight run keeps running but its result, or failure, is dropped silently.
+   * The scheduler stays usable: a later `requestRender` starts a new session.
+   */
+  invalidate(): void;
 }
 
 export const DEFAULT_RENDER_DEBOUNCE_MS = 150;
@@ -78,6 +85,7 @@ export function createRenderScheduler<R extends SchedulableResult>(
   let generation = 0;
   let pending: { state: Readonly<ReceiverStateData>; generation: number } | null = null;
   let inFlight = false;
+  let inFlightGeneration = -1;
   let timerHandle: unknown = null;
   let timerActive = false;
   let disposed = false;
@@ -90,6 +98,7 @@ export function createRenderScheduler<R extends SchedulableResult>(
     const job = pending;
     pending = null;
     inFlight = true;
+    inFlightGeneration = job.generation;
 
     let promise: Promise<R>;
     try {
@@ -150,6 +159,16 @@ export function createRenderScheduler<R extends SchedulableResult>(
     },
     getLatest: () => latest,
     getGeneration: () => generation,
+    invalidate() {
+      const live =
+        pending !== null || timerActive || latest !== null || (inFlight && inFlightGeneration === generation);
+      if (timerActive) timer.clear(timerHandle);
+      timerActive = false;
+      timerHandle = null;
+      pending = null;
+      latest = null;
+      if (live) generation += 1;
+    },
     dispose() {
       disposed = true;
       if (timerActive) timer.clear(timerHandle);

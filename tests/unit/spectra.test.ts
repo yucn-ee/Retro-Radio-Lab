@@ -15,6 +15,9 @@ import {
   dialKhzToScaledHz,
   findSpectrumPeak,
   generateNoise,
+  signalStrengthDb,
+  BEARING_INTERFERER_DEG,
+  BEARING_TARGET_DEG,
   onRenderError,
   onRenderResult,
   planRender,
@@ -22,9 +25,12 @@ import {
   requestRender,
   scaledHzToDialKhz,
   disposeRenderScheduler,
+  notifyPowerChanged,
   type RenderChainOutput,
+  type RenderPlan,
   type RenderResult,
 } from "../../src/receiver";
+import { computeSpeechFidelityMetrics } from "../../src/receiver/taskEvaluators";
 
 // Node tests of the pure assembly. The RF buffer and the receiver taps are synthesised analytically
 // in TypeScript (the same A_c (1 + m x) sin(wc t) the Web Audio synthesis builds) and filtered with
@@ -32,16 +38,20 @@ import {
 
 const AC = 0.25;
 const DB_AC = 20 * Math.log10(AC);
-const ANTENNA_GAIN = 1; // until task 12
+type StationsPlan = Extract<RenderPlan, { kind: "stations" }>;
 
-function stationRf(): Float32Array {
+/** Analytic antenna-scaled stations: `ids` selects which stations are summed (gain applied per station). */
+function stationRf(plan?: StationsPlan, ids: Array<"A" | "B"> = ["A", "B"]): Float32Array {
   const x = new Float32Array(RENDER_LENGTH_SAMPLES);
   for (const st of defaultStations()) {
     if (st.modulator.kind !== "tone") throw new Error("tone expected");
+    if (!ids.includes(st.id)) continue;
+    const g = plan ? plan.antennaGains[st.id] : 1;
     for (let n = 0; n < x.length; n++) {
       const t = n / FS;
       x[n] +=
         st.carrierAmplitude *
+        g *
         (1 + st.modIndex * Math.sin(2 * Math.PI * st.modulator.hz * t)) *
         Math.sin(2 * Math.PI * st.carrierHz * t);
     }
@@ -68,13 +78,30 @@ function makeOut(state: ReturnType<ReturnType<typeof createReceiverState>["get"]
   const plan = planRender(state);
   if (plan.kind === "silent") throw new Error("power on expected");
   const bpf = applySos(bpfSosFor(state), rf);
+  const separated =
+    plan.kind === "stations"
+      ? {
+          rfTarget: stationRf(plan, [plan.stationId]),
+          rfNoise: generateNoise(RENDER_LENGTH_SAMPLES, plan.noise.seed, plan.noise.sigma),
+        }
+      : {};
   const rectifier = bpf.map(Math.abs);
   let mean = 0;
   for (const v of rectifier) mean += v;
   mean /= rectifier.length;
   const hpf = rectifier.map((v) => v - mean);
   const taps: ReceiverTaps = { bpf, rectifier, lpf: hpf, hpf, sampleRate: 48000 } as unknown as ReceiverTaps;
-  return { plan, rf, taps, normalized: hpf };
+  return { plan, rf, ...separated, taps, normalized: hpf };
+}
+
+/** Composite RF the pipeline builds on-band: antenna-scaled stations plus the seeded Noise_Source. */
+function compositeRf(state: ReturnType<ReturnType<typeof createReceiverState>["get"]>): Float32Array {
+  const plan = planRender(state);
+  if (plan.kind !== "stations") throw new Error("on-band expected");
+  const rf = stationRf(plan);
+  const noise = generateNoise(RENDER_LENGTH_SAMPLES, plan.noise.seed, plan.noise.sigma);
+  for (let i = 0; i < rf.length; i++) rf[i] += noise[i];
+  return rf;
 }
 
 const fakeAudio = { length: RENDER_LENGTH_SAMPLES } as unknown as AudioBuffer;
@@ -82,7 +109,7 @@ const fakeAudio = { length: RENDER_LENGTH_SAMPLES } as unknown as AudioBuffer;
 function result(patch: Record<string, unknown>, rf?: Float32Array): RenderResult {
   const s = createReceiverState({ power: true, ...patch } as never).get();
   const isOn = planRender(s).kind === "stations";
-  return assembleRenderResult(s, 3, makeOut(s, rf ?? (isOn ? stationRf() : generateNoise(RENDER_LENGTH_SAMPLES))), fakeAudio);
+  return assembleRenderResult(s, 3, makeOut(s, rf ?? (isOn ? compositeRf(s) : generateNoise(RENDER_LENGTH_SAMPLES))), fakeAudio);
 }
 
 describe("rfInputSpectrum carrier peak", () => {
@@ -90,11 +117,35 @@ describe("rfInputSpectrum carrier peak", () => {
     [1080, 8000],
     [1090, 16000],
   ])("dial %i: carrier peak is 20*log10(A_c*gain) within 0.5 dB and within 1 Hz of %i Hz", (dial, carrier) => {
-    const r = result({ tuningKhz: dial, rfBandwidthSetting: "medium" });
-    const peak = findSpectrumPeak(r.rfInputSpectrum.data, carrier, 200);
-    expect(peak).not.toBeNull();
-    expect(Math.abs(peak!.dbfs - (DB_AC + 20 * Math.log10(ANTENNA_GAIN)))).toBeLessThan(0.5);
-    expect(Math.abs(peak!.freqHz - carrier)).toBeLessThan(1);
+    for (const antennaAngleDeg of [0, 30, 70, 120]) {
+      const patch = { tuningKhz: dial, rfBandwidthSetting: "medium", antennaAngleDeg };
+      const plan = planRender(createReceiverState({ power: true, ...patch } as never).get());
+      if (plan.kind !== "stations") throw new Error("on-band expected");
+      const r = result(patch);
+      // Both stations are in the composite: each carrier peak is 20*log10(A_c * its own gain).
+      for (const [id, hz] of [["A", 8000], ["B", 16000]] as const) {
+        const p = findSpectrumPeak(r.rfInputSpectrum.data, hz, 200);
+        expect(p).not.toBeNull();
+        expect(Math.abs(p!.dbfs - (DB_AC + 20 * Math.log10(plan.antennaGains[id])))).toBeLessThan(0.5);
+        expect(Math.abs(p!.freqHz - hz)).toBeLessThan(1);
+      }
+      expect(Math.abs(findSpectrumPeak(r.rfInputSpectrum.data, carrier, 200)!.freqHz - carrier)).toBeLessThan(1);
+    }
+  });
+
+  it("signalStrengthDb is the measured carrier strength of the tuned station (<= 0, tagged measured)", () => {
+    for (const [dial, bearing] of [[1080, BEARING_TARGET_DEG], [1090, BEARING_INTERFERER_DEG]] as const) {
+      for (const angle of [0, 30, 55, 90, 120, 150]) {
+        const r = result({ tuningKhz: dial, antennaAngleDeg: angle });
+        const s = r.signalStrengthDb;
+        expect(s).not.toBeNull();
+        expect(s!.tag).toBe("measured");
+        expect(s!.unit).toBe("dB");
+        expect(s!.axis).toBeNull();
+        expect(s!.data).toBeLessThanOrEqual(0);
+        expect(Math.abs(s!.data - signalStrengthDb(angle, bearing))).toBeLessThan(0.5);
+      }
+    }
   });
 
   it("measures the tuning offset as carrier peak minus bpfCenterHz (and in dial kHz)", () => {
@@ -111,16 +162,22 @@ describe("result shape", () => {
   const all = [
     "renderGeneration", "stale", "signalStrengthDb", "snrDb", "tuningOffsetHz", "tuningOffsetDialKhz",
     "rfInputSpectrum", "rfFilteredSpectrum", "filterResponse", "amWaveform", "referenceEnvelope",
-    "detectorOutput", "postChainOutput", "detectorMetrics", "receptionMetrics", "audioOutput",
+    "detectorOutput", "postChainOutput", "detectorMetrics", "receptionMetrics", "audioFilter", "audioOutput",
   ];
-  const nullAtP0 = ["signalStrengthDb", "snrDb", "detectorMetrics"];
+  // Task 12.3: signalStrengthDb and snrDb are filled on-band and stay null off-band (no carrier, no target).
+  // This harness supplies no rc-mode output (`out.rc` absent), so detectorMetrics and the Task 14.3
+  // audioFilter view are null here; their rc-mode values are covered in detectorStage / audioStage tests.
+  const nullOnBand = ["detectorMetrics", "audioFilter"];
+  const nullOffBand = ["signalStrengthDb", "snrDb", "detectorMetrics", "audioFilter"];
+  const onBandDials = [1080, 1090];
 
-  it.each([1080, 1090, 820, 1085])("dial %i: every key present, only P1 fields null, arrays finite", (dial) => {
+  it.each([1080, 1090, 820, 1085])("dial %i: every key present, only not-yet/off-band fields null, arrays finite", (dial) => {
     const r = result({ tuningKhz: dial }) as unknown as Record<string, unknown>;
+    const nulls = onBandDials.includes(dial) ? nullOnBand : nullOffBand;
     for (const k of all) {
       expect(Object.prototype.hasOwnProperty.call(r, k)).toBe(true);
       expect(r[k]).not.toBeUndefined();
-      if (nullAtP0.includes(k)) expect(r[k]).toBeNull();
+      if (nulls.includes(k)) expect(r[k]).toBeNull();
       else expect(r[k]).not.toBeNull();
     }
     const res = r as unknown as RenderResult;
@@ -138,7 +195,37 @@ describe("result shape", () => {
       for (const v of s.data) expect(Number.isFinite(v)).toBe(true);
       expect(s.data.length).toBe(res.amWaveform.data.samples.length);
     }
-    for (const m of Object.values(res.receptionMetrics.data)) expect(m).toBeNull();
+    const rm = res.receptionMetrics.data;
+    // On-band: Task 12.3 (DIR, quality, whistle) and Task 15.1 (Speech_Fidelity) members are numbers.
+    // The Task 14.3 members (hiss reduction, voice loss) need an rc-mode render, absent here: null.
+    // Off-band: every member is null.
+    const onBandMetrics = [
+      "dirDb", "qualityDb", "whistleLevelDb", "levelLossDb1000", "fidelity1700Db", "fidelityDeltaDb",
+    ] as const;
+    for (const [k, v] of Object.entries(rm)) {
+      if (onBandDials.includes(dial) && (onBandMetrics as readonly string[]).includes(k)) {
+        expect(typeof v, k).toBe("number");
+        expect(Number.isFinite(v), k).toBe(true);
+      } else {
+        expect(v, k).toBeNull();
+      }
+    }
+    if (onBandDials.includes(dial)) {
+      // Task 15.1 values come from the snapshot's own setting, filter centre and tuned carrier.
+      const s = createReceiverState({ power: true, tuningKhz: dial } as never).get();
+      const fid = computeSpeechFidelityMetrics(s.rfBandwidthSetting, s.bpfCenterHz, dial === 1080 ? 8000 : 16000);
+      expect(rm.levelLossDb1000).toBe(fid.levelLossDb1000);
+      expect(rm.fidelity1700Db).toBe(fid.fidelity1700Db);
+      expect(rm.fidelityDeltaDb).toBe(fid.fidelityDeltaDb);
+      // Dial 1080 / 1090 are perfect tuning: no level loss and no fidelity change against the reference.
+      expect(rm.levelLossDb1000 as number).toBeGreaterThanOrEqual(0);
+      expect(rm.levelLossDb1000 as number).toBeLessThan(1e-9);
+      expect(Math.abs(rm.fidelityDeltaDb as number)).toBeLessThan(1e-9);
+      expect(res.snrDb!.tag).toBe("measured");
+      expect(Number.isFinite(res.snrDb!.data)).toBe(true);
+      expect(rm.qualityDb).toBeCloseTo(Math.min(res.snrDb!.data, rm.dirDb as number), 9);
+      expect(rm.whistleLevelDb).toBeCloseTo(dial === 1080 ? -(rm.dirDb as number) : (rm.dirDb as number), 9);
+    }
     expect(res.amWaveform.data.sampleRate).toBe(48000);
     expect(JSON.stringify(res.receptionMetrics)).not.toContain("undefined");
   });
@@ -155,10 +242,14 @@ describe("result shape", () => {
   });
 
   it("on-band reference envelope is A_c (1 + m x) and tagged illustrative", () => {
-    const r = result({ tuningKhz: 1080 });
+    const r = result({ tuningKhz: 1080, antennaAngleDeg: 30 }); // gain 1 at the target bearing
     const e = r.referenceEnvelope.data;
     expect(Math.max(...e)).toBeLessThanOrEqual(AC * 1.8 + 1e-6);
     expect(Math.min(...e)).toBeGreaterThanOrEqual(AC * 0.2 - 1e-6);
+    // With a smaller antenna gain the reference envelope scales with it (A_c g (1 + m x)).
+    const g = result({ tuningKhz: 1080, antennaAngleDeg: 90 }); // gain cos(60 deg) = 0.5
+    expect(Math.max(...g.referenceEnvelope.data)).toBeLessThanOrEqual(AC * 0.5 * 1.8 + 1e-6);
+    expect(Math.min(...g.referenceEnvelope.data)).toBeGreaterThanOrEqual(AC * 0.5 * 0.2 - 1e-6);
     expect(r.referenceEnvelope.tag).toBe("illustrative");
   });
 });
@@ -237,6 +328,14 @@ describe("tags, mapping helpers and subscriptions", () => {
     expect(typeof offError).toBe("function");
     offResult();
     offError();
+    disposeRenderScheduler();
+  });
+
+  it("notifyPowerChanged(false) and requestRender with power off invalidate without throwing", () => {
+    disposeRenderScheduler();
+    notifyPowerChanged(false);
+    notifyPowerChanged(true);
+    expect(requestRender(createReceiverState().get())).toBe(0);
     disposeRenderScheduler();
   });
 });

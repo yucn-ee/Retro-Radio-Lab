@@ -790,6 +790,18 @@ Formal implementation phase started with the dependency step.
 - Detection check (test-local mutants, not shipped code), actual outputs with seed 20260401: guard-on-band mutant (1085 reported on-band): `failed=true counterexample=[1070,null] error=AssertionError: expected true to be false`. Station B slope mutant (399 Hz per dial kHz): `failed=true counterexample=[1086,1070] error=AssertionError: expected 14404 to be 14400`. The slope one is the representative shrunk counterexample: dial 1086 maps to 14404 Hz instead of 14400 Hz. A `null` in the second position is a non-finite value (NaN or +/-Infinity, which `JSON.stringify` prints as `null`; which one was not recorded). For the guard counterexample the first value (1070) is irrelevant because the mutant always fails on 1085.
 - Full run after the test was added (logs `.tmp-logs/p1e-*.log`): typecheck exit 0, `npm.cmd test` exit 0 with 28 files and 424 tests passed (0 failed), `npm.cmd run build` exit 0 (63 modules).
 
+### Task 12.4 (receiver-mvp-dsp): Property 5, antenna gain bounds, symmetry and noise independence
+- File: `tests/unit/antennaGain.property.test.ts` (new; shipped code unchanged, no bug found). Tag: `Feature: receiver-mvp-dsp, Property 5: Antenna gain bounds, symmetry and noise independence`. Validates Requirements 8.1, 8.4, 8.9. fast-check 4.11.0, `fc.check` with `numRuns: 200` and explicit `seed: 20260405`.
+- The property covers: for arbitrary angle (doubles in [-720, 720], grid integers, special angles) and bearing, `antennaGain` lies in [0.05, 1]; `antennaGain(angle + 180, bearing)` equals `antennaGain(angle, bearing)` within 1e-12; the noise buffer from the render path (`planRender` seed and sigma, then `generateNoise`, 2048 samples) is identical sample by sample for two different antenna angles. A separate deterministic test samples the SIR (Station A bearing 30 vs Station B bearing 70, in dB) every 0.25 degrees over one 180 degree period, taken circularly, and counts direction changes: the real model has exactly 2 (one maximum, one minimum, so no spurious extra peak).
+- Result on the real implementation (verbose run): `P5 real: failed=false seed=20260405 runs=200`; `P5 real SIR: direction changes over one period = 2`.
+- Detection checks (test-local broken variants, actual outputs, seed 20260405): no floor: `failed=true counterexample=[-90,0,0] error=Error: gain 6.123233995736766e-17 outside [0.05, 1] at angle -90, bearing 0`. Gain without `abs` (not 180 degree symmetric): `failed=true counterexample=[0,0,0] error=Error: g(0+180)=0.05 differs from g(0)=1, bearing 0`. Noise scaled by the target antenna gain: `failed=true counterexample=[1,0,0] error=Error: noise sample 0 differs between angle 1 and 0`. Double-lobe gain (period 90 degrees): SIR direction changes = 4 (the test asserts more than 2). The counterexample triple is `[angle1, angle2, bearing]`.
+
+### Task 12.5 (receiver-mvp-dsp): Property 7, SNR superposition linearity
+- File: `tests/unit/snrSuperposition.property.test.ts` (new; shipped code unchanged, no bug found). Tag: `Feature: receiver-mvp-dsp, Property 7: SNR superposition linearity`. Validates Requirements 9.4. fast-check 4.11.0, `fc.check` with `numRuns: 100` and explicit `seed: 20260407`.
+- Harness: Node analytic (float64 SOS with the `bpfSosFor` coefficients of the render, as in `antennaSnrWiring.test.ts`). Full render length and the MC-1 window 4800..28799 are kept, so no buffer reduction was needed. Inputs: on-band dial (1075-1084 or 1086-1095), RF setting (wide, medium, narrow), antenna angle (grid integers, doubles in [-360, 360], 0/30/120) and noise seed (integer 1..2^31-1, passed to `generateNoise`). Assertion: `measureSnrFromThreeRenders(target, noise, combined).linearityDeltaDb` (SNR from combined minus target, sample-wise, versus separated SNR) is within 0.5 dB.
+- Result on the real implementation (verbose run, log `.tmp-logs/p7-t.log`): PASS, `P7 real: failed=false seed=20260407 runs=100`.
+- Detection checks (test-local broken variants, actual outputs, seed 20260407): soft clipper `tanh(4x)/4` on the combined render only (nonlinear element before the detector): `failed=true counterexample=[1075,"wide",0,1] error=Error: superposition SNR differs from separated SNR by -10.498584835190002 dB (> 0.5) at dial 1075, wide, angle 0, seed 1`. Noise implied as `Pc - Pt` (finite-window cross term ignored): `failed=true counterexample=[1086,"wide",0,1] error=... by -0.6977764185685551 dB (> 0.5) at dial 1086, wide, angle 0, seed 1`; this is consistent with the earlier 1.5 dB cross-term finding that led to the sample-wise residual. The Pc - Pt test is informational and does not assert detection. The counterexample tuple is `[dial, setting, angle, noiseSeed]`.
+
 ## Task 4.1 (receiver-mvp-dsp): Tuning_Mapper
 - Added `src/receiver/tuningMapper.ts`: `GAME_DIAL` (600-1600, step 1), `STATION_WINDOWS` (A 1075-1084 around 1080 to 8000 Hz, B 1086-1095 around 1090 to 16000 Hz, 400 Hz per dial-kHz), `GUARD_DIAL_KHZ` 1085, `mapDialToScaled` (returns `onBand`, `centreHz`, `stationId`; never throws) and `scaledOffsetHz`. Off-band values (guard and everything outside both windows) hold `centreHz` at the nearest window edge (6000, 9600, 14400 or 18000 Hz); 1085 holds at 9600.
 - `deriveM1State` in `state.ts` now imports the real mapper; the 3.1 dial stub was removed. `STUB_RF_TABLE` stays for task 5.1. Behaviour is identical to the stub, so no existing test expectation changed.
@@ -966,4 +978,247 @@ Three categories are kept separate.
 - M1 `runCoreTests` in Chrome with the Receiver_Core section present (and `rfBandwidthSetting = "medium"` at Station A and B: ACR 43.5 dB within 1 dB): PENDING.
 - Task 8.4 manual procedure (steps 1-8 above, including cue audition): PENDING.
 - A real `OfflineAudioContext` render of `publishRenderResult` (including the noise-only render normalising without a fade-region `StageError`): PENDING.
+- Task 10.2 `IIRFilterNode.getFrequencyResponse` vs analytic `sosResponse` (8 cases, 5 Hz grid, 0.1 dB, -100 dB floor): PENDING, not run, no result claimed. Procedure in Technical_Review section 7; page section "IIRFilterNode vs analytic response", button `#iir-check`. To be run in Chrome by Codex or the developer.
+- Task 10.3 preview render latency (median and worst, N=10 plus 1 warm-up, 1080 MED / 1090 WIDE / 1085 off-band): PENDING, not run, no result claimed. Procedure and decision rule (median > 1500 ms: propose reduction and debounce decision; debounce stays 150 ms until data exists) in Technical_Review section 12.1; page section "Preview render latency", button `#latency-run`. To be run in Chrome by Codex or the developer.
 - Chrome and SciPy items (tasks 10.1 to 10.4: SciPy band-pass reference JSON, `IIRFilterNode.getFrequencyResponse` comparison, preview render latency, 35 s final broadcast timing): deferred to Task 10. NumPy and SciPy are not installed; no reference data was fabricated.
+
+### Task 6.1 (reopened): power-off render invalidation
+
+Developer-requested fix: an asynchronous render started before power-off could publish after power came back on.
+- `src/receiver/renderScheduler.ts`: `Scheduler.invalidate()` added. It clears the pending request and the debounce timer, sets `latest` to null, and bumps the generation when something was pending, timed, in flight for the current generation, or published (so repeated calls do not keep bumping). The in-flight run keeps running (no abort) and is dropped by the existing generation check, for both resolve and reject, so no result, error callback or stale copy fires. The next request waits for the old run to settle (serial pump), then runs.
+- `src/receiver/dataInterface.ts`: `requestRender` with `power: false` calls `invalidate()` (returns the current generation); new export `notifyPowerChanged(power)`.
+- `src/ui/receiverCorePanel.ts`: the panel calls `publishRenderResult` directly, so it gets a `powerEpoch` counter. On power-off it increments the epoch, clears the status, and calls `notifyPowerChanged(false)`; a render result or error whose epoch is stale is ignored.
+- Public API: only additions (`Scheduler.invalidate`, `notifyPowerChanged`). Visible behaviour changes are listed in `integration-contract.md` section 5, "Change note (power-off invalidation)".
+- Tests: 4 new unit tests in `tests/unit/renderScheduler.test.ts` ((a) in-flight then power-off, not published; (b) off then on, old in-flight resolves after the new request, only the new result publishes; (c) `getLatest()` null after invalidation and idempotent; (d) failure of an invalidated run fires no error); 1 test in `tests/unit/spectra.test.ts`; property test in new `tests/unit/renderScheduler.powerOff.property.test.ts` (Property 15 extension with `powerOff` / `powerOn` commands, fast-check 4.11.0, 200 runs, seed 20260417).
+
+#### Property test results
+- Power-off extension of P15 (`renderScheduler.powerOff.property.test.ts`, fast-check 4.11.0, 200 runs, seed 20260417): PASS on the real scheduler. The test-local broken variant (real scheduler with `invalidate` a no-op) is detected (the test asserts `failed === true` and passes).
+- The shrunk counterexample text was NOT captured: the test prints it with `console.log`, the combined run's reporter did not show it, and a follow-up single-file run with the verbose reporter produced no log because the shell stopped responding. The expected minimal shape is `request, advance, powerOff, resolve(0)` (an in-flight render resolving after power-off is published), but that is a prediction, not a recorded result. To capture it: `npx.cmd vitest --run tests/unit/renderScheduler.powerOff.property.test.ts --reporter=verbose`.
+- Combined run (logs `.tmp-logs/p6tc.log`, `p6test.log`, `p6build.log`): `npm.cmd run typecheck` exit 0; `npm.cmd test` exit 0, 41 files and 515 tests passed (7 new); `npm.cmd run build` exit 0, 74 modules transformed.
+### Task 10.1: SciPy reference for the RF band-pass
+- Environment check: `py -c "import numpy, scipy"` exit 0 (Python 3.14.7 at `pythoncore-3.14-64`, NumPy 2.5.3, SciPy 1.18.1; not installed by this task, no `pip install` run). `python -c "import numpy, scipy"` (MSYS2) exit 1, `ModuleNotFoundError: No module named 'numpy'`. So the band-pass cross-check was run for real instead of being left pending.
+- New `scripts/reference/bandpass_reference.py` (deterministic, no shebang so `py` does not redirect to the MSYS2 `python3`) writes `tests/reference/bandpass.json`: `scipy.signal.butter(N, [f1, f2], btype="band", output="sos", fs=48000)` + `sosfreqz`, 3 settings x 9 centres (incl. station centres 8000/16000 and the clamped WIDE cases at 6000 Hz = dial 1075 and 18000 Hz = dial 1095), 100 Hz grid. N equals the TS `sections` (prototype order; both give 2N-order, N biquads, 0 dB at the warped geometric centre). Details in Technical_Review §14a.
+- New `tests/unit/bandpassReference.test.ts`: loads the JSON via `import.meta.glob(..., { eager: true, query: "?raw" })` (no `node:fs`); compares `sosResponse(bpfSosForSetting(...))` within 0.1 dB at points where the reference is above -100 dB. Without the JSON it reports one skipped test titled "pending: ..." (checked by renaming the file temporarily).
+#### Verification
+- Feasibility/formal: 28 tests pass; measured worst difference 3.88e-12 dB.
+- Reproduce: `py -m pip install numpy scipy` (if missing), `py scripts/reference/bandpass_reference.py`, `npm.cmd test`.
+- Cross-check pending: RC detector, Audio_LPF and antenna formulas (no SciPy script yet); Chrome `IIRFilterNode` comparison (task 10.2).
+
+### Task 10.2: Browser check page section for IIRFilterNode vs analytic response
+- New `src/verify/iirResponseCheck.ts` (pure): 5 Hz `frequencyGridHz`, `cascadeMagnitude` (product of section responses), `magnitudeToDb`, `compareResponses` (max |diff| dB, floor -100 dB on the analytic response, tolerance 0.1 dB, non-finite browser values fail), `IIR_CHECK_CASES` (WIDE/MED/NARROW at 8000 and 16000, WIDE at 6000 and 18000).
+- New `src/ui/iirResponsePanel.ts` (DOM and Web Audio only here): builds the chain with `buildSosChain` on a 1-sample `OfflineAudioContext`, calls `getFrequencyResponse` per node, prints per-case results. `index.html` gained `#iir-check` and `#iir-result`; `src/main.ts` wires it (click only). Existing page features unchanged.
+- New `tests/unit/iirResponseCheck.test.ts`: Node tests use per-section analytic magnitudes as a stand-in for the browser, so they test the math only, not Chrome.
+- Browser acceptance: PENDING (see "Browser acceptance" above). Procedure: Technical_Review section 7.
+
+## Task 11.1 (receiver-mvp-dsp): Integration contract synced with `src/receiver/`
+
+- Files: `docs/game-design/integration-contract.md` only. No change under `src/`, `src/game-preview/*` or assets. No commit, push or branch switch.
+- Read: all ten files in `src/receiver/` (`index.ts`, `state.ts`, `dataInterface.ts`, `spectra.ts`, `renderScheduler.ts` incl. `invalidate()`, `renderPipeline.ts`, `cues.ts`, `tuningMapper.ts`, `rfFilter.ts`, `noiseSource.ts`) and the contract.
+- Added §5a "Shipped P0 API": every export with signature, `RenderResult` field table with tags, units and axes, null rule, the P1 fields that are `null` now with the task that fills each (12.3, 13.4, 14.3, 15.1, plus `onTaskResults` and evaluators in task 15), scheduler semantics (debounce 150 ms, one in flight plus one pending, generation guard, `invalidate()` makes generations monotonic but not consecutive), cue ids, channels and source labels.
+- Added §5b "Change notes for Codex" (14 items): `RenderResultSkeleton` removed, `TaggedSeries` `unit` / `axis`, `tuningOffset*` as `TaggedSeries`, `receptionMetrics`, `invalidate` / `notifyPowerChanged`, `publishRenderResult` rejects on power off, `STATION_SEARCH_VIEW` `unit` / `axis`, and others.
+- Developer decisions recorded: off-band `tuningOffset*` is `illustrative`; `referenceEnvelope` is a theoretical envelope from the known modulator, tagged `illustrative`. `DataTag` unchanged (`"measured" | "illustrative"`).
+- Two small corrections in the existing text: the `SeriesAxis` example unit is `"scaled Hz"` (was `"Hz"`), and the `bpfBandwidthHz` comment now says effective (clamped) bandwidth.
+- P1 compatibility statement: Tasks 12 to 14 only fill the nulls and add controls; no type shape, field name or tag changes.
+- Requirements: 19.2, 19.3, 3.3. No tests run (documentation only).
+
+## Task 11.2 (receiver-mvp-dsp): Steering rule 6 and audio cue sheet
+- Files: `.kiro/steering/project-rules.md` (rule 6 only; frontmatter `inclusion: always` kept) and `docs/game-design/audio-cue-sheet.md`. No change under `src/`, `src/game-preview/*` or assets. No commit, push or branch switch.
+- Rule 6 now says the receiver core and the M1 test page drive the real Butterworth band-pass (nominal 14000 / 5000 / 3000 Hz, clamped effective bandwidth), verified by tasks 5.1, 5.2 and the SciPy cross-check (10.1). The game UI is not yet wired (Codex), so the game preview buttons remain fictional until then. Chrome `IIRFilterNode` comparison (10.2) pending. No real-time, continuous tuning or live filtering claim; renders are offline, commit-triggered, debounce 150 ms. Whistle-leak playback Mix gain is kept separate from the measured DIR.
+- Cue sheet: dial range 600-1600 at step 1 corrected; new "Shipped in the receiver core" section (`rx.whistle.1090`, `rx.station.id` with the M1 speech clip as placeholder, `amb.static.loop`, all AM pipeline render; playback gain = Mix); wording table updated; Final_Broadcast calibrated-chain rule restated in the status paragraph.
+- Requirements: 19.4, 19.7, 19.9. Documentation only; no tests run.
+
+## P0 batch summary (Tasks 1-11) (receiver-mvp-dsp)
+
+This entry supersedes "P0 checkpoint (Tasks 6-9)" above as the P0 status. It only summarises and refers to the per-task entries; details are not repeated. The three categories are kept separate.
+
+Commits on `feat/receiver-mvp-dsp`: `8fac41d` (tasks 1-5), `2894864` (tasks 6-9). Tasks 10.1-10.3 (code), 11.1, 11.2 and this entry are not yet committed. Task 10.4 is not started.
+
+### Feasibility verification
+- Unchanged by P0. Numeric evidence stays in `docs/receiver-mvp-technical-review.md` and `scripts/feasibility/*`.
+- SciPy band-pass cross-check (task 10.1): DONE. `scripts/reference/bandpass_reference.py` wrote `tests/reference/bandpass.json` (3 settings x 9 centres); `tests/unit/bandpassReference.test.ts` compares `sosResponse(bpfSosForSetting(...))` within 0.1 dB. Measured worst difference 3.88e-12 dB (see "Task 10.1: SciPy reference for the RF band-pass").
+- Still without a SciPy script: RC detector, Audio_LPF and antenna formulas (P1 tasks).
+
+### Formal implementation
+- Task IDs: 1 (fast-check 4.11.0), 2 (documentation), 3.1/3.2, 4.1/4.2, 5.1-5.3, 6.1/6.2 (+ power-off invalidation fix), 7.1-7.3, 8.1-8.4, 9 (checkpoint), 10.1-10.3 (code), 11.1, 11.2, 11.3. Open: 10.4 (needs task 16.1).
+- Latest combined run for this entry (logs `.tmp-logs/t113-tc.log`, `t113-test.log`, `t113-build.log`): `npm.cmd run typecheck` exit 0; `npm.cmd test` exit 0, 44 files and 566 tests passed (0 failed); `npm.cmd run build` exit 0, 78 modules transformed. Earlier recorded runs: 40 files / 508 tests / 74 modules (task 8.4 and P0 checkpoint), 41 files / 515 tests (power-off fix).
+- Property tests (fast-check 4.11.0), all PASS on the real implementation; shrunk counterexamples from deliberately broken variants are in the per-task entries:
+
+| Property | File | Runs | Seed |
+|---|---|---|---|
+| P1 Tuning_Mapper linearity and anchors | `tuningMapper.property.test.ts` | 100 | 20260401 |
+| P2 RF_Filter legality and Nyquist margin | `rfFilter.property.test.ts` | 200 | 20260402 |
+| P4 RF_Filter target retention | `rfFilterRetention.property.test.ts` | 200 | 20260403 |
+| P11 Receiver_State validation and round trip | `receiverCoreState.property.test.ts` | 100 | random per run (last recorded pass: 34018956) |
+| P15 Render_Generation stale-result guard | `renderScheduler.property.test.ts` | 200 | 20260415 |
+| P15 power-off extension | `renderScheduler.powerOff.property.test.ts` | 200 | 20260417 |
+| P3 FFT frequency-axis correctness | `spectra.property.test.ts` | 100 | 20260403 |
+| P16 Data_Tag faithfulness | `dataTag.property.test.ts` | 100 | 20260416 |
+
+- Counterexample not captured (P15 power-off extension): the run passes and its broken variant is detected, but the shrunk counterexample was never recorded. `request, advance, powerOff, resolve(0)` is a prediction, not a result. To capture it: `npx.cmd vitest --run tests/unit/renderScheduler.powerOff.property.test.ts --reporter=verbose`.
+- Boundaries: `src/game-preview/*`, `game-preview.html` and assets are unchanged (verified at the P0 checkpoint; no change since in this batch). `src/receiver/` has no import from `src/game-preview/*` and no DOM use.
+
+### Browser acceptance (all PENDING, nothing run, no result claimed)
+- M1 `runCoreTests` ("Run tests" button) in Chrome with the Receiver_Core section present and `rfBandwidthSetting = "medium"` at Station A and B: PENDING (expected ACR 43.5 dB within 1 dB).
+- Task 8.4 manual procedure (steps 1-8, cue audition, real `OfflineAudioContext` render of `publishRenderResult` including the noise-only render): PENDING.
+- Task 10.2 `IIRFilterNode.getFrequencyResponse` vs analytic `sosResponse` (button `#iir-check`, 0.1 dB): PENDING. Procedure: Technical_Review section 7.
+- Task 10.3 preview render latency (button `#latency-run`): PENDING. Procedure and decision rule: Technical_Review section 12.1; debounce stays 150 ms until data exists.
+- Task 10.4 35 s Final_Broadcast render time and peak memory: not started, deferred until task 16.1 exists.
+
+### Task 12.1 (receiver-mvp-dsp): antenna model
+
+- Files: new `src/receiver/antennaModel.ts`, new `tests/unit/antennaModel.test.ts` (6 tests), `src/receiver/index.ts` (one additive `export *` line).
+- Exports: `BEARING_TARGET_DEG = 30`, `BEARING_INTERFERER_DEG = 70`, `G_FLOOR = 0.05`, `antennaGain(angleDeg, bearingDeg) = max(|cos(bearing - angle)|, 0.05)`, `signalStrengthDb(angleDeg, bearingDeg) = 20*log10(antennaGain / 1)` (dB re maximum gain, <= 0, floor about -26.02 dB). Matches design.md "Antenna model" and `scripts/feasibility/antenna.mjs`.
+- TSDoc records the model limits: single plane, no ground effect, no polarisation loss, 180 degree range (figure-eight symmetry), floored null, noise independent of the antenna, no frequency dependence.
+- Tests: peak 1 (0 dB) at the bearing, floor 0.05 (-26.02 dB) at bearing + 90, 180 degree symmetry and range [0.05, 1] over a sweep, `signalStrengthDb` definition, constants, target favoured over interferer when aimed at the target.
+- Not wired into the render pipeline; `signalStrengthDb` and `snrDb` in `RenderResult` stay `null` until task 12.3. Task 12.2 not started.
+- Commands (logs in `.tmp-logs/t121-*.log`): `npm.cmd run typecheck` exit 0; `npm.cmd run test` exit 0 (45 files, 572 tests passed); `npm.cmd run build` exit 0 (78 modules transformed).
+
+### Task 12.2 (receiver-mvp-dsp): noise peak guard and SNR helpers
+
+- Files: `src/receiver/noiseSource.ts` (additive), new `src/receiver/snr.ts`, new `tests/unit/snr.test.ts`, `src/receiver/index.ts` (one additive `export * from "./snr"`).
+- `generateNoise`, `NOISE_SEED` (12345) and `NOISE_SIGMA` (0.022) are unchanged. Added `RF_PEAK_LIMIT = 1.0`, `peakAbs`, and `assertRfPeakBelowLimit(rf)`, which throws `StageError("bpf")` if the composite RF peak reaches 1.0 or any sample is NaN (Req 9.7).
+- `snr.ts`: `windowPower` (mean square over the MC-1 window 4800..28799), `snrDbFromPowers` (same +/-Infinity and RangeError convention as `dirFromPowers`), `snrDbFromSeparated`, `measureSnrFromThreeRenders` (reported SNR from target-only and noise-only; also the SNR implied by the combined render, using the sample-wise residual `combined - target`, and the linearity delta, for Req 9.4; a first version used `Pc - Pt` and showed a 1.5 dB finite-window cross-term error, so it was replaced) and `measureSnr(render)` with an injected render function, so no OfflineAudioContext is needed in Node. The antenna angle never enters these modules; it only scales the target before the renders (Req 8.4).
+- Tests (Node, MED-like 4-section band-pass run analytically): determinism, guard throws at peak >= 1.0 (and NaN), noise power within 1 dB of the sigma^2 * bandwidth prediction, superposition within 0.5 dB, SNR difference between two antenna gains equals the gain ratio with identical noise power, known-signal SNR math, call order of `measureSnr`.
+- Not wired into `renderPipeline.ts`; `snrDb` and `signalStrengthDb` in `RenderResult` stay `null` until task 12.3. Task 12.3 not started.
+
+### Task 12.3 (receiver-mvp-dsp): antenna gain and measured SNR wired into the render
+
+**Formal implementation**
+
+- Files changed: `src/receiver/renderPipeline.ts`, `src/receiver/spectra.ts`, `src/receiver/snr.ts` (additive `applySosFloat64`), `src/receiver/dataInterface.ts` (TSDoc only, no type change), `src/ui/receiverCorePanel.ts`, `index.html` (antenna angle input and a reception line), `docs/game-design/integration-contract.md` (§5a table rows, §5b note 15), `docs/receiver-mvp-technical-review.md` (new §8.1). New test `tests/unit/antennaSnrWiring.test.ts` (9 tests). Updated tests: `tests/unit/spectra.test.ts`, `tests/unit/dataTag.property.test.ts`.
+- Antenna gain per station: `planRender` now reads `antennaAngleDeg` (optional in its parameter type, default 0) and the on-band plan carries `antennaGains {A, B}` (bearings 30 and 70) and `noise`. `runRenderChain` scales each station's `carrierAmplitude` by its gain (identical to a gain node before the sum; `renderSynthesis` is unchanged), adds the seeded noise (seed 12345, sigma 0.022, angle independent) to the composite, and runs `assertRfPeakBelowLimit` on the composite RF. A second `renderSynthesis` of the tuned station alone gives the target-only branch. `RenderChainOutput` gains the optional `rfTarget` and `rfNoise` (on-band only).
+- `assembleRenderResult` fills, on-band only: `signalStrengthDb` (measured carrier peak of the tuned station in `rfInputSpectrum` against the unscaled A_c, clamped at 0 dB because the three-bin estimator is good to about 0.1 dB), `snrDb` (measured, from `measureSnrFromThreeRenders`: target-only and noise-only through the render's own band-pass SOS in float64, combined branch = the real Web Audio band-pass tap), and `receptionMetrics.dirDb`, `whistleLevelDb`, `qualityDb` (see Technical_Review §8.1 for definitions; `measureDir` from `src/verify/metrics.ts` on `taps.hpf`). Off-band all of them stay `null` (no carrier, no target signal). A result assembled without `rfTarget`/`rfNoise` reports `snrDb: null`, never a formula value. `referenceEnvelope` now scales with the tuned station's antenna gain (still `illustrative`).
+- Design choice to confirm: the SNR target-only and noise-only branches use a float64 SOS evaluation in TypeScript instead of two more `renderReceiver` renders, to avoid doubling the render time (Req 18). The combined branch is the real Web Audio tap, so the superposition check compares two implementations. If the developer wants three Web Audio renders, `measureSnrOf` in `spectra.ts` is the only place to change.
+- Public API: only previously-null fields were filled and optional exports added; no field was renamed, removed or retagged. Change recorded in `integration-contract.md` §5b note 15.
+- Existing tests changed because an assumption was intentionally changed: `spectra.test.ts` (the carrier check now uses `20*log10(A_c*antennaGain)` per station at several angles; the "only P1 fields null" shape test now expects `signalStrengthDb`, `snrDb`, `dirDb`, `qualityDb`, `whistleLevelDb` non-null on-band and null off-band; the reference-envelope test includes the gain), `dataTag.property.test.ts` (nullable key set depends on on-band; on-band renders now carry the separated branches). `receiveChain.test.ts` and `renderPipeline.test.ts` are unchanged and pass.
+- Commands (logs in `.tmp-logs/t123-*.log`): `npm.cmd run typecheck` exit 0; `npm.cmd test` exit 0 (47 files, 592 tests passed); `npm.cmd run build` exit 0 (80 modules transformed).
+
+**Feasibility measurements (Node, analytic harness; values recorded in Technical_Review §8.1)**
+
+- SNR at correct tuning, best angle 30 deg / worst angle 120 deg: WIDE 21.73 / -4.30 dB, MEDIUM 26.00 / -0.02 dB, NARROW 28.10 / 2.08 dB. The provisional 25 dB best-angle target is met for MEDIUM and NARROW and **missed for WIDE by 3.3 dB**; the worst-angle limit (10 dB) is met for all. Noise level not changed; the proposal (NOISE_SIGMA 0.022 to 0.015) is in §8.1 for the developer's decision.
+- Flagged for the developer, not changed: (1) at the default angle 0 the WIDE SNR is 20.5 dB, so Task A (SNR >= 20) would already pass untouched; (2) DIR scales with roughly the fourth power of Station B's gain through the rectifier, so WIDE at angle 0 gives DIR 35.6 dB (above the 30 dB Task C threshold) while WIDE at angle 30 gives 20.4 dB. The task 15.3 storm scenario ("angle 0 with WIDE carried over gives NOT_YET") does not hold with this model.
+
+**Browser acceptance**
+
+- Not run. The test page has a new antenna angle input and a line showing `signalStrengthDb`, `snrDb`, DIR, whistle level and quality with their tags (`measured`) and units; it needs a Chrome check (best angle near 30 deg with dial 1080, MED: SNR near 26 dB; angle 120: near 0 dB). The on-band render now includes one extra synthesis and the noise, so the preview render latency of task 10.3 should be re-measured.
+- Tasks 12.4 and later not started.
+
+### Task 12.6 (receiver-mvp-dsp): Property 8, noise power scales with bandwidth
+- File: `tests/unit/noiseBandwidth.property.test.ts` (new; shipped code unchanged, no bug found). Tag: `Feature: receiver-mvp-dsp, Property 8: Noise power scales with bandwidth`. Validates Requirements 9.5. fast-check 4.11.0, `fc.check` with `numRuns: 100` and explicit `seed: 20260408`.
+- Definition used: filtered noise power is the MC-1 window mean square (samples 4800..28799) of `generateNoise(48000, seed)` after the float64 RF_Filter SOS (`bpfSosForSetting`, `applySosFloat64`, same coefficients as the render). The reference is the ratio of the EFFECTIVE (clamped) nominal -3 dB bandwidths from `rfFilterParams`. design.md does not specify a noise-equivalent bandwidth, so the -3 dB bandwidth is the stated reference. Assertion: |measured power ratio in dB minus bandwidth ratio in dB| <= 1.5 dB. Inputs: on-band dial (1075-1084, 1086-1095), ordered pair of different settings, noise seed (integer 1..2^31-1).
+- Result on the real implementation (verbose run, log `.tmp-logs/p8.log`): PASS, `P8 real: failed=false seed=20260408 runs=100`. The tolerance was not widened and did not fail anywhere.
+- Margin (default seed 12345, all 20 on-band dials, info only): worst deviation WIDE/MEDIUM -0.205 dB (dial 1079), MEDIUM/NARROW -0.114 dB (dial 1086), WIDE/NARROW -0.290 dB (dial 1079). Numeric noise-equivalent bandwidth versus -3 dB bandwidth (info only): WIDE 13923 Hz vs 14000 Hz, MEDIUM 5093 vs 5000, NARROW 3069 vs 3000; clamped WIDE at dials 1075 and 1095 is 11040 Hz vs 11000 Hz. The small deviations come from the -3 dB versus noise-equivalent definition difference (at most about 0.1 dB per setting); using the noise-equivalent bandwidth would shrink them further, but is unnecessary for the 1.5 dB tolerance.
+- Detection checks (test-local broken variants, actual outputs, seed 20260408): NARROW designed at half its bandwidth while the reference stays 3000 Hz: `failed=true counterexample=[1075,["narrow","wide"],1] error=AssertionError: dial 1075, narrow vs wide, seed 1: deviation -2.906 dB`. The counterexample tuple is `[dial, [settingA, settingB], noiseSeed]`; fast-check shrank it to the lowest dial, the first setting pair and seed 1.
+- Not detected (informational, recorded, not asserted): using the NOMINAL instead of the effective bandwidth as the reference with the real filter gives `failed=false` over 100 runs. At the clamped positions (dials 1075 and 1095, WIDE 11000 Hz instead of 14000 Hz) the error is 10*log10(14000/11000) = 1.05 dB, which is below the 1.5 dB tolerance, so Property 8 alone does not distinguish nominal from effective bandwidth. The clamp itself is covered by Property 2.
+
+### Task 13.1: RC detector (`src/receiver/rcDetector.ts`)
+
+- Files: new `src/receiver/rcDetector.ts`, new `tests/unit/rcDetector.test.ts`; `src/receiver/index.ts` re-exports the module (additive). `src/audio/receiver.ts` already exported `DETECTOR_LPF_HZ`/`ORDER` and `DETECTOR_HPF_HZ`/`ORDER`, so it was not changed. Not wired into the render pipeline (task 13.4).
+- `rcDecayFactor(tauUs, fs)` = `exp(-1 / (tauUs * 1e-6 * fs))`. `rcDetect(x, tauUs, fs = FS)` runs the recurrence in the Technical_Review §9 order: decay first (`dec = h * d`), then the diode comparison (`h = x[n] > dec ? x[n] : dec`). State is float64, output is a new Float32Array.
+- `detectorChain(y)` applies the Milestone 1 LPF (2500 Hz, 4th order) then HPF (20 Hz, 2nd order) as one SOS cascade through the existing `applySosFloat64` (`snr.ts`), with the constants imported from `src/audio/receiver.ts`.
+- Errors: tau outside [20, 2000] us, non-finite tau or invalid fs throw `RangeError`; a non-finite input sample throws `StageError("detector")` (also in `detectorChain`).
+- Tests (`tests/unit/rcDetector.test.ts`): hand-computed recurrence, decay factor values and bounds, numeric match with a port of the feasibility recurrence (`scripts/feasibility/lib.mjs`) on an 8000 Hz AM tone at four tau values (max difference < 1e-6), bounds and throws, chain DC blocking and carrier-ripple removal.
+- Commands (logs in `.tmp-logs/t131-*.log`): `npm.cmd run typecheck` exit 0; `npm.cmd test` exit 0 (51 files, 617 tests passed); `npm.cmd run build` exit 0.
+
+### Task 13.2: Detector metrics (`src/receiver/detectorMetrics.ts`)
+- Files: new `src/receiver/detectorMetrics.ts`, new `tests/unit/detectorMetrics.test.ts` (12 tests); `src/receiver/index.ts` re-exports the module (additive). No exported type changed; `DetectorMetrics` in `dataInterface.ts` is untouched. Not wired into the render pipeline (task 13.4).
+- Exports: `ALIGN_MAX_LAG = 8`, `ALIGN_FRACTION_STEP = 0.1`, `alignedTrackingError(y, ref, start, end) -> { te, lag, gain }`, `detectorEfficiency(y, carrierAmplitude, start, end)`, `rawRippleRatio(y, carrierHz, start, end)`, plus `unalignedTrackingError` (lag 0, historical metric, used only in the demonstration test). Metric mapping to `DetectorMetrics`: `rippleRaw` = `rawRippleRatio`, `trackingErrorRaw` = `alignedTrackingError(rcOutput, referenceEnvelope).te`, `efficiency` = `detectorEfficiency`, `trackingErrorPost` = `alignedTrackingError(detectorChain(rcOutput), detectorChain(reference)).te`. Names differ only by the function-vs-field naming; no mapping gap.
+- Ports of `scripts/feasibility/detector.mjs` (`ripple`, `trackGain`, `trackGain0`): integer lag -8..8, then 0.1-sample linear refinement within +-0.9 of the best integer lag, DC removal, least-squares gain, `te = sqrt(sum((y - my - g(e - me))^2) / sum((g(e - me))^2))`, all compared over the shared inner window `[start + 9, end - 9)`. Ripple uses a one-carrier-period boxcar (P = round(FS / fc)) and skips P samples at each end.
+- Behaviour notes: the final lag can reach +-8.9 samples (the refinement runs after the integer search, as in the feasibility script). A silent `y` or `ref` (zero energy after DC removal) returns `te = Infinity`, gain 0. `rawRippleRatio` returns `Infinity` for a non-positive mean. Invalid windows, carrier amplitude <= 0 and carrier frequency outside (0, 24000) throw `RangeError`.
+- Regression (service tone 8000 Hz carrier, 1200 Hz, m 0.6, Ac 0.25, window 4800..28800, carrier phase 0, `rcDetect` + `detectorChain`), measured in Node and equal to the feasibility table `.tmp-logs/detector-optb-final-1200-06.log`:
+  - tau 200 us: eta 0.7381, post-chain TE 0.00928, raw ripple 0.8195, raw aligned TE 0.3700, raw unaligned TE 0.5286. Passes TE <= 0.08 and eta >= 0.708.
+  - tau 100 us: eta 0.6410, post-chain TE 0.00655, raw ripple 1.3203, raw aligned TE 0.6450, raw unaligned TE 0.8368. Fails eta >= 0.708 while post-chain TE stays small.
+- Historical delay issue: on a 5-sample delayed three-tone signal the unaligned TE exceeds 0.2 while the aligned TE is below 0.02; on the raw RC trace at tau 200 us the unaligned TE is 0.5286 against 0.3700 aligned.
+- Test fixes during development: the first ripple test used phase 0, where the 6-samples-per-period grid misses the sine peak (measured 0.1732 = 0.2 sin 60 deg); the test now uses a 30 deg phase. The lag bound test now allows +-8.9.
+
+### Task 13.3: Service_Test_Signal and Broadcast_Check_Clip (`src/receiver/serviceSignal.ts`)
+
+- Files: new `src/receiver/serviceSignal.ts`, new `tests/unit/serviceSignal.test.ts`; `src/receiver/index.ts` re-exports the module (additive). Not wired into the render pipeline (task 13.4).
+- Exports: `SERVICE_SIGNAL = { carrierHz: 8000, toneHz: 1200, modIndex: 0.6, carrierAmplitude: 0.25 }`, `serviceStationConfig()` (Station A `StationConfig`, tone modulator, phase 0, for `renderSynthesis`), `BROADCAST_CHECK_CLIP_MAX_S = 5`, `buildBroadcastCheckClipFromMessage(message, source?)` (pure: `A_c(1 + 0.8 x) sin(wc n)` on Station A, truncated to 5 s, returns `rf`, `envelope`, `message`), `buildBroadcastCheckClip()` (browser: `loadSpeechClip` + `renderSpeechPrefilter`), `tryBuildBroadcastCheckClip()` (missing clip becomes `{ available: false, reason: "taskD.broadcastUnavailable" }`; `buildBroadcastCheckClip` itself throws `SpeechClipMissingError`). No metric is fabricated when the clip is missing.
+- Stand-in recorded: the Final_Broadcast speech (Nov. 4 sign-off) does not exist yet. The clip uses the M1 speech test clip `public/test-audio/speech-test.wav` and is labelled `stand-in: M1 speech test clip (Final_Broadcast not yet produced)` in the `source` field. Replace it when the final broadcast audio is produced.
+
+## Task 14.2 (receiver-mvp-dsp): Audio_LPF design
+
+- Added `src/receiver/audioLpf.ts`: `AUDIO_LPF_ORDER = 8`, `audioLpfSos(cutoffHz)` (8th-order Butterworth via `designButterworthLowpass`, 4 sections, RangeError outside the state range [1200, 6000] Hz) and `audioLpfResponse(cutoffHz, freqsHz)` (analytic, via `sosResponse`). Depends only on the cutoff, so it is independent of `detectorTauUs`. Exported from `src/receiver/index.ts`. `renderPipeline.ts` and `hissSource.ts` untouched.
+- Tests: `tests/unit/audioLpf.test.ts` (4 tests). `vitest run` on that file: 4 passed; `tsc --noEmit`: no errors (logs `.tmp-logs/task142-*.log`). Terminal output was garbled, so results were read from the logs. Requirements: 11.1, 11.2, 11.11.
+
+### Task 14.1: Hiss_Source (`src/receiver/hissSource.ts`)
+
+- New `src/receiver/hissSource.ts`, exported from `src/receiver/index.ts`; new `tests/unit/hissSource.test.ts` (7 tests). `renderPipeline.ts` and `audioLpf.ts` were not touched.
+- `generateHiss(length, targetRms, seed = 777)`: seeded white Gaussian noise, 4th-order Butterworth high-pass 3000 Hz plus 4th-order low-pass 10000 Hz (Nyquist margin 14000 Hz), scaled to the exact target RMS. `hissTargetRms(referenceEnvelope, start?, end?)` gives -18 dB relative to the Reference_Envelope voice RMS after `detectorChain` (never the detector output); `generateHissForReference` combines both.
+- Checks: `npx.cmd vitest run tests/unit/hissSource.test.ts` 7/7 passed; `tsc --noEmit` log empty (no errors). Terminal output was garbled, so results were read from `.tmp-logs/task141-*.log`.
+- Note for 14.3: the voice RMS window should match the judged window (for example 4800..28799) so the filter start-up transient is excluded.
+
+### Task 13.4 (receiver-mvp-dsp): `detectorMode = "rc"` in the render pipeline
+
+- **Formal implementation (Node).** `renderPipeline.ts` plans `ideal` or `rc` from `detectorMode` and `detectorTauUs`. In `rc` mode `completeRenderChain` runs `rcDetect` then `detectorChain` on the RF_Filter tap (`detectorStage.ts`), then `normalizeDetectorOutput`. The same stage serves Station A/B and Service_Mode. Service_Mode feeds only the Service_Test_Signal (no antenna gain, no noise, no Station A/B; dial ignored, RF_Filter at the Station A centre). `ideal` mode is unchanged. `spectra.ts` publishes `detectorOutput` (raw), `postChainOutput` (judged), `referenceEnvelope` and `detectorMetrics` (raw and judged; broadcast check without Audio_LPF, `broadcastIncludesAudioLpf = false`). The test page (`src/ui/receiverCorePanel.ts`) has a Tau control, a detector mode select, a Service_Mode toggle and raw versus judged traces. A missing Broadcast_Check_Clip gives `detectorMetrics = null` with `taskD.broadcastUnavailable`. The hiss and Audio_LPF insertion points are marked for task 14.3 and not filled.
+- Commands (logs in `.tmp-logs/t134-a.log`, `t134-tc.log`, read after the run): `vitest run` on detectorStage, renderPipeline, rcDetector, spectra, receiverCorePanelFormat and dataTag tests: 6 files, 68 tests passed; `npm.cmd run typecheck`: exit 0, no errors. The full test suite and `npm.cmd run build` were not run in this step. `src/game-preview/*`, `hissSource.ts` and `audioLpf.ts` were not touched.
+- Measured joint pass edges at carrier phases 0, 15, 30, 45 degrees (MEDIUM, Node, M1 speech clip prepared in Node) are in Technical_Review §9.9: phase 0 joint [158, 351] µs against the provisional [158, 335] µs. The upper edge moved up because the reference envelope now passes through the RF_Filter. Task 13.9 must use the measured edge, or the developer decides whether to retune the Service_Test_Signal.
+- **Browser acceptance: PENDING.** Not run in Chrome (Tau control, raw versus judged traces, browser clip path).
+### Task 14.3 (receiver-mvp-dsp): hiss injection and Audio_LPF in the render
+- **Formal implementation (Node).** New `src/receiver/audioStage.ts` (`runAudioStage`, `voiceLossDb`, `hissReductionDbFor`). In `rc` mode `completeRenderChain` now runs Detector_Chain, Hiss_Source (window 4800..28799, as the 14.1 note advised), `normalizeDetectorOutput`, Audio_LPF; `out.normalized` is the filtered audio, `out.rc.audio` holds `pre` and `post`. `ideal` mode is unchanged (no hiss, no filter). Off-band there is no Reference_Envelope, so no hiss is injected. `planRender` carries `audioLpfCutoffHz` (rc only). `broadcastCheck` / `computeDetectorMetrics` take an optional cutoff; `completeRenderChain`, `runRenderChain` and `publishRenderResult` take an optional `broadcastIncludesAudioLpf` (default false, Task D behaviour). The scheduler path (`requestRender`) does not pass it yet: the Story_Director must request it during Task E.
+- `RenderResult` gains `audioFilter` (`null` in ideal mode): pre/post waveform, pre/post spectrum, analytic response, all `measured`, axis "Audio frequency (Hz)". `receptionMetrics` now fills `hissReductionDb`, `voiceLossDb1000`, `voiceLossDb1700` in rc mode (including Service_Mode). The test page has a cutoff slider, a Task E checkbox, a pre/post audio spectrum plot and the Task E numbers.
+- **Measured (Node):** Pass_Region [1701, 2449] Hz against the provisional [1725, 2425] Hz (details in Technical_Review §10.1). Not forced to the provisional values.
+- Tests: new `tests/unit/audioStage.test.ts` (8 tests); `detectorStage.test.ts` updated (normalized is now `rc.audio.post`; Service_Mode `receptionMetrics` has the three Task E members measured, the rest `null`); `detectorHarness.ts` takes optional render options. Relevant test files pass, `tsc --noEmit` exit 0 (logs `.tmp-logs/t143-*.log`). Full suite and `npm.cmd run build` not run in this step.
+- **Browser acceptance: PENDING** (cutoff control, audio plot, `IIRFilterNode` cross-check of Req 11.11).
+
+## 2026-11-30
+
+### Recovery after repeated terminal failures
+
+- The previous session stopped on repeated failures. Cause found: PowerShell blocks `npx.ps1` (Execution Policy); with `npx.cmd` and `cmd /c` the agent terminal only echoed the command and produced no output or log file. No process was stuck (the running `node` was the Codex artifact daemon, the `python` the Jedi language server). From now on the developer runs the tests by hand; the agent uses file tools only.
+- All WIP was backed up by the developer to `origin/backup/receiver-mvp-wip-20261129`.
+
+### Test expectation fix after task 15.1 and 14.3 (formal implementation)
+
+- First developer run (`npm.cmd test`): 689 passed, 3 failed, 1 skipped, 28.87 s. Failures: `dataTag.property.test.ts` (Property 16) and `spectra.test.ts` result shape at dial 1080 and 1090. Cause: the tests still expected `levelLossDb1000`, `fidelity1700Db`, `fidelityDeltaDb` to be `null` on-band, but task 15.1 fills them (from `computeSpeechFidelityMetrics` of the snapshot's setting, filter centre and tuned carrier). No shipped code was wrong.
+- Fix (tests only): on-band the six Task 12.3 and 15.1 members must be finite numbers equal to `computeSpeechFidelityMetrics` of the snapshot; the Task 14.3 members stay `null` in these harnesses (no rc output); off-band every member is `null`. `audioFilter` was added to the full key list of both tests (`null` in these harnesses). Property 16 mutant checks unchanged. New full structure test of the rc-mode `audioFilter` in `audioStage.test.ts`.
+- Developer verification after the fix: `npm.cmd test` 693 passed, 0 failed, 1 skipped, 28.06 s; Vite build passed, 88 modules transformed.
+
+### Task 12.7 (scope change): fixed antenna, no Task A (formal implementation, test run pending)
+
+- Developer decision: the competition MVP has no loop antenna and no Task A. Tasks B to E keep their letters.
+- New `src/receiver/antennaPolicy.ts`: `MVP_ANTENNA_POLICY` (fixed gains A = 1, B = 1, the Milestone 1 equal-level plan), `DIRECTIONAL_ANTENNA_POLICY` (task 12 model), `antennaGainsFor` (RangeError for a fixed gain outside [0.05, 1]). `planRender(state, antenna)`: the pure default stays directional so the task 12 tests stay valid; `runRenderChain` defaults to the MVP policy, so `publishRenderResult`, `requestRender` and the cues use fixed gains and ignore `antennaAngleDeg`. `antennaModel.ts`, `evaluateTaskA` and their tests are kept, unused by the story.
+- Expected numbers (not yet measured with the fixed policy): SNR equals the task 12.3 best-angle values (WIDE 21.73, MEDIUM 26.00, NARROW 28.10 dB) because Station A has gain 1 in both cases. Station B now arrives at the same level as Station A (was -8.1 dB at the old default angle 0), so WIDE's DIR drops below the 20.4 dB measured at angle 30; Task C should be WIDE NOT_YET (interference), MEDIUM PASS, NARROW NOT_YET (fidelity). `tests/unit/taskCFixedAntenna.test.ts` measures and asserts this and prints the numbers; they are recorded here only after a real run.
+- Not yet switched: `finalBroadcast.ts` still reads `antennaAngleDeg` through the directional model; to be changed in task 16. The test page antenna input (`src/ui/receiverCorePanel.ts`) now has no effect on the render.
+- Docs synced: `requirements.md` and `design.md` (new "Scope change 2026-11-30" sections), `tasks.md` (12.7, 15.x, 17, 19.x), `integration-contract.md` §0b, `gameplay-flow.md` §0, `project-brief.md`, steering rule 11, stage table and scope freeze.
+
+### Task 15 (formal implementation, test run pending)
+
+- `taskEvaluators.ts`: `withConsecutivePass(evaluate, pendingReasonKey)` (pure, over a history of inputs; PASS iff the two most recent both pass; `<task>.confirming` otherwise when the latest passed), `CONSECUTIVE_PASSES_REQUIRED = 2`. Thresholds unchanged.
+- New `src/receiver/taskMonitor.ts`: `MVP_TASK_IDS` (B, C, D, E), `BEAT_TASK_GATES`, `evaluateMvpTask` (context checks: B and C need Station A tuning outside Service_Mode, D needs Service_Mode with the RC detector, E needs the RC detector and the service signal or Station A; only `measured` metrics are judged), `createTaskMonitor` (context per requested generation; ignores stale copies and clears the streak, ignores duplicate, older and unrequested generations, and after `reset()` every generation requested before it).
+- `dataInterface.ts`: the shared scheduler feeds the monitor; `requestRender(state, { broadcastIncludesAudioLpf })` (the Task E flag now reaches the render through the scheduler path), `onTaskResults`, `getTaskResults`; power off (`requestRender` with power false, `notifyPowerChanged(false)`) resets the task results.
+- Tests written, not yet run: `antennaPolicy.test.ts`, `taskCFixedAntenna.test.ts` (task 15.3: storm scenario, Task B pass region; first written with the mis-transcribed MEDIUM -2..+1 and NARROW -1..+1, corrected below), `taskEvaluators.property.test.ts` (Property 13, seed 20260413, and Property 14, seed 20260414, 200 runs each, with mutant checks), `taskMonitor.test.ts`.
+- Property test results: PENDING. Pass/fail, seeds, run counts and shrunk counterexamples are added here after the developer's run; nothing is claimed before.
+
+### Task 15.3: Task B pass region mismatch (diagnosis and correction)
+
+**Failure observed (developer run of the nine affected files).** 8 files passed, 1 failed; 95 tests passed, 2 failed, both in `tests/unit/taskCFixedAntenna.test.ts`, both Task B:
+- "WIDE k = -5..+4, MEDIUM k = -2..+1, NARROW k = -1..+1": the shipped evaluator gave MEDIUM k = -5..+4 (all ten window positions pass). The NARROW assertion was not reached.
+- "dial 1082, MEDIUM: k = +2, NOT_YET": the shipped evaluator gave PASS.
+- The Task C storm scenario, the fixed-antenna tests, the task monitor and Property 13/14 files passed in the same run.
+
+**Feasibility record versus documents.** The T5 output in `.tmp-logs/tuning-1khz.log` (`scripts/feasibility/tuning.mjs`) prints two rules:
+
+| Setting | T5 rule (ii), 3 dB (adopted) | T5 1 dB rule (comparison only) | Value written in Technical_Review §6a and copied to design, tasks, contract, gameplay flow and the test |
+|---|---|---|---|
+| WIDE | k = -5..+4 | -5, -3..+3 | -5..+4 |
+| MEDIUM | k = -5..+4 | -2..+1 | -2..+1 |
+| NARROW | k = -2..+2 | 0..+1 | -1..+1 |
+
+Per-k T5 numbers (level loss / fidelity change, dB): MEDIUM k = -5 2.25 / -1.14, -4 2.52 / -1.31, -3 0.38 / -1.43, -2 0.58 / -0.95, -1 0 / -0.28, 0 0 / 0, +1 0 / +0.23, +2 0 / -1.85, +3 0.92 / -2.74, +4 1.79 / -2.17 (all PASS). NARROW: k = -3 3.32, +3 3.90, -4 5.22, +4 5.36, -5 6.12 dB level loss (NOT_YET), -2..+2 at most 2.22 dB with fidelity change >= 0 (PASS). WIDE: level loss at most 1.20 dB, fidelity change at least -0.12 dB (all PASS). Full table in Technical_Review §6a.
+
+**Root cause.** A transcription error in Technical_Review §6a: the MEDIUM region was taken from the T5 1 dB-rule column, and the NARROW region matches neither column. The error propagated into design.md, tasks.md 15.3, the "Spec correction before Task 8" entry above, `gameplay-flow.md` and the task 15.3 test. The shipped algorithm is not at fault: `computeSpeechFidelityMetrics` and the T5 `demodTone` use the same signal (A_c 0.25, m 0.5, carrier 8000 Hz, phase 0), the same effective-bandwidth filter design, the same Milestone 1 detector (|x|, 2500 Hz LPF order 4, 20 Hz HPF order 2) and the same coherent window 4800..28799; the only differences (signal length 48000 versus 28800 with causal filters, Float32 input, sign of the imaginary part) do not change the result. Filter coefficients per setting come from `RF_FILTER_TABLE` and are covered by Property 2 and the CSV test. The test's `filterCentreHz = 8000 + 400k`, `carrierHz = 8000` and the perfect-tuning reference (same setting, centre = carrier) are correct.
+
+A second transcription error found in the same review section: §6a quoted T6 as "MED reaches DIR >= 30 at every angle on the 5 deg grid: true"; the log prints `false` (MEDIUM 24.7 dB at 120 degrees, worst phase). Corrected in §6a with the original numbers kept; that directional-antenna scenario is historical (antenna removed from the MVP).
+
+**Decision (developer, option (a)).** Keep the 3 dB rule, `computeSpeechFidelityMetrics`, the Task B evaluator and the RF filters unchanged. Task B is the entry-level tuning task: its teaching goal is finding the target station and reading the spectrum and reception quality, not fine-tuning precision. Rejected: a 1 dB rule (a threshold change; WIDE becomes non-contiguous with k = -4 failing, NARROW only 0..+1, asymmetric).
+
+**Corrections (no DSP change).**
+- `tests/unit/taskCFixedAntenna.test.ts`: point-by-point comparison of the shipped `levelLossDb1000`, `fidelity1700Db`, `fidelityDeltaDb` against the T5 record (tolerance 0.015 dB for the 2-decimal record), with a per-point console dump; expected regions WIDE and MEDIUM k = -5..+4, NARROW k = -2..+2; dial 1082 MEDIUM PASS; counterexamples kept: NARROW k = -5, -4, -3, +3, +4 NOT_YET `taskB.levelLoss`, dial 1077 NARROW through the published `RenderResult`, off-band dials 820, 1074, 1085, 1096 (`taskB.offStation`, metrics `null`, `taskB.unavailable`) and Station B dial 1090 (`taskB.offStation`).
+- New flow check "Task B to Task C flow": WIDE passes Task B at every Station A window position; switching to MEDIUM must pass Task C at least at k = -2..+2 (from T5, MEDIUM fidelity1700 is -3.23 dB at k = +3, so a player there tunes back one step, which Task B tolerates). WIDE's Task C result away from perfect tuning is only logged, not asserted (its effective bandwidth clamps at the window's low edge).
+- Docs: Technical_Review §6a (regions, correction note, full T5 table, T6 MEDIUM sentence), design.md (scope-change table, evaluator TSDoc, testing strategy), tasks.md 15.3, requirements.md scope-change section, `integration-contract.md` §4 and §0b items 5-7, `gameplay-flow.md` Task B section and Task A header.
+
+**Two consecutive passes and player effort.** One commit gives one render, so after the player stops on a passing setting only one result exists and the task stays `<task>.confirming`. No Receiver_Core change in this round: `integration-contract.md` §0b item 6 tells the Game Host to request one confirmation render of the unchanged state after a `confirming` update (not in the same debounce window), so the player never has to move a control again. With the seeded, deterministic DSP the confirmation render reproduces the first numbers; the rule guards against stale, superseded or pre-power-off results, not against random variation. `taskMonitor.test.ts` ("one pass is only `confirming`; the second consecutive pass confirms") already covers two generations with the same context.
+
+**Verification: PENDING.** Developer re-run of the affected files; the per-point dump, the measured regions and the flow table are recorded here only after that run.
