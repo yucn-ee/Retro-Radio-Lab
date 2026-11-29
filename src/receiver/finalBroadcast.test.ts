@@ -7,8 +7,11 @@ import {
   type FinalBroadcastState,
 } from "./finalBroadcast";
 
+// NOTE: vitest only collects `tests/**/*.test.ts`, so this file is not run; the task 16 tests are in
+// `tests/unit/finalBroadcast.test.ts`. Kept compiling until the developer decides to delete it.
 const STATE: FinalBroadcastState = {
   power: true,
+  tuningKhz: 1080,
   rfBandwidthSetting: "medium",
   antennaAngleDeg: 30,
   detectorTauUs: 200,

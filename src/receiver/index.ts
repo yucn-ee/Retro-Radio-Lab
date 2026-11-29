@@ -11,6 +11,7 @@ export * from "./cues";
 export * from "./antennaModel";
 export * from "./antennaPolicy";
 export * from "./taskMonitor";
+export * from "./storyDirector";
 export * from "./snr";
 export * from "./rcDetector";
 export * from "./detectorMetrics";
