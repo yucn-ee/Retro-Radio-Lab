@@ -2,7 +2,7 @@
 
 Open `/game.html` after running `npm run dev`. After the prologue, choose Service Bench. On desktop use Notebook → Engineering notes → Contents. On mobile use the Notebook tab and the topic picker. Select **Carrier and Sidebands** to see the illustrated spread and open its **Technical sticky note**.
 
-The sample uses draft English copy and two analytic, illustrative SVGs. The carrier is 8 kHz, the modulating tone is 1 kHz, and the illustration uses a modulation depth of 0.6. The spectrum shows relative amplitude, with both sidebands at 0.3 of the carrier. The Analyzer remains the source of live receiver measurements. KaTeX turns the LaTeX into browser-rendered MathML when the sticky note is opened. Reading the formulas and reference links has no effect on progression.
+All eleven topics now have English lesson copy, two illustrative SVGs, a handwritten note, practice instructions and a technical sticky note. The Carrier and Sidebands example uses two analytic SVGs. See [the curriculum and checked references](notebook-curriculum.md). The carrier is 8 kHz, the modulating tone is 1 kHz, and the illustration uses a modulation depth of 0.6. The spectrum shows relative amplitude, with both sidebands at 0.3 of the carrier. The Analyzer remains the source of live receiver measurements. KaTeX turns the LaTeX into browser-rendered MathML when the sticky note is opened. Reading the formulas and reference links has no effect on progression.
 
 ## Artwork slots
 
@@ -18,7 +18,7 @@ These are surface textures, scaled to their panels. The CSS supplies the cover, 
 
 ## Content and integration
 
-Page IDs and existing non-demo copy live in [notebook-pages.ts](../../src/service-bench/notebook-pages.ts). Keep IDs stable when replacing copy or styling. Topic, pagination and notebook activation still report the same IDs to the Game Host. The Engineer’s Reference retains the shared recording photograph. The sticky note is local to the Notebook and does not emit a page or completion event. External references are marked “Modern references added in 2026” and open in their own tab, preserving the original reader.
+Page IDs, lesson copy, LaTeX, symbol explanations and reference assignments live in [notebook-pages.ts](../../src/service-bench/notebook-pages.ts). Keep IDs stable when replacing copy or styling. Topic, pagination and notebook activation still report the same IDs to the Game Host. The Engineer’s Reference retains the shared recording photograph. The sticky note is local to the Notebook and does not emit a page or completion event. External references are marked “Modern references added in 2026” and open in their own tab, preserving the original reader.
 
 ## Adjacent page turns
 

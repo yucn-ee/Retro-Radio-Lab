@@ -241,7 +241,15 @@
   background: #fffaee50;
   font-size: clamp(.94rem, 2.1vw, 1.18rem);
 }
-.notebook-equation { min-width: 0; overflow-x: auto; }
+.notebook-equation {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  min-height: 2.4em;
+  padding-block: .3rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
 .notebook-equation math { margin: 0 auto; }
 .notebook-symbols { margin: .65rem 0 .9rem; font-size: .9rem; }
 .notebook-symbols > div {
@@ -284,3 +292,6 @@
   }
   .notebook-heading-actions { width: 100%; }
 }
+
+.notebook-diagram-block { fill: #e9d8c7; stroke: #967787; stroke-width: 1.1; }
+.notebook-diagram-band { fill: #abbc9c4a; }

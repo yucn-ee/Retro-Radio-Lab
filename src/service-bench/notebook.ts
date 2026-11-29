@@ -1,4 +1,5 @@
-import { notebookPages as pages } from "./notebook-pages";
+import { notebookPages as pages, notebookReferences, type NotebookLesson } from "./notebook-pages";
+import { paintNotebookDiagrams } from "./notebook-diagrams";
 import { mountCarrierLesson } from "./notebook-carrier";
 import { mountNotebookTurn, type PageTurnDirection } from "./notebook-turn";
 import "./notebook.css";
@@ -25,8 +26,6 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage, playPage
   const previous = document.querySelector<HTMLButtonElement>("#notebook-previous")!;
   const next = document.querySelector<HTMLButtonElement>("#notebook-next")!;
   const indexMenu = reader.querySelector<HTMLDetailsElement>(".notebook-index")!;
-  const waveform = reader.querySelector<HTMLElement>("#notebook-waveform")!;
-  const spectrum = reader.querySelector<HTMLElement>("#notebook-spectrum")!;
   const stickyButton = reader.querySelector<HTMLButtonElement>("#notebook-sticky-open")!;
   const sticky = reader.querySelector<HTMLDialogElement>("#notebook-sticky-reader")!;
   const equations = sticky.querySelector<HTMLElement>("#notebook-equations")!;
@@ -38,19 +37,21 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage, playPage
       else control.removeAttribute("aria-disabled");
     }
   });
-  mountCarrierLesson(waveform, spectrum);
+
   useArt(reader, "--notebook-spread-art", "notebook-open-spread");
   useArt(reader, "--notebook-page-art", "notebook-single-page");
   useArt(reader, "--notebook-sticky-art", "notebook-sticky-note");
-  let math: Promise<void> | undefined;
+  let renderMath: typeof import("./notebook-math").renderNotebookMath | undefined;
   stickyButton.addEventListener("click", () => {
     if (sticky.open) return;
     sticky.showModal();
-    math ??= import("./notebook-math").then(({ renderNotebookMath }) => {
-      renderNotebookMath(sticky, equations);
+    const lesson = pages[current];
+    equations.textContent = "Loading formulas…";
+    void import("./notebook-math").then((module) => {
+      renderMath = module.renderNotebookMath;
+      if (sticky.open && pages[current] === lesson) renderMath(sticky, equations, lesson);
     }).catch(() => {
-      equations.textContent = "The formulas are unavailable. The diagrams and explanations are still available.";
-      math = undefined;
+      if (pages[current] === lesson) equations.textContent = "The formulas are unavailable. The diagrams and explanations are still available.";
     });
   });
   const recording = document.createElement("button");
@@ -84,23 +85,44 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage, playPage
   function paintSpread(destination: HTMLElement, index: number) {
     const page = pages[index];
     function content(id: string) { return destination.querySelector<HTMLElement>(`#${id}`)!; }
-    const illustrated = page.id === "carrier-and-sidebands";
     content("notebook-title").textContent = page.title;
-    content("notebook-principle").textContent = illustrated
-      ? "Picture a steady hum with its volume rising and falling. In AM, a fast carrier does the humming. The slower sound changes its height, leaving a pair of sidebands around the carrier."
-      : page.principle;
-    content("notebook-tip").textContent = illustrated
-      ? "Tune to 1080 kHz and open RF Spectrum. Find the carrier and the peaks on either side. Then switch to AM Waveform and use Compare to reveal the model envelope."
-      : page.tip;
-    content("notebook-advanced").textContent = page.advanced;
-    const note = content("notebook-details") as HTMLDetailsElement;
-    note.open = false;
-    note.hidden = illustrated;
+    content("notebook-principle").textContent = page.principle;
+    content("notebook-tip").textContent = page.tip;
+    content("notebook-details").hidden = true;
     for (const id of ["notebook-waveform", "notebook-spectrum", "notebook-handwriting", "notebook-sticky-open"]) {
-      content(id).hidden = !illustrated;
+      content(id).hidden = false;
     }
-    content("notebook-handwritten-note").textContent = illustrated ? "Watch the edges of the wave. That’s where the tune is hiding." : "";
+    content("notebook-handwritten-note").textContent = page.note;
+    if (page.id === "carrier-and-sidebands") mountCarrierLesson(content("notebook-waveform"), content("notebook-spectrum"));
+    else paintNotebookDiagrams(page.id, content("notebook-waveform"), content("notebook-spectrum"));
     destination.querySelector<HTMLElement>(".notebook-recording-photo")!.hidden = page.id !== "engineers-reference";
+  }
+
+  function paintSticky(page: NotebookLesson) {
+    sticky.querySelector("#notebook-sticky-title")!.textContent = page.title;
+    sticky.querySelector("#notebook-in-radio-copy")!.textContent = page.inRadio;
+    const symbols = sticky.querySelector(".notebook-symbols")!;
+    symbols.replaceChildren(...page.symbols.map(({ tex, meaning }) => {
+      const row = document.createElement("div");
+      const term = document.createElement("dt");
+      term.dataset.tex = tex;
+      const description = document.createElement("dd");
+      description.textContent = meaning;
+      row.append(term, description);
+      return row;
+    }));
+    sticky.querySelector("#notebook-references")!.replaceChildren(...page.references.map((key) => {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = notebookReferences[key].url;
+      link.textContent = notebookReferences[key].title;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      item.append(link);
+      return item;
+    }));
+    equations.replaceChildren();
+    if (renderMath) renderMath(sticky, equations, page);
   }
 
   function show(index: number, notify = true) {
@@ -108,6 +130,7 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage, playPage
     current = index;
     reader.dataset.page = pages[index].id;
     paintSpread(spread, index);
+    paintSticky(pages[index]);
     indexMenu.open = false;
     sticky.close();
     pageNumber.textContent = `${index + 1} / ${pages.length}`;
