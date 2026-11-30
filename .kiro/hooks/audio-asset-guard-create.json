@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Audio Asset Guard (new file)",
+      "trigger": "PostFileCreate",
+      "description": "Review-only agent hook. Fires when a new audio file or provenance record is created. Companion of Audio Asset Guard, which only covers saves.",
+      "matcher": "\\.(wav|mp3|ogg|opus|m4a|aac|flac)$|SOURCE\\.md$|[\\\\/]audio[\\\\/].*\\.(ts|js)$",
+      "action": {
+        "type": "agent",
+        "prompt": "[Hook: Audio Asset Guard, new file] A new audio file, provenance record or audio code file was just created. Do a short, read-only review. Do NOT run terminal commands, tests or builds. Do NOT edit, create or delete any file. Report in chat in Traditional Chinese (Taiwan), keeping identifiers and paths in English.\n\nChecks (authority: docs/game-design/audio-cue-sheet.md; docs/game-design/integration-contract.md sections 10, 12, 13; steering DSP rules 5 and 8):\n1. The new file has a provenance record: file name, content or text, producer or tool, licence (explicit for BGM and voice), date, and source label (AM pipeline render, pre-generated DSP output, pre-recorded audio, or playback mix). Flag missing records or licences that do not allow public redistribution.\n2. If the file is, or contains, the Nov. 4 clean sign-off, it must be documented as DSP INPUT only and must not be listed in any cue table as a playable cue.\n3. Size and format fit the budget in audio-cue-sheet.md section 6 (mono voice, compressed format, total download target under 3 MB for voice; flag large BGM files as a WARNING).\n4. The file is referenced by exactly the loader path that the integration contract allows (a cue id handled by the audio layer, or an input to src/receiver/finalBroadcast.ts). Flag orphan files and files loaded from an unexpected path.\n\nOutput: findings marked BLOCKER, WARNING or NOTE, then one verdict line: 'Audio Asset Guard: PASS', 'PASS with warnings' or 'BLOCKED'."
+      }
+    }
+  ]
+}
