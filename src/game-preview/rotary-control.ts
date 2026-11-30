@@ -15,6 +15,7 @@ export function mountRotaryControl(
   onPosition?: (value: number) => void,
   stop = maxDialAngle,
   mapping?: RotaryMapping,
+  sensitivity: (event: PointerEvent) => number = () => 1,
 ) {
   let drag: { id: number; point: Point; angle: number; adjusted: boolean; hub: boolean; axis?: "x" | "y" } | undefined;
   const angleFor = (value: number) => {
@@ -61,7 +62,8 @@ export function mountRotaryControl(
     for (const sample of samples?.length ? samples : [event]) {
       const point = pointAt(sample, bounds);
       if (!drag.hub) {
-        drag.angle = turnDial(drag.angle, drag.point, point, gestureStop);
+        const delta = turnDial(drag.angle, drag.point, point, Infinity) - drag.angle;
+        drag.angle = limitDialAngle(drag.angle + delta * sensitivity(event), gestureStop);
       } else {
         const right = point.x - drag.point.x;
         const up = drag.point.y - point.y;
@@ -69,7 +71,7 @@ export function mountRotaryControl(
           if (Math.max(Math.abs(right), Math.abs(up)) < .065) continue;
           drag.axis = Math.abs(right) >= Math.abs(up) ? "x" : "y";
         }
-        drag.angle = limitDialAngle(drag.angle + 60 * (drag.axis === "x" ? right : up), gestureStop);
+        drag.angle = limitDialAngle(drag.angle + 60 * sensitivity(event) * (drag.axis === "x" ? right : up), gestureStop);
       }
       drag.point = point;
     }

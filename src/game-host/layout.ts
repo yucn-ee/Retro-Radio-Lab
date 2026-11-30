@@ -103,12 +103,12 @@ export function composeGame() {
         radioPanel.prepend(radio);
         benchHeader.prepend(objective);
         benchFooter.prepend(reading);
-        benchFooter.append(engineering);
+
       } else {
         stage.prepend(radio);
         workshopHeader.prepend(objective);
         closeUp.after(reading);
-        reading.append(engineering);
+
       }
       window.scrollTo(0, 0);
     },

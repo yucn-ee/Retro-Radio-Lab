@@ -39,6 +39,7 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
           <span role="status" data-sound-status></span>
         </div>
         <div class="storybook-turn">
+          <button type="button" data-return-bench hidden>Return to controls</button>
           <button type="button" data-skip>Skip scene</button>
           <button type="button" data-continue>Continue</button>
         </div>
@@ -57,6 +58,21 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
   const caption = panel.querySelector<HTMLElement>("[data-caption]")!;
   const skip = dialog.querySelector<HTMLButtonElement>("[data-skip]")!;
   const next = dialog.querySelector<HTMLButtonElement>("[data-continue]")!;
+  const returnBench = dialog.querySelector<HTMLButtonElement>("[data-return-bench]")!;
+  let returnFocus: HTMLElement | null = null;
+  const isStorm = () => active?.scene.id === "ill3" && !active.photo && !!stormDock;
+  function readStorm() {
+    if (!isStorm()) return;
+    if (!dialog.open) dialog.showModal();
+    next.focus({ preventScroll: true });
+  }
+  function backToControls() {
+    if (!isStorm()) return;
+    // Reading visibility is local UI state. The Director's pending outcome stays untouched.
+    dialog.close();
+    (document.getElementById("storm-illustration") ?? returnFocus)?.focus({ preventScroll: true });
+  }
+  returnBench.addEventListener("click", backToControls);
   const soundControl = dialog.querySelector<HTMLElement>(".storybook-sound")!;
   const audioToggle = soundControl.querySelector<HTMLButtonElement>("[data-sound]")!;
   const audioStatus = soundControl.querySelector<HTMLElement>("[data-sound-status]")!;
@@ -109,6 +125,7 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
     caption.textContent = current.text;
     panel.hidden = photo;
     skip.hidden = photo;
+    returnBench.hidden = !isStorm();
     next.textContent = photo ? "Back to notebook" : index === scene.panels.length - 1 ? "Finish scene" : "Continue";
     soundControl.hidden = photo || sound === null;
     if (photo) sound?.stop();
@@ -172,11 +189,8 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
 
     paint(false);
     if (dock) {
-      const origin = document.activeElement;
-      const pageOffset = window.scrollY;
-      if (!dialog.open) dialog.show();
-      if (origin instanceof HTMLElement && !dialog.contains(origin)) origin.focus({ preventScroll: true });
-      window.scrollTo(0, pageOffset);
+      returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      readStorm();
     } else {
       if (!dialog.open) dialog.showModal();
       next.focus();
@@ -189,21 +203,22 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
   skip.addEventListener("click", () => finish("skipped"));
   dialog.addEventListener("cancel", (event) => {
     event.preventDefault();
-    finish(active?.photo ? "finished" : "skipped");
+    if (isStorm()) backToControls();
+    else finish(active?.photo ? "finished" : "skipped");
   });
   dialog.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && dialog.parentElement === stormDock) {
       event.preventDefault();
-      finish("skipped");
+      backToControls();
     }
   });
 
   return {
     showCutscene: (request: CutsceneRequest) => open(resolveCutscene(request), false),
     openRecordingPhoto: () => open({ scene: photoScene, index: 0 }, true),
-    updateStormCut: () => !active?.photo && active?.scene.id === "ill3" && dialog.open
+    updateStormCut: () => !active?.photo && active?.scene.id === "ill3"
       ? open(resolveCutscene({ id: "ill3", captionId: "cap.ill3.cut", mode: "storm-cut" }), false) : undefined,
-    focusStorm() { if (dialog.open && dialog.parentElement === stormDock) next.focus(); },
+    focusStorm: readStorm,
     dismiss: () => finish("interrupted"),
   };
 }

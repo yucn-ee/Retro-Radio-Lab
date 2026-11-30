@@ -972,3 +972,28 @@ button, label { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .workshop { --ui-motion: 0s; }
 }
+
+/* Small vernier aid travels with the physical receiver in all views. */
+.tuning-assist {
+  position: absolute;
+  z-index: 5;
+  inset: 100% .5rem auto auto;
+  display: flex;
+  align-items: center;
+  gap: .2rem;
+  padding: .15rem .3rem;
+  border-radius: .6rem;
+  background: #f3e9d8ed;
+  color: #514153;
+  box-shadow: 0 .15rem .45rem #51415318;
+  white-space: nowrap;
+  font: 700 .83rem/1.1 Nunito, sans-serif;
+}
+.tuning-assist .ui-button { min-height: 36px; min-width: 36px; padding: .3rem .5rem; background: transparent; box-shadow: none; }
+.tuning-assist output { min-width: 5.1rem; text-align: center; font-variant-numeric: tabular-nums; }
+.tuning-assist [aria-pressed="true"] { background: #e7c9b8; text-decoration: underline; text-underline-offset: .2em; }
+.tuning-assist button:disabled { opacity: .5; }
+@media (max-width: 1199px) {
+  .bench #radio-panel { padding-bottom: 3.5rem; }
+  .tuning-assist .ui-button { min-height: 44px; min-width: 44px; }
+}

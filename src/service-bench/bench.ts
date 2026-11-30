@@ -11,9 +11,10 @@ import { sameReceiverSettings, toggleHold } from "./bench-state";
 import { mountAnalyzerArt } from "./analyzer-art";
 import { mountBenchRotaries } from "./controls";
 import { createMeasurementFeed, type MeasurementDisplay, type MeasurementPublication } from "./measurement-feed";
-import { measurementModes, stationSearch, type MeasurementMode } from "./measurements";
+import { measurementModes, type MeasurementMode } from "./measurements";
 import { createBenchPlayback } from "./playback";
 import { readRadioSettings, setRadioSettings } from "./receiver-control-adapter";
+import { stationSearchFrame } from "./station-search";
 import { mountScope } from "./scope";
 import { benchTasks, storyBeatOrder, taskOrder, type TaskId } from "./tasks";
 import { mountBenchViews } from "./views";
@@ -219,19 +220,19 @@ export function mountServiceBench(host?: BenchHost) {
     paintRotaries(settings);
 
     const missingAudioSpectrum = mode === "audio-spectrum" && !publication?.result.audioFilter;
-    const frame = !analyzerOn || missingAudioSpectrum ? null : mode === "rf-spectrum" ? stationSearch : publication?.frames[mode] ?? null;
+    const frame = !analyzerOn || missingAudioSpectrum ? null : mode === "rf-spectrum" ? stationSearchFrame(settings.tuningKhz) : publication?.frames[mode] ?? null;
     const status = !analyzerOn ? "off" : isSearch ? "guide" : held ? "hold"
       : !settings.power || missingAudioSpectrum ? "unavailable"
       : measurements.status === "ready" && !live ? "stale" : measurements.status;
     const statusLabels = {
       off: "Off", guide: "Illustrative", hold: held?.result.stale ? "Hold · Stale" : "Hold · Measured",
-      ready: "Measured", loading: publication ? "Loading · Prior" : "Loading", stale: "Stale", unavailable: "Unavailable",
+      ready: "Measured", loading: publication ? "Updating · Prior" : "Updating", stale: "Stale", unavailable: "Unavailable",
     };
     crt.dataset.powered = String(analyzerOn);
     crt.dataset.measurementStatus = status;
     crtMode.textContent = measurementModes[mode];
     crtState.textContent = statusLabels[status];
-    let metricLabel = "";
+    let metricLabel = isSearch ? currentFrequency : "";
     const detector = publication?.result.detectorMetrics;
     const audioFilter = publication?.result.audioFilter;
     if (publication && !isSearch) {
@@ -240,7 +241,8 @@ export function mountServiceBench(host?: BenchHost) {
           : publication.settings.detectorMode === "ideal" ? "Ideal detector" : "RC measure unavailable";
       } else if (mode === "audio-output" || mode === "audio-spectrum") {
         metricLabel = audioFilter ? `LPF ${audioFilter.cutoffHz} Hz` : "Audio LPF unavailable";
-      } else if (mode === "rf-filter") metricLabel = `Dial ${publication.settings.tuningKhz} kHz`;
+      } else if (mode === "rf-filter") metricLabel = publication.result.tuningOffsetHz.tag === "measured"
+        ? `Dial ${publication.settings.tuningKhz} kHz` : "Noise only";
     }
     crtMetrics.textContent = analyzerOn ? metricLabel : "";
     crtMetrics.title = publication && !isSearch
@@ -250,7 +252,9 @@ export function mountServiceBench(host?: BenchHost) {
     crtMessage.textContent = !analyzerOn ? "Analyzer off" : status === "loading" ? "Rendering receiver…"
       : settings.power ? "Measurement unavailable." : "Switch on the receiver to measure.";
     canvas.hidden = frame === null;
-    canvas.setAttribute("aria-label", `${statusLabels[status]} · ${measurementModes[mode]}`);
+    canvas.setAttribute("aria-label", `${statusLabels[status]} · ${measurementModes[mode]}${isSearch
+      ? ` · ${currentFrequency} · full band 600–1600 kHz and local 60 kHz guide, not FFT data`
+      : metricLabel ? ` · ${metricLabel}` : ""}`);
     legend.replaceChildren();
     frame?.stations?.forEach((station, index) => {
       const entry = document.createElement("span");
@@ -270,7 +274,7 @@ export function mountServiceBench(host?: BenchHost) {
     if (frame?.rf) {
       const band = document.createElement("span");
       band.dataset.trace = "band";
-      band.textContent = "−3 dB band";
+      band.textContent = publication?.result.tuningOffsetHz.tag === "measured" ? "−3 dB band" : "Parked filter · −3 dB";
       band.title = frame.rf.edgesHz.map((hz) => String(hz / 1000)).join("–") + " scaled kHz";
       legend.append(band);
     }

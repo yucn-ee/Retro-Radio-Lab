@@ -17,10 +17,9 @@
 }
 #game-host .bench-footer > #story-reading { position: static; translate: none; margin-inline: auto; }
 
-#storm-dock:not(:empty) { background: #231c27; }
-#storm-dock .storybook-player { position: static; width: min(100%, 42rem); height: auto; margin-inline: auto; }
-#storm-dock .storybook-page { width: 100%; }
-#storm-dock .storybook-art { max-width: 34rem; width: 100%; margin-inline: auto; }
+/* Storm is a top-layer reader, never a second document section below the bench. */
+#storm-dock { display: contents; }
+#storm-dock .storybook-player { position: fixed; inset: 0; width: 100%; height: 100dvh; }
 .game-engineering { max-width: calc(100vw - 1.5rem); overflow-wrap: anywhere; }
 
 .game-audio-status {
@@ -40,3 +39,17 @@
   max-height: min(38dvh, calc(var(--reading-space) + 4rem));
   grid-template-rows: minmax(0, 1fr) auto auto auto;
 }
+
+#bench-debug .game-engineering {
+  margin: 0;
+  width: auto;
+  max-width: 100%;
+  padding: .4rem 0 0;
+  color: var(--ink);
+  background: none;
+  font-size: .78rem;
+  line-height: 1.4;
+}
+
+.engineering-evidence summary { cursor: pointer; padding-block: .35rem; font-weight: 700; }
+.engineering-evidence pre { max-height: 28dvh; overflow: auto; margin: .25rem 0 0; font-size: .72rem; white-space: pre-wrap; overflow-wrap: anywhere; }
