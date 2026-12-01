@@ -13,6 +13,7 @@ const scheduler = vi.hoisted(() => {
   return {
     results,
     errors,
+    reset() { generation = 0; results.clear(); errors.clear(); },
     onRenderResult: vi.fn((fn: (result: RenderResult) => void) => {
       results.add(fn);
       return () => { results.delete(fn); };
@@ -22,6 +23,7 @@ const scheduler = vi.hoisted(() => {
       return () => { errors.delete(fn); };
     }),
     requestRender: vi.fn(() => ++generation),
+    notifyPowerChanged: vi.fn(),
     disposeRenderScheduler: vi.fn(() => { generation = 0; }),
   };
 });
@@ -31,6 +33,7 @@ vi.mock(import("../../src/receiver"), async (load) => ({
   onRenderResult: scheduler.onRenderResult,
   onRenderError: scheduler.onRenderError,
   requestRender: scheduler.requestRender,
+  notifyPowerChanged: scheduler.notifyPowerChanged,
   disposeRenderScheduler: scheduler.disposeRenderScheduler,
 }));
 
@@ -70,7 +73,7 @@ function fixture(renderGeneration: number): RenderResult {
 describe("service bench receiver integration", () => {
   let feed: ReturnType<typeof createMeasurementFeed> | undefined;
 
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => { scheduler.reset(); feed = undefined; vi.clearAllMocks(); });
   afterEach(() => feed?.clear());
 
   it("previews the four MVP engineering tasks across the original seven beats", () => {
@@ -177,7 +180,8 @@ describe("service bench receiver integration", () => {
 
     feed.clear();
     expect(displays.at(-1)).toEqual({ status: "unavailable", publication: null });
-    expect(scheduler.disposeRenderScheduler).toHaveBeenCalledOnce();
+    expect(scheduler.notifyPowerChanged).toHaveBeenCalledWith(false);
+    expect(scheduler.disposeRenderScheduler).not.toHaveBeenCalled();
     expect(scheduler.results.size).toBe(0);
     feed.request({ ...snapshot, power: false });
     expect(scheduler.requestRender).toHaveBeenCalledTimes(2);

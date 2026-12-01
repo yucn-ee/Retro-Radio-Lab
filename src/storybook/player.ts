@@ -1,6 +1,7 @@
 import { artworkUrl, audioUrl } from "./media";
 import { panelSound, photoScene, resolveCutscene, type CutsceneOutcome, type CutsceneRequest } from "./scenes";
 import { channels, createStorybookSound } from "./sound";
+import { recordedTranscript } from "../game-host/media-library";
 import "./player.css";
 
 type Cutscene = ReturnType<typeof resolveCutscene>;
@@ -78,6 +79,7 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
   const audioStatus = soundControl.querySelector<HTMLElement>("[data-sound-status]")!;
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let active: (Cutscene & { photo: boolean }) | null = null;
+  let radioCaption: { scene: "ill2" | "ill3"; text: string } | undefined;
   let pending: { promise: Promise<CutsceneOutcome>; resolve: (outcome: CutsceneOutcome) => void } | null = null;
 
   const sound = assetAudio ? createStorybookSound((finishedUrl) => {
@@ -126,7 +128,9 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
     progress.textContent = photo ? "Notebook photograph" : `${index + 1} / ${scene.panels.length}`;
     speaker.textContent = current.speaker ?? "";
     speaker.hidden = !current.speaker;
-    caption.textContent = current.text;
+    const fallback = scene.id === "ill2" ? recordedTranscript("vo.nightly.signoff")?.[0]
+      : scene.id === "ill3" && index < 2 ? recordedTranscript("vo.nov3.signoff")?.[index] : undefined;
+    caption.textContent = radioCaption?.scene === scene.id && index < scene.panels.length - (scene.id === "ill3" ? 1 : 0) ? radioCaption.text : fallback ?? current.text;
     panel.hidden = photo;
     skip.hidden = photo;
     returnBench.hidden = !isStorm();
@@ -145,6 +149,7 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
     const completion = pending;
     pending = null;
     active = null;
+    radioCaption = undefined;
     sound?.stop();
     dialog.close();
     completion?.resolve(outcome);
@@ -152,7 +157,8 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
 
   function advance() {
     if (!active) return;
-    if (active.photo || active.index === active.scene.panels.length - 1) finish("finished");
+    // Reading may finish early; only the audio owner's real end can emit a tape cut.
+    if (active.photo || radioCaption?.scene === active.scene.id || active.index === active.scene.panels.length - 1) finish("finished");
     else {
       active.index += 1;
       paint();
@@ -177,6 +183,7 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
     let resolve!: (outcome: CutsceneOutcome) => void;
     const promise = new Promise<CutsceneOutcome>((complete) => { resolve = complete; });
     pending = { promise, resolve };
+    radioCaption = undefined;
     active = { scene, index, photo };
     const url = artworkUrl(scene.artwork);
     image.alt = scene.alt;
@@ -223,6 +230,11 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
     updateStormCut: () => !active?.photo && active?.scene.id === "ill3"
       ? open(resolveCutscene({ id: "ill3", captionId: "cap.ill3.cut", mode: "storm-cut" }), false) : undefined,
     focusStorm: readStorm,
+    setRadioCaption(scene: "ill2" | "ill3", text: string) {
+      if (active?.photo || active?.scene.id !== scene || radioCaption?.text === text) return;
+      radioCaption = { scene, text };
+      paint(false);
+    },
     dismiss: () => finish("interrupted"),
   };
 }

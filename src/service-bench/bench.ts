@@ -29,6 +29,8 @@ type BenchHost = {
   onPowerOff(): void;
   onMeasurement(): void;
   openRecordingPhoto(): void;
+  playPageTurnSound?(): void;
+  instrumentClick?(): void;
 };
 
 export function mountServiceBench(host?: BenchHost) {
@@ -120,7 +122,7 @@ export function mountServiceBench(host?: BenchHost) {
     const settings = receiver.get();
     feed.request(settings, { broadcastIncludesAudioLpf: engineeringTask === "E" });
     if (kind === "tuning") emit({ type: "tuning.committed", frequencyKhz: settings.tuningKhz, locked: isLocked() });
-    if (kind === "filter") emit({ type: "filter.changed", bandwidth: settings.rfBandwidthSetting });
+    if (kind === "filter") { host?.instrumentClick?.(); emit({ type: "filter.changed", bandwidth: settings.rfBandwidthSetting }); }
   }
 
   function isLocked() {
@@ -350,6 +352,7 @@ export function mountServiceBench(host?: BenchHost) {
     if (receiver.get().power) {
       receiver.set({ power: false });
       emit({ type: "power.changed", on: false });
+      host?.instrumentClick?.();
       return;
     }
     audioBlocked = false;
@@ -365,11 +368,13 @@ export function mountServiceBench(host?: BenchHost) {
     receiver.set({ power: true });
     commitMeasurement();
     emit({ type: "power.changed", on: true });
+    host?.instrumentClick?.();
   });
   analyzerPower.addEventListener("click", () => {
     analyzerOn = !analyzerOn;
     held = null;
     render();
+    host?.instrumentClick?.();
   });
   modeSelect.addEventListener("change", () => {
     if (!(modeSelect.value in measurementModes)) return;
@@ -380,10 +385,12 @@ export function mountServiceBench(host?: BenchHost) {
   compareButton.addEventListener("click", () => {
     compare = !compare;
     render();
+    host?.instrumentClick?.();
   });
   holdButton.addEventListener("click", () => {
     held = toggleHold(held, measurements.publication);
     render();
+    host?.instrumentClick?.();
   });
 
   shortcutBandwidth.addEventListener("change", () => {
@@ -421,6 +428,7 @@ export function mountServiceBench(host?: BenchHost) {
     render();
   }, host ? {
     openRecordingPhoto: host.openRecordingPhoto,
+    playPageTurnSound: host.playPageTurnSound,
     openedNotebookPage: (page) => emit({ type: "object.opened", id: "notebook", page }),
     closedNotebook: () => emit({ type: "object.closed", id: "notebook" }),
     selectedTab: (tab) => {

@@ -70,4 +70,27 @@ describe("confirmation render scheduling", () => {
     expect(core.requestRender).toHaveBeenCalledTimes(1);
     expect(core.notifyPowerChanged).toHaveBeenCalledWith(false);
   });
+  it("keeps post-power-cycle generations above the live Director's previous evidence floor", () => {
+    let generation = 40;
+    core.requestRender.mockImplementation(() => ++generation);
+    core.disposeRenderScheduler.mockImplementation(() => { generation = 0; });
+    try {
+      const publish = vi.fn();
+      const feed = createMeasurementFeed(publish);
+      const settings = { power: true } as ReceiverStateData;
+      feed.request(settings);
+      const floor = generation;
+      core.result!({ renderGeneration: generation, stale: false } as RenderResult);
+      feed.clear();
+      expect(publish).toHaveBeenLastCalledWith({ status: "unavailable", publication: null });
+      feed.request(settings);
+      expect(generation).toBeGreaterThan(floor);
+      core.result!({ renderGeneration: generation, stale: false } as RenderResult);
+      expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ status: "ready" }));
+      feed.clear();
+    } finally {
+      core.requestRender.mockImplementation(() => 1);
+      core.disposeRenderScheduler.mockReset();
+    }
+  });
 });

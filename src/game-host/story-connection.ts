@@ -23,6 +23,10 @@ export function connectGameStory(port: StoryPort & { now?: () => number }): Stor
           const result = await pre.ready();
           // A cancelled ready() must reject, not yield null: the Director retries null.
           if (epoch !== cacheEpoch) throw new Error("Broadcast preparation cancelled");
+          if (result && typeof document !== "undefined") document.dispatchEvent(new CustomEvent("rrl:media-render", { detail: {
+            source: result.label, messageSource: result.messageSource, durationS: result.durationS,
+            renderMs: result.renderMs, settings: result.params,
+          } }));
           return result;
         },
       };

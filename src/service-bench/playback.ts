@@ -2,7 +2,7 @@ import { CUE_FADE_S, findLoopPoints } from "../receiver";
 
 export function createBenchPlayback(createContext = () => new AudioContext()) {
   let context: AudioContext | undefined;
-  let active: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  let active: { source: AudioBufferSourceNode; gain: GainNode; startedAt: number } | null = null;
 
   function ramp(gain: AudioParam, level: number, time: number) {
     if (typeof gain.cancelAndHoldAtTime === "function") gain.cancelAndHoldAtTime(time);
@@ -66,12 +66,13 @@ export function createBenchPlayback(createContext = () => new AudioContext()) {
         }
       };
       source.start(0, loop ? source.loopStart : 0);
-      active = { source, gain };
+      active = { source, gain, startedAt: now };
       return true;
     },
     setVolume(volume: number) {
       if (active && context) ramp(active.gain.gain, volume, context.currentTime);
     },
     stop,
+    position: () => active && context ? context.currentTime - active.startedAt : 0,
   };
 }

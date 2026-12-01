@@ -1567,3 +1567,38 @@ Release-candidate preflight verification: typecheck passed; full tests 973 passe
 opt-in test skipped; production build passed (152 modules). This is baseline-only evidence.
 No formal-media browser acceptance, track gain acceptance or listening test was performed
 because the files and their README/manifest/SOURCE were not available.
+
+
+## Final media handoff — local release-candidate integration
+
+Received `RRL_final_media_handoff.zip`; all 17 supplied hashes match and original JPEG/MP3/OGG bytes
+are retained. Six paintings are staged at the existing illustration stems. Four voices are measured
+at 8.516 / 17.711 / 17.162 / 22.361 s. The Nov.3 local tape derivative cuts at ASR-aligned 16.14 s,
+preserving its master. Nov.4 produces 22.561 s after the existing prefilter lead/tail and traverses
+the public calibrated final chain, never clean playback. Station ID/nightly use existing AM/receiver
+stages with current settings; Nov.3 stays a recorded tape asset under the contract.
+
+Shared ownership now handles the supplied BGM/rain and six real SFX, initial README gains, voice
+ducking, rain fades, first-appearance/interaction/page-turn/instrument triggers and cooldown. Optional
+recording-derived captions/transcripts use the actual playback clock. Local ASR word/timing text and
+the acoustic interruption still need human approval; no human listening or licence was fabricated.
+
+Real Storm power-cycle QA exposed a frontend lifecycle bug: power-off disposed the shared scheduler
+and reset its generation below the Director's retained floor, stranding fresh C PASS. The feed now
+uses public power invalidation, preserves generations and detaches UI listeners; a regression test
+and full post-power-cycle C/D/E/Home/replay walk verify it. Rain also resumes only in a live Storm/Wait.
+No DSP, gate, Director rule, frequency plan, artwork, layout or curriculum was changed.
+
+Typecheck passed; full tests 976 passed and 1 existing opt-in skip (80 passed files, 1 skipped);
+production and private-media-absent source-only builds passed. Actual Chromium 156 production walks
+at 1366×768, 1920×1080 and 390×844 reach Home/replay using true B–E and normal inputs. Capture now waits
+for bitmap decode/paint. Additional missing/pending media, transcript/late-reply, hidden-time,
+broadcast power/detuning, mouse/touch drags, normal notebook turn, HOLD/COMPARE/Power, rapid cycles,
+pagehide owner cleanup and real image-404 checks are recorded in `docs/ui/release-candidate.md`.
+
+All 17 asset licences remain unconfirmed. Media, derivatives, recording-derived captions, source
+records, screenshots and bundles remain local/ignored; only source wiring, tests and records are
+eligible for the branch push. Original files/provenance and complete browser evidence remain under
+`/workspace/work/rrl-final-media-input/` and `/workspace/work/rrl-final-media-qa/`. No deployment or
+main merge. Human transcript/cut, mix, loop seams, true-device playback and distribution clearance
+remain pending. No subsequent game/art development is started.

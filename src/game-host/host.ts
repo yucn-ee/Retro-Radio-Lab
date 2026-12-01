@@ -4,7 +4,7 @@ import { mountDeskNote } from "../game-preview/desk-note";
 import { mountWorkshopArtwork } from "../game-preview/illustrations";
 import { mountPrologue } from "../game-preview/prologue";
 import { mountWorkshop } from "../game-preview/workshop";
-import { createReceiverState, GAME_DIAL, RECEIVER_CONTROL_DEFAULTS, type RenderResult, type TaskMonitorUpdate, type TaskResult, type StoryDirectorSnapshot } from "../receiver";
+import { createReceiverState, GAME_DIAL, RECEIVER_CONTROL_DEFAULTS, mapDialToScaled, type RenderResult, type TaskMonitorUpdate, type TaskResult, type StoryDirectorSnapshot } from "../receiver";
 import { taskLabel } from "../service-bench/task-label";
 import { mountServiceBench } from "../service-bench/bench";
 import { mountStorybook } from "../storybook/player";
@@ -12,6 +12,10 @@ import type { CutsceneOutcome, CutsceneRequest } from "../storybook/scenes";
 import { createCutsceneQueue } from "./cutscene-queue";
 import { storyClue } from "./guidance";
 import { createGameAudio } from "./audio";
+import type { ProgramState } from "./audio";
+import { subtitleAt, voiceMasterUrl } from "./media-library";
+import { renderRecordedReception } from "./media-reception";
+import { sameReceiverSettings } from "../service-bench/bench-state";
 import type { ConnectDirector, DirectorAdapter, GameEvent, GameSessionPort, GameView, StoryPresentation, TaskId, BroadcastCue } from "./contracts";
 import { composeGame } from "./layout";
 import { mountGameObjects } from "./objects";
@@ -44,9 +48,16 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
   const taskListeners = new Set<(update: TaskMonitorUpdate | null) => void>();
   const playedStorms = new Set<string>();
   let storm: { runId: string; promise: Promise<CutsceneOutcome> } | undefined;
+  let appeared = false;
+  let effectNumber = 0;
+  let receptionKey = "";
+  let memoryScene: string | undefined;
+  let mediaSubtitle: { id: ProgramState["id"]; text: string } | undefined;
+  const thunderRuns = new Set<string>();
 
   function emit(event: GameEvent) {
     if (session.signal.aborted || !begun) return;
+    if (event.type === "bobo.clicked" && event.presence === "visible") playEffect("bobo-meow");
     if (director) {
       director.onEvent(event);
       // Some public state changes (e.g. power-off -> farewell idle) emit a presentation only.
@@ -56,23 +67,65 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     else if (event.type === "power.changed") {
       present({ ...intro, objective: event.on ? "Sweep the dial and watch the analyzer." : intro.objective });
     }
+    // Power-off clears every owner. Restore weather only if this live story still needs it.
+    if (event.type === "power.changed" && event.on && receiver.get().power && ["storm", "wait"].includes(story.beat)) {
+      void audio.playCue({ cueId: "amb.rain.loop", runId: `rain-${sessionNumber}` });
+    }
   }
 
   const audio = createGameAudio((...events) => {
     const active = session;
-    for (const event of events) if (session === active) emit(event);
-  });
+    for (const event of events) if (session === active) {
+      if (event.type === "cue.marker" && event.cueId === "vo.nov3.signoff" && !thunderRuns.has(event.runId)) {
+        thunderRuns.add(event.runId);
+        playEffect("thunder");
+      }
+      emit(event);
+    }
+  }, programState);
+  function playEffect(id: Parameters<typeof audio.effect>[0]) {
+    if (begun && !session.signal.aborted) void audio.effect(id, `effect-${sessionNumber}-${++effectNumber}`);
+  }
+  function programState(state: ProgramState) {
+    if (state.phase !== "playing") {
+      if (mediaSubtitle?.id === state.id) { mediaSubtitle = undefined; paintDialogue(); }
+      return;
+    }
+    const text = subtitleAt(state.id, Math.max(0, state.seconds - (state.id === "vo.nov3.signoff" ? 0 : .1)));
+    if (!text) return;
+    if (state.id === "vo.nightly.signoff") player.setRadioCaption("ill2", text);
+    else if (state.id === "vo.nov3.signoff") player.setRadioCaption("ill3", text);
+    if (mediaSubtitle?.id === state.id && mediaSubtitle.text === text) return;
+    mediaSubtitle = { id: state.id, text };
+    paintDialogue();
+  }
   const player = mountStorybook({ stormDock: layout.stormDock });
   let memoryMusic = 0;
   const memories = createCutsceneQueue(async (request) => {
     objects.close();
     bench.closeReaders();
+    memoryScene = request.id;
+    audio.stopProgram();
     const owner = ++memoryMusic;
     if (receiver.get().power) void audio.playCue({ cueId: "music.storybook", runId: `memory-${sessionNumber}-${owner}` });
-    try { return await player.showCutscene(request); }
-    finally { if (memoryMusic === owner) audio.stopCue("music.storybook"); }
+    const reading = player.showCutscene(request);
+    const master = voiceMasterUrl("vo-nightly-signoff");
+    if (request.id === "ill2" && master && receiver.get().power) {
+      const settings = receiver.get();
+      void audio.playProgram("vo.nightly.signoff", `nightly-${sessionNumber}-${owner}`, (signal) => renderRecordedReception(master, settings, signal));
+    }
+    try { return await reading; }
+    finally {
+      if (memoryMusic === owner) {
+        memoryScene = undefined;
+        audio.stopCue("music.storybook");
+        audio.stopProgram("vo.nightly.signoff");
+      }
+    }
   }, () => {
     memoryMusic++;
+    memoryScene = undefined;
+    audio.stopProgram();
     audio.stopCue("music.storybook");
     player.dismiss();
   });
@@ -102,8 +155,11 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
       for (const listener of measurementListeners) listener(result);
       for (const listener of taskListeners) listener(bench.getTasks());
       renderTaskAvailability();
+      maybeStation();
     },
     openRecordingPhoto() { if (begun) void player.openRecordingPhoto(); },
+    playPageTurnSound() { playEffect("page-turn"); },
+    instrumentClick() { playEffect("button"); },
   });
   const workshop = mountWorkshop(bench.cancelGestures, {
     radioId: "host-radio", recallId: "host-recall-note",
@@ -132,6 +188,30 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
   const sheet = getElement("dialogue-sheet");
   const line = getElement("dialogue");
   const benchShortcut = getElement<HTMLButtonElement>("notebook-open");
+
+  function paintDialogue() {
+    const text = mediaSubtitle?.text ?? story.line;
+    sheet.hidden = !text;
+    getElement("story-reading").dataset.speaker = mediaSubtitle || story.speaker === "Moonlight Radio" ? "host" : story.speaker === "Bobo" ? "bobo" : "player";
+    const voice = document.createElement("span");
+    voice.className = "speaker-name";
+    voice.textContent = mediaSubtitle ? "Moonlight Radio" : story.speaker ?? "Inner voice";
+    const copy = document.createElement("p");
+    copy.textContent = text ?? "";
+    line.replaceChildren(voice, copy);
+  }
+
+  function maybeStation() {
+    if (!begun || memoryScene || !["static", "listener"].includes(story.beat)) return;
+    const settings = receiver.get();
+    const result = bench.getMeasurement();
+    const master = voiceMasterUrl("vo-station-id");
+    if (!master || !settings.power || settings.serviceMode || mapDialToScaled(settings.tuningKhz).stationId !== "A" || result?.tuningOffsetHz.tag !== "measured") return;
+    const key = `${sessionNumber}:${settings.tuningKhz}:${settings.rfBandwidthSetting}:${settings.detectorMode}:${settings.detectorTauUs}:${settings.audioLpfCutoffHz}`;
+    if (key === receptionKey) return;
+    receptionKey = key;
+    void audio.playProgram("rx.station.id", `station-${key}`, (signal) => renderRecordedReception(master, settings, signal));
+  }
 
   function dismissIllustration() {
     storm = undefined;
@@ -187,6 +267,8 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
   function present(next: StoryPresentation) {
     const changedBeat = story.beat !== next.beat;
     story = next;
+    if (changedBeat && !["static", "listener"].includes(next.beat)) audio.stopProgram();
+    if (!appeared && next.bobo?.presence === "visible") { appeared = true; playEffect("bobo-appear"); }
     if (changedBeat && next.beat === "storm") void audio.playCue({ cueId: "amb.rain.loop", runId: `rain-${sessionNumber}` });
     if (changedBeat && (next.beat === "farewell" || next.beat === "ending")) {
       audio.stopCue("amb.rain.loop");
@@ -196,14 +278,7 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     layout.workshop.dataset.chapter = next.beat;
     bench.present(next);
     bench.setStoryClue(storyClue(next, snapshot));
-    sheet.hidden = !next.line;
-    getElement("story-reading").dataset.speaker = next.speaker === "Moonlight Radio" ? "host" : next.speaker === "Bobo" ? "bobo" : "player";
-    const voice = document.createElement("span");
-    voice.className = "speaker-name";
-    voice.textContent = next.speaker ?? "Inner voice";
-    const copy = document.createElement("p");
-    copy.textContent = next.line ?? "";
-    line.replaceChildren(voice, copy);
+    paintDialogue();
     actionLabel.textContent = next.action ?? "";
     action.hidden = !next.action;
     objects.present(next.cassetteAvailable ?? false, next.transcript);
@@ -341,6 +416,9 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     for (const task of tasks) delete latched[task];
     audioStatus.textContent = "";
     unavailableCues.clear();
+    appeared = false;
+    receptionKey = "";
+    thunderRuns.clear();
     sessionNumber++;
     director = undefined;
     measurementListeners.clear();
@@ -403,6 +481,15 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     layout.closeUp.dataset.powered = String(settings.power);
   }
   receiver.subscribe(radioControls);
+  let previousMediaSettings = receiver.get();
+  receiver.subscribe((next) => {
+    const before = previousMediaSettings;
+    previousMediaSettings = next;
+    if (!sameReceiverSettings(next, before) || next.power !== before.power) {
+      audio.stopProgram();
+      receptionKey = "";
+    }
+  });
   receiver.subscribe(() => { if (begun && director?.getSnapshot) syncDirector(director.getSnapshot()); });
   radioControls();
   for (const event of ["pointerdown", "keydown", "input"] as const) {

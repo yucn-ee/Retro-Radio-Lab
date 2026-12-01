@@ -1,6 +1,7 @@
 import { getElement } from "../game-preview/dom";
 import { onBackdropClick } from "../game-preview/backdrop-click";
 import type { BroadcastCue, GameEvent } from "./contracts";
+import { recordedTranscript } from "./media-library";
 
 const signoffs: Record<BroadcastCue, readonly string[]> = {
   "vo.nov3.signoff": [
@@ -88,7 +89,8 @@ export function mountGameObjects(emit: (event: GameEvent) => void) {
     const cueId = reading;
     completed = false;
     getElement("transcript-title").textContent = cueId === "vo.nov3.signoff" ? "The Nov. 3 sign-off" : "The farewell broadcast";
-    copy.replaceChildren(...signoffs[cueId].map((line) => {
+    const paragraphs = recordedTranscript(cueId) ?? signoffs[cueId];
+    copy.replaceChildren(...paragraphs.map((line) => {
       const paragraph = document.createElement("p");
       paragraph.className = "line";
       paragraph.textContent = line;

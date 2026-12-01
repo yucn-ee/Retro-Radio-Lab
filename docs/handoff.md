@@ -1,6 +1,19 @@
 # Handoff
 
-## Current: Phase 3 final gameplay integration — 2026-12-01
+## Current: local final-media release candidate
+
+`integration/rrl-release-candidate` now supports the supplied six paintings, four voice inputs,
+Forget Me Not and six edited SFX through the existing formal host. See
+[the release-candidate record](ui/release-candidate.md) for exact local paths, actual durations,
+source classes, ASR-caption limitations, initial mix and browser evidence. §0f records the binding.
+Receiver/Director algorithms, thresholds, task gates and frozen art/layout remain unchanged.
+
+**All 17 assets lack confirmed redistribution permissions.** Binary inputs/derivatives, generated
+captions, source records, screenshots and the built bundle stay local/ignored. Source-only Git
+changes do not make the formal media available on GitHub. No deployment. Human transcript/cut,
+subjective mix and physical-device acceptance remain separate from automated Chromium QA.
+
+## Previous verified base: Phase 3 final gameplay integration — 2026-12-01
 
 Branch `integration/rrl-final-gameplay` combines Kiro Phase 1/2 `2893667` with UI polish `7e080f5`. Open `/game.html`. All eleven Phase 1 and seven Phase 2 handoff bindings are implemented; see [the final integration record](ui/final-gameplay-integration.md) for the item-by-item map, verification, sources, conflict handling and remaining formal media slots. §0d and §5c remain the formal rules; §0e records this binding.
 

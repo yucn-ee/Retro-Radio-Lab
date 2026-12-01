@@ -1,5 +1,12 @@
 # Audio Cue Sheet: Ghosts in the Frequency
 
+Local final-media implementation supersedes historical placeholder/duration statements below:
+see [the RC mix/source record](../ui/release-candidate.md) and integration contract §0f.
+Station ID/nightly are receiver-rendered inputs; Nov.3 is a recorded tape asset cut from actual
+word timing; Nov.4 uses the full 22.361 s supplied input through the calibrated public chain.
+The old 35 s figure is a benchmark, not a required runtime. All new media rights and human
+listening/transcript/cut approvals remain pending; no new asset is cleared for publication.
+
 Status: approved direction (developer, 2026-11-19), updated for the feature `receiver-mvp-dsp`. Script text only; no final voice acting is produced. Host lines are placeholder TTS.
 
 ## 1. What the DSP can and cannot do

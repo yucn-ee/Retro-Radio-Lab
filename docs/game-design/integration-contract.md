@@ -1,6 +1,7 @@
 # Integration Contract: Story, Gameplay, Receiver and Audio
 
-Current integrated evidence: see §0c (2026-11-30). Historical status notes below are superseded there and by §0b.
+Current integrated evidence: §0e records verified gameplay and §0f the local media binding.
+§0d and §5c remain the formal gameplay/measurement interfaces. Older status notes are historical.
 
 Status: contract for Codex, updated for the feature `receiver-mvp-dsp` (`.kiro/specs/receiver-mvp-dsp/`, requirements and design approved). Names are proposals; Codex may rename them as long as the mapping stays one-to-one. Types below are the typed stubs Codex can build against before the DSP exists.
 
@@ -259,6 +260,31 @@ slots: [Final gameplay integration](../ui/final-gameplay-integration.md).
 - `.kiro/`, Kiro formal tests and records, Receiver Core/Director/Task Monitor, DSP algorithms,
   engineering thresholds and frequency mapping are retained. No Task A. Tasks 13.6/13.7
   remain deferred. No main merge or deployment.
+
+## 0f. Local final-media binding (redistribution not cleared)
+
+Media integration on `integration/rrl-release-candidate` is a presentation/playback adapter,
+not a change to §0d, §5c, DSP algorithms or task gates. See [the RC record](../ui/release-candidate.md).
+All 17 supplied assets and recording-derived captions remain local/ignored pending rights clearance.
+
+- Station ID and nightly input MP3s are optional `src/game-host/assets/voice/` slots. The host
+  composes existing synthesis/receiver/prefilter APIs with the current ReceiverState. These speech
+  outputs are playback only; task/CRT publications still come from the unmodified formal core.
+- Nov.3 remains a recorded tape asset, explicitly not a measured RF waveform. The local cut uses
+  content-aligned master timing (16.14 s), preserves the master, and emits the existing run-scoped
+  marker from the real media end. The missing-cue fallback in the Director is unchanged.
+- Nov.4 prefers the optional supplied MP3 master, then preserves the old OGG/WAV input slots.
+  `loadMessage` feeds the existing prefilter and calibrated public prerender. Actual decoded length
+  determines completion (22.561 s with existing lead/tail), never the historical 35 s benchmark.
+- The existing shared audio owner handles music/rain/effects, programme ducking, 1 s ambience fades,
+  SFX cooldown/once-per-session triggers and cleanup. The −18 dB Nov.4 detuning contract remains.
+- Routine power-off uses `notifyPowerChanged(false)` and detaches UI subscriptions without disposing
+  the shared scheduler. Its generations must remain monotonic while the Director retains its evidence
+  floor. Recreating it at generation zero could strand a genuine post-power-cycle PASS. Weather is
+  restored on power-on only when the current Storm/Wait presentation still needs it.
+- Optional time-coded `assets/media-captions.json` replaces test subtitles/transcripts when supplied.
+  Current local text/cut alignment is ASR-derived and awaits human review; it is not a licence grant
+  or a human listening result. Missing media still offers the formal transcript/fallback lifecycle.
 
 ## 1. Ownership
 

@@ -1,5 +1,5 @@
 import {
-  disposeRenderScheduler, notifyPowerChanged, getTaskResults, onTaskResults, onRenderError, onRenderResult, requestRender,
+  notifyPowerChanged, getTaskResults, onTaskResults, onRenderError, onRenderResult, requestRender,
   type ReceiverStateData, type RenderResult, type TaskMonitorUpdate, type MvpTaskId, type RenderRequestOptions,
 } from "../receiver";
 import { receiverFrames } from "./measurements";
@@ -91,7 +91,8 @@ export function createMeasurementFeed(publish: (display: MeasurementDisplay) => 
       if (unsubscribe) {
         unsubscribe();
         unsubscribe = null;
-        disposeRenderScheduler();
+        // Power invalidation already drops pending results. Keep the scheduler's generation
+        // monotonic: a live Director retains its pre-power-off evidence floor.
       }
       publish({ status: "unavailable", publication: null });
     },
