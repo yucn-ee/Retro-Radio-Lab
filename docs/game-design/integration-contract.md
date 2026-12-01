@@ -227,6 +227,39 @@ Spec: `.kiro/specs/story-progression-p0/` (requirements, design). Source: `src/r
 
 New placeholder lines (`waitIntroE`, `calibrationChanged`, recheck objectives) are pending story review. `gameplay-flow.md` and `story-rewrite.md` still describe Bobo appearing while tuned and the tape starting on `storm` entry; they are synced in Phase 3. Browser acceptance of this flow is pending. The Codex branch `codex/player-experience-polish` (`7e080f574fafe8a44486c286fd277ff38d213b46`) is not merged.
 
+## 0e. Final gameplay host binding — 2026-12-01
+
+`integration/rrl-final-gameplay` merges Kiro `28936670a862f6ef01b855dbbead61819d7f244d`
+with Codex UI `7e080f574fafe8a44486c286fd277ff38d213b46` (common ancestor `78fdc9b`).
+This section supersedes historical “host not wired / unverified” status notes in §0d/§5c;
+it does not replace their formal rules. Full checklist, executed acceptance and asset
+slots: [Final gameplay integration](../ui/final-gameplay-integration.md).
+
+- The official Host supplies `beginTaskEpoch` (Core API + UI pending-confirmation invalidation),
+  `trackReaders: true`, matched object open/close events, snapshot-driven knob locks and
+  Continue availability. D/E require Begin calibration and an explicit Continue. Parameters
+  are retained, not adjusted or reinitialized by the UI.
+- Host and Director use the same real monotonic clock excluding hidden-document intervals,
+  through the existing `now` option. The Host still owns exactly one 1 s idle.tick timer.
+  This closes the hidden-gap issue in §0d item 13 without changing Director rules.
+- Accepted Nov.4 transcript completion stops the shared playback slot and invalidates the
+  public prerender cache. A cancelled `ready()` rejects at the Host ownership boundary so
+  the Director cannot restart an obsolete prepare from a null result. Abort/run guards remain.
+- Blocked memories use a single queued player; readers close before them and every finish,
+  skip, broken supplied image, power-off/restart/page exit settles the promise. Absent art
+  remains a labelled manually readable placeholder. Storm tuck/reopen remains view-only.
+- §5c bindings use actual carrier loss (null never means 0 dB), flat-loss dial-error guidance,
+  detectorOutputSource, measured post-chain/alignment, analytic lag-shifted reference and
+  audio response/cutoff on an audio-Hz axis. Service RF centre comes from the publication.
+  Generation/current-settings guards prevent stale calibration directions. The original
+  illustrative full-band/local search, fine tuning, HOLD/COMPARE and developer diagnostics remain.
+- Source audit: `computeFilterResponse` in Kiro `2893667` already publishes **analytic**,
+  matching `audioFilter.response`, `detectorReference` and `rfFilterCentreHz`. The earlier
+  §5c “RF response still measured” sentence was outdated; no DSP retagging was needed here.
+- `.kiro/`, Kiro formal tests and records, Receiver Core/Director/Task Monitor, DSP algorithms,
+  engineering thresholds and frequency mapping are retained. No Task A. Tasks 13.6/13.7
+  remain deferred. No main merge or deployment.
+
 ## 1. Ownership
 
 - The game UI (Codex) owns DOM, input and views. It writes **control** fields into Receiver_State and reads everything else.
@@ -239,12 +272,13 @@ New placeholder lines (`waitIntroE`, `calibrationChanged`, recheck objectives) a
 Every datum the receiver exports for display carries a tag:
 
 ```ts
-export type DataTag = "measured" | "illustrative";
+export type DataTag = "measured" | "analytic" | "illustrative";
 export interface SeriesAxis { label: string; unit: string; }
 export interface TaggedSeries<T> { data: T; tag: DataTag; unit: string; axis: SeriesAxis | null; } // canonical; same in section 5
 ```
 
 - `measured`: computed from a render of the exact Receiver_State snapshot that produced the result.
+- `analytic`: theoretical/source/filter math, including designed responses and the detector reference; not a measurement.
 - `illustrative`: schematic (for example the full-band search strip). Never presented as a measurement.
 - No value from a mock, a constant or a random display generator may appear as a DSP result. UI-only animation (needle wobble, glow) is allowed but must not be shown in the analyzer as data.
 - While a stub is in use during parallel development, stub data must be tagged `illustrative` and the UI must not label it as measured.
@@ -603,7 +637,7 @@ Spec: `.kiro/specs/story-progression-p0/` task 13.1 to 13.5. Source: `src/receiv
 | `detectorOutputSource` | `"rc-raw" \| "rectifier"` | n/a | n/a | n/a (label) | `"rc-raw"` iff the render ran the RC detector (`detectorMode === "rc"`); `"rectifier"` is the Milestone 1 rectifier tap. | Always present. |
 | `rfFilterCentreHz` | `TaggedSeries<number>` | scaled Hz, axis `null` | n/a | analytic (designed filter centre) | Centre of the RF_Filter this render used (`filterState.bpfCenterHz`). 8000 in Service_Mode whatever the dial says. Same centre as `filterResponse`. | Always present. |
 
-**Retag.** `audioFilter.response` changed from `measured` to `analytic` (the designed Audio_LPF magnitude, dB, 5 Hz grid, 0 to 24000 Hz, audio Hz axis). `filterResponse` (the RF response) is still tagged `measured` although it is computed analytically; this is an open item for the developer.
+**Retag.** `audioFilter.response` changed from `measured` to `analytic` (the designed Audio_LPF magnitude, dB, 5 Hz grid, 0 to 24000 Hz, audio Hz axis). `filterResponse` (the RF response) is also `analytic` in the actual Kiro `2893667` source (confirmed during Phase 3); earlier prose saying measured was outdated.
 
 **Audio spectrum fields to reuse (already existed, no new field).** `audioFilter.preSpectrum` and `audioFilter.postSpectrum` (measured, dBFS, Hann FFT of the same window as the other spectra, audio Hz axis), `audioFilter.response` (analytic, dB, audio Hz axis) and `audioFilter.cutoffHz` (the cutoff that was applied). `audioFilter` is `null` while `detectorMode === "ideal"`. Frequencies are post-detector audio Hz, not scaled RF.
 

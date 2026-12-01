@@ -1,4 +1,13 @@
-﻿# Handoff
+# Handoff
+
+## Current: Phase 3 final gameplay integration — 2026-12-01
+
+Branch `integration/rrl-final-gameplay` combines Kiro Phase 1/2 `2893667` with UI polish `7e080f5`. Open `/game.html`. All eleven Phase 1 and seven Phase 2 handoff bindings are implemented; see [the final integration record](ui/final-gameplay-integration.md) for the item-by-item map, verification, sources, conflict handling and remaining formal media slots. §0d and §5c remain the formal rules; §0e records this binding.
+
+The real Core supplies task epochs, B–E results and measurements; the Director supplies task steps, controls and Continue. D/E require Begin calibration then Continue, readers/illustrations pause progress, hidden time is excluded, and transcript completion cancels pending playback preparation. There is no fallback epoch in production, fake PASS, Task A, parameter auto-calibration or clean-source broadcast playback. Phase 2 tasks 13.6/13.7 stay deferred.
+
+All prior handoff and Kiro notes below are historical; “not wired/not verified” statements are superseded only to the extent covered by the final acceptance record. Formal story paintings and speech/music/effects remain for the next media round. No main merge or deployment.
+
 
 ## Playable MVP — 2026-11-30
 

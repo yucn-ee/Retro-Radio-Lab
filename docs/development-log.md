@@ -1510,3 +1510,39 @@ to receiver/DSP, thresholds, audio or art assets, eleven lessons, asset-layout o
 confirmation feed. Formal materials, physical-device listening and Kiro's forthcoming
 API reconciliation remain pending. See `docs/ui/player-experience-polish.md`. No deploy
 or merge into main.
+
+## 2026-12-01 — Phase 3 final gameplay integration (Codex)
+
+Created `integration/rrl-final-gameplay` from Kiro `28936670a862f6ef01b855dbbead61819d7f244d`,
+merged UI polish `7e080f574fafe8a44486c286fd277ff38d213b46`; common ancestor `78fdc9b`.
+Merge `2057001` had one appended-log conflict; retained both complete development log blocks.
+`.kiro/`, Kiro's development record, Receiver Core/Director/Monitor, DSP/thresholds/formal
+tests, formal artwork, asset-layout and all eleven lesson pages are preserved.
+
+Completed the handoff's eleven Phase 1 and seven Phase 2 UI bindings. Production uses
+beginTaskEpoch, reader close events/trackReaders, snapshot control locks, Begin calibration
+and Continue. Parameters are retained. Measured carrier loss, the explicitly illustrative
+flat-loss dial error, actual raw detector source, post-chain and lag-shifted analytic
+reference, audio pre/post spectra and analytic response/cutoff now use official publications.
+Hints require same-generation current results and use the official calibrationHint API.
+Raw codes/JSON remain developer-only. A compact two-line CRT legend and local mobile hint
+spacing prevent the new labels from clipping or covering touch shortcuts; art is unchanged.
+
+The existing now option receives a Host-owned monotonic visible-time clock, so hidden tab
+gaps no longer satisfy a hold/wait. There is still only one 1 s idle.tick timer. Accepted
+transcript completion stops Nov.4, cancels its cache and rejects late ready results so the
+Director cannot retry an obsolete null preparation. Power/restart/pagehide clean readers,
+memories/audio/render subscriptions. No Director core rule needed changing.
+
+Validation: typecheck and production build passed (152 modules); full unit suite 973 passed,
+1 existing opt-in test skipped. Four focused UI regression tests added, no extra property
+or mutant work. A prior UI fixture incorrectly paired clamped settings with an unrelated
+published centre; corrected the fixture without weakening its edge assertion. Native
+Chromium production walks at 1366×768, 1920×1080 and 390×844 reached Home/replay using real
+B–E judgements and explicit Begin/Continue, not Debug or direct state/PASS injection.
+Additional 1366 pending-fetch and 1920 missing-source walks checked transcript fallback,
+changed-settings Continue revalidation, actual 14 s hidden-tab pause, control locks and
+reader settlement. Native mouse/touch tuning is retained. Physical-device and human audio
+acceptance remain pending with the formal materials. Phase 2 13.6/13.7 remain deferred.
+Full item mapping, evidence reproduction and next media slots: `docs/ui/final-gameplay-integration.md`.
+No main merge or deployment.
