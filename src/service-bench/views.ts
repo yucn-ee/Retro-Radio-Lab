@@ -10,6 +10,7 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
   openRecordingPhoto: () => void;
   openedNotebookPage: (page: string) => void;
   selectedTab: (tab: ViewName) => void;
+  closedNotebook?: () => void;
   playPageTurnSound?: (direction: PageTurnDirection) => void;
 }) {
   const bench = getElement("service-bench");
@@ -30,7 +31,7 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
   let switchingNotebook = false;
 
   function selectTab(name: ViewName, focusTab = false) {
-    if (active === "notebook" && name !== "notebook") notebook.cancelTurn();
+    if (active === "notebook" && name !== "notebook") { notebook.cancelTurn(); options?.closedNotebook?.(); }
     active = name;
     viewNames.forEach((view, index) => {
       const selected = active === view;
@@ -131,7 +132,7 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
     noteShortcut.click();
   });
   dialog.addEventListener("close", () => {
-    if (!dialog.open) notebook.cancelTurn();
+    if (!dialog.open) { notebook.cancelTurn(); options?.closedNotebook?.(); }
     if (switchingNotebook) {
       switchingNotebook = false;
     } else if (!compact.matches && !caseNote.open) {
@@ -149,6 +150,11 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
 
   return {
     setNotebookUnlocked: notebook.setUnlocked,
+    setDeskNoteAvailable(available: boolean) { caseNoteButton.hidden = !available; },
+    closeReaders() {
+      notebook.closeSticky(); dialog.close();
+      if (active === "notebook") selectTab("analyzer");
+    },
     selectTab(name: ViewName) { if (compact.matches) selectTab(name); },
     reset() {
       dialog.close();

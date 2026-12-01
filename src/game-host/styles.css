@@ -53,3 +53,13 @@
 
 .engineering-evidence summary { cursor: pointer; padding-block: .35rem; font-weight: 700; }
 .engineering-evidence pre { max-height: 28dvh; overflow: auto; margin: .25rem 0 0; font-size: .72rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.calibration-status { margin: .3rem auto 0; font: 650 .85rem/1.35 Nunito, sans-serif; text-align: center; color: #514153; }
+.measurement-help { position: absolute; inset: 100% 0 auto; margin: .45rem .35rem 0; padding: .4rem .65rem; border-radius: .6rem; color: #514153; background: #f3e9d8f2; font: 650 .9rem/1.4 Nunito, sans-serif; }
+.rotary-inline[data-locked="true"] .knob { opacity: .65; }
+@media (max-width: 1199px) {
+  #analyzer-panel:has(.measurement-help) .tuning-shortcuts { margin-top: 4rem; }
+}
+
+/* Keep the new reference legend inside the painted CRT opening. */
+#crt[data-many-traces] #crt-canvas { height: 65.5% !important; }
+#crt[data-many-traces] #crt-legend { top: 78.5% !important; height: 20.5% !important; font-size: .68rem; }

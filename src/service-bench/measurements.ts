@@ -1,5 +1,5 @@
 import { bpfEdgesHz } from "../config/frequencyPlan";
-import { GAME_DIAL, STATION_SEARCH_VIEW, type DataTag, type ReceiverStateData, type RenderResult, type TaggedSeries } from "../receiver";
+import { RF_FILTER_TABLE, effectiveBandwidthHz, GAME_DIAL, STATION_SEARCH_VIEW, type DataTag, type ReceiverStateData, type RenderResult, type TaggedSeries } from "../receiver";
 
 export const measurementModes = {
   "rf-spectrum": "Station search",
@@ -35,6 +35,8 @@ export interface MeasurementFrame {
   readonly xAxis: Axis;
   readonly yAxis: Axis;
   readonly traces: readonly Trace[];
+  readonly responseAxis?: boolean;
+  readonly cutoffHz?: number;
   readonly rf?: {
     readonly centerHz: number;
     readonly edgesHz: readonly [number, number];
@@ -64,7 +66,7 @@ function timeTrace<T>(
   return { label, role, unit: series.unit, tag: series.tag, samples: samples.subarray(0, xValues.length), xValues };
 }
 
-type FilterSettings = Pick<ReceiverStateData, "bpfCenterHz" | "bpfBandwidthHz">;
+type FilterSettings = Pick<ReceiverStateData, "bpfCenterHz" | "bpfBandwidthHz"> & Partial<Pick<ReceiverStateData, "rfBandwidthSetting">>;
 
 export function receiverFrames(result: RenderResult, settings: FilterSettings): Record<PublishedMode, MeasurementFrame> {
   const { rfInputSpectrum, rfFilteredSpectrum, filterResponse, amWaveform, referenceEnvelope,
@@ -93,6 +95,7 @@ export function receiverFrames(result: RenderResult, settings: FilterSettings): 
 
   return {
     "rf-filter": {
+      responseAxis: true,
       xAxis: { label: "scaled kHz", tickScale: .001, min: frequencies[0], max: frequencies[frequencies.length - 1] },
       yAxis: { label: "dBFS", min: -100, max: 0, ticks: [-100, -75, -50, -25, 0] },
       traces: [
@@ -101,8 +104,9 @@ export function receiverFrames(result: RenderResult, settings: FilterSettings): 
         frequencyTrace(filterResponse, filterResponse.data.magDb, "Response", "guide"),
       ],
       rf: {
-        centerHz: settings.bpfCenterHz,
-        edgesHz: bpfEdgesHz(settings.bpfCenterHz, settings.bpfBandwidthHz),
+        centerHz: result.rfFilterCentreHz.data,
+        edgesHz: bpfEdgesHz(result.rfFilterCentreHz.data, settings.rfBandwidthSetting
+          ? effectiveBandwidthHz(result.rfFilterCentreHz.data, RF_FILTER_TABLE[settings.rfBandwidthSetting].bandwidthHz) : settings.bpfBandwidthHz),
       },
     },
     "am-waveform": timeFrame(amTime, [
@@ -110,15 +114,23 @@ export function receiverFrames(result: RenderResult, settings: FilterSettings): 
       timeTrace(referenceEnvelope, referenceEnvelope.data, amTime, "Model envelope", "reference"),
     ]),
     "detector-output": timeFrame(detectorTime, [
-      timeTrace(detectorOutput, detectorOutput.data, detectorTime, settings && result.detectorMetrics ? "RC raw" : "Rectifier", "current"),
-      timeTrace(postChainOutput, postChainOutput.data, detectorTime, "Post-chain", "reference"),
+      timeTrace(detectorOutput, detectorOutput.data, detectorTime, result.detectorOutputSource === "rc-raw" ? "RC raw" : "Rectifier", "current"),
+      timeTrace(postChainOutput, postChainOutput.data, detectorTime, "Post-chain", "guide"),
+      ...(result.detectorReference && result.detectorAlignment ? [{
+        label: "Aligned reference", role: "reference" as const, tag: result.detectorReference.tag,
+        unit: result.detectorReference.unit, samples: result.detectorReference.data.subarray(0, detectorTime.length),
+        xValues: Float32Array.from(detectorTime, (time) => time + result.detectorAlignment!.data.lagSamples * 1000 / sampleRate),
+      }] : []),
     ]),
     "audio-spectrum": {
-      xAxis: { label: "Audio kHz", min: 0, max: 8000, tickScale: .001 },
+      responseAxis: true,
+      cutoffHz: result.audioFilter?.cutoffHz,
+      xAxis: { label: "audio Hz", min: 0, max: 8000 },
       yAxis: { label: "dBFS", min: -100, max: 0, ticks: [-100, -50, 0] },
       traces: result.audioFilter ? [
         frequencyTrace(result.audioFilter.postSpectrum, result.audioFilter.postSpectrum.data.dbfs, "LPF out", "current"),
         frequencyTrace(result.audioFilter.preSpectrum, result.audioFilter.preSpectrum.data.dbfs, "LPF in", "reference"),
+        frequencyTrace(result.audioFilter.response, result.audioFilter.response.data.magDb, "LPF response", "guide"),
       ] : [],
     },
     "audio-output": result.audioFilter ? timeFrame(audioTime, [

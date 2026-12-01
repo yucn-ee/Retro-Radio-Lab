@@ -277,7 +277,7 @@ export function initReceiverCorePanel(root: ParentNode = document): void {
         { freq: r.rfInputSpectrum.data.freqHz, db: r.rfInputSpectrum.data.dbfs, colour: "#7a8c99" },
         { freq: r.rfFilteredSpectrum.data.freqHz, db: r.rfFilteredSpectrum.data.dbfs, colour: "#7bdfc5" },
       ],
-      `${DIAL_LABEL}: ${s.tuningKhz}, filter centre ${s.bpfCenterHz} scaled Hz`,
+      `${DIAL_LABEL}: ${s.tuningKhz}, filter centre ${r.rfFilterCentreHz.data} scaled Hz`,
       "dBFS",
     );
     drawPlot(

@@ -17,12 +17,13 @@ export async function browser() {
   let id = 0;
   const pending = new Map();
   const errors = [];
+  const listeners = new Map();
   ws.addEventListener('message', ({ data }) => {
     const msg = JSON.parse(data);
     if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text);
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') errors.push(msg.params.args.map(a => a.value ?? a.description).join(' '));
     if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error' && msg.params.entry.source !== 'network') errors.push(msg.params.entry.text);
-    if (!msg.id) return;
+    if (!msg.id) { for (const fn of listeners.get(msg.method) ?? []) fn(msg.params); return; }
     const { resolve, reject } = pending.get(msg.id);
     pending.delete(msg.id);
     if (msg.error) reject(new Error(JSON.stringify(msg.error)));
@@ -90,5 +91,5 @@ export async function browser() {
   }
   await send('Runtime.enable');
   await send('Log.enable');
-  return { send, read, el, rect, until, point, mouse, tapAt, click, key, shot, errors, async close() { ws.close(); await fetch(host + '/json/close/' + tab.id); } };
+  return { send, read, el, rect, until, point, mouse, tapAt, click, key, shot, errors, on(method, fn) { const set = listeners.get(method) ?? new Set(); set.add(fn); listeners.set(method, set); return () => set.delete(fn); }, async close() { ws.close(); await fetch(host + '/json/close/' + tab.id); } };
 }

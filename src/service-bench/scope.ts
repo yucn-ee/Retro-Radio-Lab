@@ -48,6 +48,7 @@ export function mountScope(canvas: HTMLCanvasElement) {
     context.clearRect(0, 0, width, height);
     if (frame === null) return;
     const { xAxis, yAxis, traces, rf, stations } = frame;
+    const dual = frame.responseAxis || rf;
     const { narrowCssPx, wideCssPx, breakpointCssPx } = assetLayout.scopeAxisFont;
     const fontSize = width < breakpointCssPx ? narrowCssPx : wideCssPx;
     if (frame.searchDialKhz !== undefined) {
@@ -60,11 +61,11 @@ export function mountScope(canvas: HTMLCanvasElement) {
     const xLabel = (value: number) => axisNumber(value * (xAxis.tickScale ?? 1));
     const lastWidth = context.measureText(xLabel(xAxis.max)).width;
     const yLabelWidth = Math.max(
-      rf ? context.measureText(yAxis.label).width : 0,
+      dual ? context.measureText(yAxis.label).width : 0,
       ...yTicks.map((tick) => context.measureText(axisNumber(tick)).width),
     );
     const left = stations ? 20 : yLabelWidth + 12;
-    const right = width - (rf ? yLabelWidth + 12 : lastWidth / 2 + 9);
+    const right = width - (dual ? yLabelWidth + 12 : lastWidth / 2 + 9);
     const top = stations ? 5 : fontSize + 7;
     const annotationY = top - fontSize - 1;
     const bottom = height - fontSize * 1.85 - 4;
@@ -85,10 +86,10 @@ export function mountScope(canvas: HTMLCanvasElement) {
     for (const tick of yTicks) {
       const y = yScale(tick);
       line(left, y, right, y);
-      context.fillStyle = rf ? colors.current : colors.text;
+      context.fillStyle = dual ? colors.current : colors.text;
       context.textAlign = "right";
       context.fillText(axisNumber(tick), left - 5, y);
-      if (rf) {
+      if (dual) {
         context.fillStyle = colors.guide;
         context.textAlign = "left";
         context.fillText(axisNumber(tick), right + 5, y);
@@ -104,16 +105,17 @@ export function mountScope(canvas: HTMLCanvasElement) {
     context.textAlign = "right";
     context.fillText(xAxis.label, right, height - fontSize * .48 - 1);
     if (!stations) {
-      context.fillStyle = rf ? colors.current : colors.text;
-      context.textAlign = rf ? "right" : "left";
-      context.fillText(yAxis.label, rf ? left - 5 : left, annotationY);
+      context.fillStyle = dual ? colors.current : colors.text;
+      context.textAlign = dual ? "right" : "left";
+      context.fillText(yAxis.label, dual ? left - 5 : left, annotationY);
     }
-    if (rf) {
+    if (dual) {
       context.textAlign = "left";
       context.fillStyle = colors.guide;
       context.fillText("dB", right + 5, annotationY);
       context.textAlign = "center";
       context.fillStyle = colors.edge;
+      if (rf)
       context.fillText(
         `−3 dB: ${rf.edgesHz.map(xLabel).join("–")}`,
         (left + right) / 2,
@@ -136,6 +138,12 @@ export function mountScope(canvas: HTMLCanvasElement) {
       });
     }
 
+    if (frame.cutoffHz !== undefined) {
+      context.textAlign = "center"; context.fillStyle = colors.edge;
+      context.fillText(`Cutoff ${frame.cutoffHz} Hz`, (left + right) / 2, annotationY);
+      context.strokeStyle = colors.edge; context.setLineDash([3, 3]);
+      line(xScale(frame.cutoffHz), top, xScale(frame.cutoffHz), bottom); context.setLineDash([]);
+    }
     context.save();
     context.beginPath();
     context.rect(left, top, w, h);
@@ -154,7 +162,7 @@ export function mountScope(canvas: HTMLCanvasElement) {
       if (trace.role === "reference" && !compare) continue;
       context.strokeStyle = colors[trace.role];
       context.lineWidth = trace.role === "current" ? 1.5 : 1.1;
-      context.setLineDash(trace.role === "reference" ? [4, 3] : []);
+      context.setLineDash(trace.role === "reference" ? [6, 3] : trace.tag === "analytic" ? [2, 3] : []);
       context.beginPath();
       let started = false;
       for (let i = 0; i < trace.samples.length; i += 1) {

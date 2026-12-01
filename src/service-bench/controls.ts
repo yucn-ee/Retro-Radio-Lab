@@ -1,7 +1,7 @@
 import { assetLayout } from "./asset-layout";
 import { detectorScale, rotaryLimits, type RotaryParameter } from "./bench-state";
 import { mountRotaryControl } from "../game-preview/rotary-control";
-import type { ReceiverStateData } from "../receiver";
+import type { StoryDirectorSnapshot, ReceiverStateData } from "../receiver";
 
 const labels = {
   detectorTauUs: { name: "Detector RC", art: "detectorRcMs" },
@@ -50,6 +50,7 @@ export function mountBenchRotaries(onChange: (parameter: RotaryParameter, value:
     knob.append(marker, input);
     host.append(label, knob, output);
     const setValue = (raw: number) => {
+      if (input.disabled) return false;
       const value = Math.max(min, Math.min(max, Math.round(raw / step) * step));
       onChange(parameter, value);
       return true;
@@ -57,19 +58,27 @@ export function mountBenchRotaries(onChange: (parameter: RotaryParameter, value:
     const rotary = mountRotaryControl(knob, input, setValue, () => onCommit(parameter), undefined, stopDegrees,
       parameter === "detectorTauUs" ? detectorScale : undefined);
     input.addEventListener("input", () => { setValue(input.valueAsNumber); onCommit(parameter); });
-    return (receiver: Readonly<ReceiverStateData>) => {
+    return (receiver: Readonly<ReceiverStateData>, availability?: StoryDirectorSnapshot["controls"]) => {
       const value = receiver[parameter];
-      input.disabled = !receiver.power;
+      const access = availability?.[parameter];
+      input.disabled = !receiver.power || access?.enabled === false;
+      const reasons = {
+        "before-task-d": "Available when detector calibration begins.", "before-task-e": "Available when audio calibration begins.",
+        "press-begin": "Choose Begin calibration to use this control.", "calibration-complete": "Calibration recorded.",
+      };
+      host.title = access?.reasonKey ? reasons[access.reasonKey] : name;
+      input.setAttribute("aria-description", host.title);
+      host.dataset.locked = String(input.disabled);
       input.value = String(value);
       output.value = `${value} ${parameter === "detectorTauUs" ? "µs" : "Hz"}`;
       input.setAttribute("aria-valuetext", output.value);
-      if (!receiver.power) rotary.finish();
+      if (input.disabled) rotary.finish();
       const fraction = parameter === "detectorTauUs" ? detectorScale.toFraction(value) : (value - min) / (max - min);
       marker.style.transform = `rotate(${(2 * fraction - 1) * stopDegrees}deg)`;
     };
   });
 
-  return (receiver: Readonly<ReceiverStateData>) => {
-    for (const paint of bindings) paint(receiver);
+  return (receiver: Readonly<ReceiverStateData>, availability?: StoryDirectorSnapshot["controls"]) => {
+    for (const paint of bindings) paint(receiver, availability);
   };
 }

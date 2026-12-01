@@ -6,7 +6,7 @@ import { mountIllustrations } from "../game-preview/illustrations";
 import { mountObjectiveHud } from "../game-preview/objective-hud";
 import { mountRadio } from "../game-preview/radio";
 import { getElement } from "../game-preview/dom";
-import { GAME_DIAL, RF_FILTER_TABLE, createReceiverState, type MvpTaskId, type ReceiverState, type RfBandwidthSetting } from "../receiver";
+import { beginTaskEpoch, calibrationHint, carrierLossResolution, GAME_DIAL, RF_FILTER_TABLE, createReceiverState, type StoryDirectorSnapshot, type MvpTaskId, type ReceiverState, type RfBandwidthSetting } from "../receiver";
 import { sameReceiverSettings, toggleHold } from "./bench-state";
 import { mountAnalyzerArt } from "./analyzer-art";
 import { mountBenchRotaries } from "./controls";
@@ -15,6 +15,7 @@ import { measurementModes, type MeasurementMode } from "./measurements";
 import { createBenchPlayback } from "./playback";
 import { readRadioSettings, setRadioSettings } from "./receiver-control-adapter";
 import { stationSearchFrame } from "./station-search";
+import { calibrationCopy } from "./calibration-copy";
 import { mountScope } from "./scope";
 import { benchTasks, storyBeatOrder, taskOrder, type TaskId } from "./tasks";
 import { mountBenchViews } from "./views";
@@ -33,6 +34,7 @@ type BenchHost = {
 export function mountServiceBench(host?: BenchHost) {
   const receiver = host?.receiver ?? createReceiverState();
   let story: StoryPresentation | undefined;
+  let storySnapshot: StoryDirectorSnapshot | undefined;
   const emit = (event: GameEvent) => host?.onEvent(event);
   let taskId: TaskId = "intro";
   let analyzerOn = true;
@@ -72,6 +74,11 @@ export function mountServiceBench(host?: BenchHost) {
   const audioLabel = getElement("bench-audio-status");
   const canvas = getElement<HTMLCanvasElement>("crt-canvas");
   const scope = mountScope(canvas);
+  const help = document.createElement("p");
+  help.id = "calibration-hint";
+  help.className = "measurement-help";
+  help.setAttribute("role", "status");
+  document.querySelector(".analyzer-face")!.append(help);
   const playback = host?.audio ?? createBenchPlayback();
 
   function currentPublication() {
@@ -142,9 +149,9 @@ export function mountServiceBench(host?: BenchHost) {
     onCommit: commitMeasurement,
     readTuning() {
       const result = currentPublication()?.result;
-      const strength = result?.signalStrengthDb;
+      const loss = result?.carrierLossDb;
       return {
-        strength: strength?.tag === "measured" ? Math.min(1, 10 ** (strength.data / 20)) : null,
+        strength: loss?.tag === "measured" && Number.isFinite(loss.data) ? Math.min(1, 10 ** (loss.data / 20)) : null,
         locked: result?.tuningOffsetHz.tag === "measured",
       };
     },
@@ -217,7 +224,7 @@ export function mountServiceBench(host?: BenchHost) {
     tuneDown.disabled = !settings.power || settings.tuningKhz <= GAME_DIAL.min;
     tuneUp.disabled = !settings.power || settings.tuningKhz >= GAME_DIAL.max;
     shortcutFrequency.value = currentFrequency;
-    paintRotaries(settings);
+    paintRotaries(settings, storySnapshot?.controls);
 
     const missingAudioSpectrum = mode === "audio-spectrum" && !publication?.result.audioFilter;
     const frame = !analyzerOn || missingAudioSpectrum ? null : mode === "rf-spectrum" ? stationSearchFrame(settings.tuningKhz) : publication?.frames[mode] ?? null;
@@ -233,6 +240,16 @@ export function mountServiceBench(host?: BenchHost) {
     crtMode.textContent = measurementModes[mode];
     crtState.textContent = statusLabels[status];
     let metricLabel = isSearch ? currentFrequency : "";
+    const active = storySnapshot?.activeTask ?? engineeringTask;
+    const taskResult = currentPublication()?.tasks;
+    if (storySnapshot?.taskStep === "intro" || storySnapshot?.recheck === "needed") help.textContent = "Choose Begin calibration when you are ready.";
+    else if (storySnapshot && storySnapshot.activeTask === null) help.textContent = storySnapshot.waitPhase === "companionship"
+      ? "Calibration recorded. Return to the radio and stay with Bobo." : "No calibration is active. Follow the scene or explore the notebook.";
+    else if (live && taskResult?.generation === live.renderGeneration && currentPublication()) {
+      const task = taskResult.confirmed[active];
+      help.textContent = calibrationCopy(calibrationHint(active, { reasonKey: task.reasonKey, status: task.status,
+        result: live, state: currentPublication()!.settings }));
+    } else help.textContent = !settings.power ? "Switch the receiver on to take a reading." : "Wait for a fresh reading after adjusting the controls.";
     const detector = publication?.result.detectorMetrics;
     const audioFilter = publication?.result.audioFilter;
     if (publication && !isSearch) {
@@ -244,9 +261,18 @@ export function mountServiceBench(host?: BenchHost) {
       } else if (mode === "rf-filter") metricLabel = publication.result.tuningOffsetHz.tag === "measured"
         ? `Dial ${publication.settings.tuningKhz} kHz` : "Noise only";
     }
+    if (isSearch || mode === "rf-filter") {
+      const r = isSearch ? live : publication?.result;
+      if (r?.carrierLossDb) {
+        const flat = carrierLossResolution((isSearch ? settings : publication!.settings).rfBandwidthSetting).data.carrierLossFlat;
+        metricLabel = flat && r.tuningErrorDialKhz
+          ? `Dial error ${r.tuningErrorDialKhz.data > 0 ? "+" : ""}${r.tuningErrorDialKhz.data.toFixed(0)} kHz · guide`
+          : `Carrier ${r.carrierLossDb.data.toFixed(1)} dB`;
+      } else if (isSearch) metricLabel = `${currentFrequency} · search`;
+    }
     crtMetrics.textContent = analyzerOn ? metricLabel : "";
-    crtMetrics.title = publication && !isSearch
-      ? `${publication.settings.tuningKhz} dial kHz · ${publication.settings.bpfBandwidthHz} Hz effective RF bandwidth`
+    crtMetrics.title = detector && mode === "detector-output" ? `Raw ripple ${detector.data.rippleRaw.toFixed(3)} · observation only, not a pass criterion` : publication && !isSearch
+      ? `${publication.settings.tuningKhz} dial kHz · ${frame?.rf ? frame.rf.edgesHz[1] - frame.rf.edgesHz[0] : publication.settings.bpfBandwidthHz} Hz effective RF bandwidth`
       : "";
     crtMessage.hidden = frame !== null;
     crtMessage.textContent = !analyzerOn ? "Analyzer off" : status === "loading" ? "Rendering receiver…"
@@ -267,7 +293,7 @@ export function mountServiceBench(host?: BenchHost) {
       if (trace.role === "reference" && !compare) continue;
       const entry = document.createElement("span");
       entry.dataset.trace = trace.role;
-      entry.textContent = trace.tag === "illustrative" ? `${trace.label} (illustr.)` : trace.label;
+      entry.textContent = `${trace.label} · ${trace.tag === "measured" ? "meas." : trace.tag === "analytic" ? "analytic" : "illustr."}`;
       entry.title = `${trace.label} · ${trace.tag} · ${trace.unit}`;
       legend.append(entry);
     }
@@ -278,6 +304,7 @@ export function mountServiceBench(host?: BenchHost) {
       band.title = frame.rf.edgesHz.map((hz) => String(hz / 1000)).join("–") + " scaled kHz";
       legend.append(band);
     }
+    crt.toggleAttribute("data-many-traces", legend.childElementCount > 2);
     scope.show(frame, compare);
 
     const audioStatus = !settings.power ? "Receiver · Receiver standby" : audioBlocked ? "Receiver · Audio unavailable"
@@ -395,6 +422,7 @@ export function mountServiceBench(host?: BenchHost) {
   }, host ? {
     openRecordingPhoto: host.openRecordingPhoto,
     openedNotebookPage: (page) => emit({ type: "object.opened", id: "notebook", page }),
+    closedNotebook: () => emit({ type: "object.closed", id: "notebook" }),
     selectedTab: (tab) => {
       if (tab !== "notebook") emit({ type: "view.changed", view: tab });
     },
@@ -402,6 +430,10 @@ export function mountServiceBench(host?: BenchHost) {
 
   return {
     setNotebookUnlocked: views.setNotebookUnlocked,
+    closeReaders: views.closeReaders,
+    setDeskNoteAvailable: views.setDeskNoteAvailable,
+    setStorySnapshot(next: StoryDirectorSnapshot) { storySnapshot = next; render(); },
+    beginTaskEpoch() { beginTaskEpoch(); feed.invalidate(); },
     setStoryClue(clue: string) { storyClue = clue; renderObjective(); },
     cancelGestures: radio.cancelGestures,
     getMeasurement: () => currentPublication()?.result ?? null,

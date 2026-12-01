@@ -46,3 +46,19 @@ it("discards the final render after leaving farewell without replacing the Direc
   expect(director.onEvent).toHaveBeenCalledOnce();
   expect(core.cancel).toHaveBeenCalledOnce();
 });
+
+it("stops and invalidates preparation when the formal Director accepts transcript completion", async () => {
+  let resolve!: (value: null) => void;
+  core.create.mockReturnValue({ cancel: core.cancel, ready: () => new Promise<null>(done => { resolve = done; }) });
+  const stopCue = vi.fn();
+  const connection = connectGameStory({ signal: new AbortController().signal, stopCue } as unknown as StoryPort);
+  const owned = core.factory!(vi.fn()) as { ready(): Promise<unknown> };
+  const ready = owned.ready();
+  const director = core.connect.mock.results[0].value;
+  director.getSnapshot = () => ({ beat: "farewell", farewellPhase: "complete" });
+  connection.onEvent({ type: "transcript.completed", cueId: "vo.nov4.signoff" });
+  resolve(null);
+  await expect(ready).rejects.toThrow("cancelled");
+  expect(stopCue).toHaveBeenCalledWith("vo.nov4.signoff");
+  expect(core.cancel).toHaveBeenCalledOnce();
+});

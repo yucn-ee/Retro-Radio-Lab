@@ -1,3 +1,4 @@
+import { createVisibleClock } from "./visible-clock";
 import { getElement } from "../game-preview/dom";
 import { mountDeskNote } from "../game-preview/desk-note";
 import { mountWorkshopArtwork } from "../game-preview/illustrations";
@@ -37,7 +38,8 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
   let sessionNumber = 0;
   const latched: Partial<Record<TaskId, TaskResult>> = {};
   const unavailableCues = new Set<BroadcastCue>();
-  let lastInput = performance.now();
+  const clock = createVisibleClock();
+  let lastInput = clock.now();
   const measurementListeners = new Set<(result: RenderResult | null) => void>();
   const taskListeners = new Set<(update: TaskMonitorUpdate | null) => void>();
   const playedStorms = new Set<string>();
@@ -63,6 +65,8 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
   const player = mountStorybook({ stormDock: layout.stormDock });
   let memoryMusic = 0;
   const memories = createCutsceneQueue(async (request) => {
+    objects.close();
+    bench.closeReaders();
     const owner = ++memoryMusic;
     if (receiver.get().power) void audio.playCue({ cueId: "music.storybook", runId: `memory-${sessionNumber}-${owner}` });
     try { return await player.showCutscene(request); }
@@ -82,7 +86,7 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
   mountDeskNote((side) => {
     workshop.setNoteDiscovered(true);
     emit({ type: "object.opened", id: "desk-note", side });
-  }, ["host-workshop-notebook", "host-recall-note"]);
+  }, ["host-workshop-notebook", "host-recall-note"], () => snapshot?.deskNoteAvailable === true);
 
   const bench = mountServiceBench({
     receiver,
@@ -138,6 +142,7 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
   function changeView(view: GameView, fromWorkshop = false, preserveMemories = false) {
     if (scene === view) return;
     objects.close();
+    bench.closeReaders();
     if (!preserveMemories) dismissIllustration();
     scene = view;
     layout.arrange(view === "analyzer");
@@ -202,6 +207,7 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     actionLabel.textContent = next.action ?? "";
     action.hidden = !next.action;
     objects.present(next.cassetteAvailable ?? false, next.transcript);
+    renderProgress();
     syncAudioStatus();
     renderTaskAvailability();
   }
@@ -237,6 +243,8 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     return {
       signal,
       getReceiver: receiver.get,
+      now: clock.now,
+      beginTaskEpoch() { if (!signal.aborted) bench.beginTaskEpoch(); },
       getMeasurement: bench.getMeasurement,
       getTaskResults: bench.getTasks,
       onTaskResults(listener) {
@@ -289,8 +297,31 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     audioStatus.hidden = !audioStatus.textContent;
   }
 
+  const actionStatus = document.createElement("p");
+  actionStatus.className = "calibration-status";
+  actionStatus.id = "calibration-status";
+  actionStatus.setAttribute("role", "status");
+  action.after(actionStatus);
+  function renderProgress() {
+    const continuing = story.action === "Continue";
+    action.disabled = !story.action || continuing && snapshot?.continueAvailable !== true;
+    const reasons = { confirming: "Checking this setting…", "settings-changed": "Settings changed. Wait for a fresh check.",
+      "not-passed": "Adjust the receiver and check again.", reading: "Finish reading, then continue.", story: "Stay tuned and follow the scene." };
+    actionStatus.textContent = (continuing || !story.action) && snapshot?.continueBlockedReason ? reasons[snapshot.continueBlockedReason] : "";
+    actionStatus.hidden = !actionStatus.textContent;
+    if (snapshot) {
+      layout.workshop.dataset.taskStep = snapshot.taskStep ?? "";
+      layout.workshop.dataset.activeTask = snapshot.activeTask ?? "";
+    }
+  }
   function syncDirector(next: StoryDirectorSnapshot) {
     snapshot = next;
+    bench.setStorySnapshot(next);
+    bench.setDeskNoteAvailable(next.deskNoteAvailable);
+    for (const id of ["host-workshop-notebook", "host-recall-note", "workshop-notebook", "recall-note"]) {
+      getElement<HTMLButtonElement>(id).disabled = !next.deskNoteAvailable;
+    }
+    renderProgress();
     bench.setNotebookUnlocked(next.notebookUnlocked);
     bench.setStoryClue(storyClue(story, next));
     layout.workshop.dataset.storyBeat = next.beat;
@@ -316,6 +347,7 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     taskListeners.clear();
     playedStorms.clear();
     objects.close();
+    bench.closeReaders();
     dismissIllustration();
     audio.clear();
     receiver.set(RECEIVER_CONTROL_DEFAULTS);
@@ -338,7 +370,7 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     renderTaskAvailability();
     prologue.showOnce(() => {
       begun = true;
-      lastInput = performance.now();
+      lastInput = clock.now();
       emit({ type: "prologue.completed" });
       if (scene === "workshop") emit({ type: "view.changed", view: "workshop" });
     });
@@ -356,7 +388,7 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     }
   }, { capture: true });
   action.addEventListener("click", () => {
-    if (!story.action) return;
+    if (!story.action || action.disabled) return;
     const { action: label, beat } = story;
     const activeSession = session;
     emit({ type: "chapter.actionPressed", beat, action: label });
@@ -371,12 +403,20 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     layout.closeUp.dataset.powered = String(settings.power);
   }
   receiver.subscribe(radioControls);
+  receiver.subscribe(() => { if (begun && director?.getSnapshot) syncDirector(director.getSnapshot()); });
   radioControls();
   for (const event of ["pointerdown", "keydown", "input"] as const) {
-    document.addEventListener(event, () => { lastInput = performance.now(); }, { capture: true });
+    document.addEventListener(event, () => { lastInput = clock.now(); }, { capture: true });
   }
-  window.setInterval(() => {
-    if (!document.hidden) emit({ type: "idle.tick", idleMs: performance.now() - lastInput });
+  const ticker = window.setInterval(() => {
+    if (!document.hidden) emit({ type: "idle.tick", idleMs: clock.now() - lastInput });
   }, 1000);
+  window.addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); });
+  window.addEventListener("pagehide", () => {
+    begun = false;
+    session.abort(); director?.dispose?.(); unsubscribeDirector?.();
+    objects.close(); bench.closeReaders(); dismissIllustration(); audio.clear();
+    receiver.set({ power: false }); clock.dispose(); clearInterval(ticker);
+  }, { once: true });
   restart();
 }

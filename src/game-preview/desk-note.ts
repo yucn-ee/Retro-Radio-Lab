@@ -3,7 +3,7 @@ import photograph from "./bobo-1978.webp";
 import { getElement } from "./dom";
 import { moonlightFrequencyKhz } from "./story";
 
-export function mountDeskNote(onRead: (side: "front" | "back") => void, additionalOpeners: readonly string[] = []) {
+export function mountDeskNote(onRead: (side: "front" | "back") => void, additionalOpeners: readonly string[] = [], available = () => true) {
   const reader = getElement<HTMLDialogElement>("note-reader");
   const front = getElement("note-front");
   const photo = getElement("note-photo");
@@ -46,7 +46,7 @@ export function mountDeskNote(onRead: (side: "front" | "back") => void, addition
   });
 
   function open() {
-    if (reader.open) return;
+    if (reader.open || !available()) return;
     showPhotograph(false);
     reader.showModal();
     onRead("front");

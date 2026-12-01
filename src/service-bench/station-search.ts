@@ -61,5 +61,5 @@ export function drawStationSearch(ctx: CanvasRenderingContext2D, frame: Measurem
   ctx.beginPath();ctx.moveTo(cursorX-4,bottom);ctx.lineTo(cursorX+4,bottom);ctx.lineTo(cursorX,bottom-6);ctx.closePath();
   ctx.fillStyle="#e6ecdf";ctx.fill();ctx.restore();
   ctx.fillStyle="#e6ecdf";ctx.textAlign="right";
-  ctx.fillText("Local dial kHz · guide",right,height-font*.45);
+  ctx.fillText(`${dial} kHz · local guide`,right,height-font*.45);
 }

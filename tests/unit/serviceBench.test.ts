@@ -125,8 +125,26 @@ describe("service bench receiver integration", () => {
     expect(frames["detector-output"].xAxis.max).toBe(8);
     expect(frames["audio-output"].xAxis.max).toBe(16);
     const clamped = createReceiverState({ tuningKhz: 1075, rfBandwidthSetting: "wide" }).get();
-    expect(receiverFrames(result, clamped)["rf-filter"].rf?.edgesHz).toEqual([500, 11500]);
+    expect(receiverFrames({ ...result, rfFilterCentreHz: { ...result.rfFilterCentreHz, data: clamped.bpfCenterHz } }, clamped)["rf-filter"].rf?.edgesHz).toEqual([500, 11500]);
     expect(frames["audio-output"].traces[0].samples[0]).toBe(.25);
+  });
+
+  it("overlays the analytic detector reference at the published lag and preserves raw-source labels", () => {
+    const r = fixture(1);
+    const ref = { ...r.postChainOutput, tag: "analytic" as const };
+    const aligned = { ...r, detectorReference: ref, detectorAlignment: { data: { lagSamples: 3, gain: 1, meanPost: 0, meanReference: 0 }, tag: "measured" as const, unit: "samples", axis: null } };
+    const traces = receiverFrames(aligned, { bpfCenterHz: 9000, bpfBandwidthHz: 5000 })["detector-output"].traces;
+    expect(traces[0].label).toBe("Rectifier");
+    expect(traces[1].samples[0]).toBe(r.postChainOutput.data[0]);
+    expect(traces[2].tag).toBe("analytic");
+    expect(traces[2].xValues![0]).toBe(3 * 1000 / 48000);
+    expect(receiverFrames(r, { bpfCenterHz: 9000, bpfBandwidthHz: 5000 })["rf-filter"].rf?.centerHz).toBe(8000);
+    expect(receiverFrames(r, { bpfCenterHz: 8000, bpfBandwidthHz: 5000 })["audio-spectrum"].traces).toEqual([]);
+  });
+
+  it("uses the published service centre for effective bandwidth even with an off-band dial", () => {
+    const offDial = createReceiverState({ tuningKhz: 700, rfBandwidthSetting: "wide", serviceMode: true }).get();
+    expect(receiverFrames(fixture(1), offDial)["rf-filter"].rf?.edgesHz).toEqual([1000, 15000]);
   });
 
   it("only publishes the most recent committed render and holds a prior frame without scheduling", () => {

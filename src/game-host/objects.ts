@@ -45,6 +45,7 @@ export function mountGameObjects(emit: (event: GameEvent) => void) {
   const flip = cassette.querySelector<HTMLButtonElement>("[data-flip]")!;
 
   caseButton.addEventListener("click", () => {
+    note.close();
     front.hidden = false;
     back.hidden = true;
     flip.textContent = "Turn over";
@@ -58,6 +59,8 @@ export function mountGameObjects(emit: (event: GameEvent) => void) {
     emit({ type: "object.opened", id: "cassette-case", side: front.hidden ? "back" : "front" });
   });
   onBackdropClick(cassette, () => cassette.close());
+  note.addEventListener("close", () => { if (!note.open) emit({ type: "object.closed", id: "desk-note" }); });
+  cassette.addEventListener("close", () => { if (!cassette.open) emit({ type: "object.closed", id: "cassette-case" }); });
 
   const transcript = getElement<HTMLDialogElement>("transcript-reader");
   const copy = getElement("transcript-copy");

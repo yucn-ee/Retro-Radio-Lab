@@ -3,7 +3,7 @@ import type { CutsceneOutcome, CutsceneRequest } from "../storybook/scenes";
 
 export type StoryBeat = "intro" | "static" | "listener" | "storm" | "wait" | "farewell" | "ending";
 export type GameView = "workshop" | "radio" | "analyzer";
-export type StoryAction = "Play the tape" | "Stay with Bobo" | "Play again";
+export type StoryAction = "Play the tape" | "Stay with Bobo" | "Play again" | "Begin calibration" | "Continue";
 export type Presence = "hidden" | "faint" | "visible";
 export type BoboPose = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 export type BroadcastCue = "vo.nov3.signoff" | "vo.nov4.signoff";
@@ -20,6 +20,7 @@ export type GameEvent =
   | { type: "audioFilter.committed"; cutoffHz: number }
   | { type: "view.changed"; view: GameView }
   | { type: "object.opened"; id: "desk-note" | "cassette-case" | "notebook"; side?: "front" | "back"; page?: string }
+  | { type: "object.closed"; id: "desk-note" | "cassette-case" | "notebook" }
   | { type: "bobo.clicked"; presence: Presence }
   | { type: "chapter.actionPressed"; beat: StoryBeat; action: StoryAction }
   | { type: "transcript.opened" | "transcript.completed"; cueId: BroadcastCue }
@@ -37,6 +38,7 @@ export type StoryPresentation = {
   action?: StoryAction;
   transcript?: BroadcastCue;
   cassetteAvailable?: boolean;
+  deskNoteAvailable?: boolean;
   bobo?: { presence: Presence; pose: BoboPose };
 };
 
@@ -52,6 +54,8 @@ export interface GameSessionPort {
   getMeasurement(): RenderResult | null;
   getTaskResults(): TaskMonitorUpdate | null;
   onTaskResults(listener: (update: TaskMonitorUpdate | null) => void): () => void;
+  beginTaskEpoch(): void;
+  now(): number;
   setEngineeringTask(task: TaskId): void;
   onMeasurement(listener: (result: RenderResult | null) => void): () => void;
   goTo(view: GameView): void;

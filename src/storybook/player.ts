@@ -108,7 +108,11 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
     image.hidden = false;
     placeholder.hidden = true;
   });
-  image.addEventListener("error", showPlaceholder);
+  image.addEventListener("error", () => {
+    showPlaceholder();
+    // A supplied but broken asset must release the formal reading gate.
+    if (active && pending) finish("skipped");
+  });
 
   function paint(animate = true) {
     if (!active) return;
