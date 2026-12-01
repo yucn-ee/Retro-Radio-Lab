@@ -1546,3 +1546,24 @@ reader settlement. Native mouse/touch tuning is retained. Physical-device and hu
 acceptance remain pending with the formal materials. Phase 2 13.6/13.7 remain deferred.
 Full item mapping, evidence reproduction and next media slots: `docs/ui/final-gameplay-integration.md`.
 No main merge or deployment.
+
+## Release-candidate media preflight — blocked by missing inputs
+
+Created `integration/rrl-release-candidate` from verified `c58b29cab3fce6757d6feeee21f94e3b7c2ab212`.
+Read the final integration record, integration contract, audio cue sheet and handoff. Fetched
+all GitHub branch heads and inspected their tracked media paths, plus local attachment/shared/
+library locations. No six new story paintings, four host masters, Forget Me Not, edited six-OGG
+pack or accompanying README/manifest/SOURCE were accessible. The only upload was the old
+Service Bench art ZIP; the only tracked speech was the historical M1 test clip.
+
+No gameplay, audio, art, DSP, thresholds or story state machine changed. No formal gain,
+transcript, cut time, licence, source or listening result was invented. Existing runtime
+length follows message.length, so the reported approximate 22 s final master does not need
+stretching to the old 35 s benchmark. Formal-media integration and browser acceptance await
+the actual files. See `docs/ui/release-candidate.md` for the explicit missing inventory,
+current baseline gain/source audit and acceptance boundary. No main merge or deployment.
+
+Release-candidate preflight verification: typecheck passed; full tests 973 passed, 1 existing
+opt-in test skipped; production build passed (152 modules). This is baseline-only evidence.
+No formal-media browser acceptance, track gain acceptance or listening test was performed
+because the files and their README/manifest/SOURCE were not available.
