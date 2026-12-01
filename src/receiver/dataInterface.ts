@@ -299,6 +299,12 @@ export function onTaskResults(fn: (u: TaskMonitorUpdate) => void): () => void {
   return monitor().subscribe(fn);
 }
 
+/** New task epoch (story-progression-p0): clears the shared Task_Monitor history and context records.
+ *  Receiver controls and story records are untouched. Idempotent. */
+export function beginTaskEpoch(): void {
+  monitor().beginEpoch();
+}
+
 /** The latest task update, or `null` (none yet, or reset by power off / a failed render). */
 export function getTaskResults(): TaskMonitorUpdate | null {
   return monitor().latest();

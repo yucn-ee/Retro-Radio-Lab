@@ -239,3 +239,99 @@ describe("createTaskMonitor: two consecutive valid renders", () => {
     expect(() => m.noteRequest(1.5, ctx(STATION_A))).toThrow(RangeError);
   });
 });
+
+// story-progression-p0 task 6.1: task epochs (`beginEpoch`) and `TaskMonitorUpdate.state`.
+describe("createTaskMonitor: beginEpoch", () => {
+  it("clears the history, raises the floor and clears the contexts", () => {
+    const m = createTaskMonitor();
+    m.noteRequest(1, ctx(STATION_A));
+    m.noteRequest(2, ctx(STATION_A));
+    m.ingest(result(1));
+    expect(m.latest()).not.toBeNull();
+    expect(m.contextOf(2)).not.toBeNull();
+    m.beginEpoch();
+    expect(m.latest()).toBeNull(); // history cleared
+    expect(m.contextOf(1)).toBeNull(); // contexts cleared
+    expect(m.contextOf(2)).toBeNull();
+    expect(m.ingest(result(2))).toBeNull(); // floor covers the newest requested generation
+    m.noteRequest(3, ctx(STATION_A));
+    expect(m.ingest(result(3))).not.toBeNull(); // a later generation is accepted
+  });
+
+  it("the floor also covers the last ingested generation", () => {
+    const m = createTaskMonitor();
+    m.noteRequest(7, ctx(STATION_A));
+    m.ingest(result(7));
+    m.beginEpoch();
+    m.noteRequest(7, ctx(STATION_A)); // re-registered context cannot revive the old generation
+    expect(m.ingest(result(7))).toBeNull();
+  });
+
+  it("results of earlier generations are ignored, even with a context noted afterwards", () => {
+    const m = createTaskMonitor();
+    for (const g of [1, 2, 3]) m.noteRequest(g, ctx(STATION_A));
+    m.beginEpoch();
+    for (const g of [1, 2, 3]) expect(m.ingest(result(g))).toBeNull();
+    expect(m.latest()).toBeNull();
+  });
+
+  it("a confirmed PASS needs two renders requested after the epoch", () => {
+    const m = createTaskMonitor();
+    m.noteRequest(1, ctx(STATION_A));
+    m.noteRequest(2, ctx(STATION_A));
+    expect(m.ingest(result(1))!.confirmed.B.reasonKey).toBe("taskB.confirming");
+    m.beginEpoch();
+    m.noteRequest(3, ctx(STATION_A));
+    // The pre-epoch pass does not count towards the pair.
+    expect(m.ingest(result(2))).toBeNull();
+    expect(m.ingest(result(3))!.confirmed.B).toMatchObject({ status: "NOT_YET", reasonKey: "taskB.confirming" });
+    m.noteRequest(4, ctx(STATION_A));
+    expect(m.ingest(result(4))!.confirmed.B.status).toBe("PASS");
+  });
+
+  it("is idempotent and keeps the two-consecutive-valid-render rule", () => {
+    const m = createTaskMonitor();
+    m.beginEpoch();
+    m.beginEpoch();
+    for (const g of [1, 2, 3, 4]) m.noteRequest(g, ctx(STATION_A));
+    expect(m.ingest(result(1))!.confirmed.C.reasonKey).toBe("taskC.confirming");
+    expect(m.ingest(result(2, { dirDb: 10 }))!.confirmed.C.reasonKey).toBe("taskC.interference");
+    expect(m.ingest(result(3))!.confirmed.C.reasonKey).toBe("taskC.confirming");
+    expect(m.ingest(result(4))!.confirmed.C.status).toBe("PASS");
+  });
+
+  it("does not touch receiver controls or the recorded request snapshots", () => {
+    const m = createTaskMonitor();
+    const receiver = createReceiverState({ power: true, ...STATION_A });
+    const before = JSON.stringify(receiver.get());
+    const requested = receiver.get();
+    m.noteRequest(1, { state: requested, broadcastIncludesAudioLpf: false });
+    m.beginEpoch();
+    expect(JSON.stringify(receiver.get())).toBe(before);
+    expect(JSON.stringify(requested)).toBe(before);
+  });
+});
+
+describe("TaskMonitorUpdate.state", () => {
+  it("is present on every update and equals the request snapshot", () => {
+    const m = createTaskMonitor();
+    const first = ctx(STATION_A);
+    const second = ctx({ ...STATION_A, rfBandwidthSetting: "narrow" });
+    m.noteRequest(1, first);
+    m.noteRequest(2, second);
+    const u1 = m.ingest(result(1))!;
+    const u2 = m.ingest(result(2))!;
+    expect(u1.state).toEqual(first.state);
+    expect(u2.state).toEqual(second.state);
+    expect(u1.state).not.toEqual(u2.state);
+    expect(m.latest()!.state).toEqual(second.state);
+  });
+
+  it("stays present after an epoch", () => {
+    const m = createTaskMonitor();
+    m.beginEpoch();
+    const c = ctx(SERVICE_RC, true);
+    m.noteRequest(1, c);
+    expect(m.ingest(result(1))!.state).toEqual(c.state);
+  });
+});

@@ -69,6 +69,12 @@ export interface TaskMonitorUpdate {
   readonly single: MvpTaskResults;
   /** Result after the two-consecutive-pass rule: the one the Story_Director acts on. */
   readonly confirmed: MvpTaskResults;
+  /**
+   * The receiver snapshot this generation was requested with (story-progression-p0). The
+   * Story_Director accepts a PASS only when it equals the current settings. Optional so existing
+   * fakes keep compiling; an update without it never counts as a valid PASS.
+   */
+  readonly state?: Readonly<ReceiverStateData>;
 }
 
 function wrongContext(reasonKey: string): TaskResult {
@@ -132,6 +138,13 @@ export interface TaskMonitor {
   ingest(result: Readonly<RenderResult>): TaskMonitorUpdate | null;
   /** Power off / invalidation: clears histories; results of earlier generations are ignored from now on. */
   reset(): void;
+  /**
+   * New task epoch (story-progression-p0): the Story_Director selected a new task context or a task
+   * was begun. Same effect as `reset()`: the two-consecutive-pass history restarts, so both renders
+   * of a confirmed PASS belong to the current epoch, and every result of a generation requested
+   * before the epoch is ignored. Receiver controls are not touched.
+   */
+  beginEpoch(): void;
   /** The last update, or `null` (none yet, or cleared by `reset` or a stale copy). */
   latest(): TaskMonitorUpdate | null;
   /** Subscribes to updates. A throwing listener does not stop the others. Returns unsubscribe. */
@@ -203,6 +216,7 @@ export function createTaskMonitor(): TaskMonitor {
         generation: g,
         single: Object.freeze(single),
         confirmed: Object.freeze(confirmed),
+        state: entry.context.state,
       });
       last = update;
       for (const fn of [...listeners]) {
@@ -215,6 +229,11 @@ export function createTaskMonitor(): TaskMonitor {
       return update;
     },
     reset() {
+      clearHistory();
+      floor = Math.max(floor, newestRequested, lastIngested);
+      contexts.clear();
+    },
+    beginEpoch() {
       clearHistory();
       floor = Math.max(floor, newestRequested, lastIngested);
       contexts.clear();

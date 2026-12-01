@@ -140,6 +140,93 @@ Integration branch `integration/rrl-playable-mvp` combines UI/curriculum `fd0332
 - Chromium full real-gate walks reached Home and replay at 1920×1080, 1366×768 and 390×844. Extra checks covered power during confirmation/playback, stale cache disposal, failed parameters, HOLD/COMPARE, skipped Storm, missing final audio/transcript completion and the real idle Home path. No Debug, forced clock or fake PASS was used.
 - Chrome's 35 s benchmark took 804.2 ms (809 ms wall clock) using a benchmark-only repeated test clip. A concurrent UI click took 559 ms; typed-array backing storage snapshots rose from 14,471,511 to 176,559,315 bytes. These are not peak RSS or final-audio listening evidence. Formal voice/illustrations and physical mobile/audio mixing acceptance remain pending.
 
+## 0d. Story progression P0, Phase 1 interface (feature `story-progression-p0`)
+
+Spec: `.kiro/specs/story-progression-p0/` (requirements, design). Source: `src/receiver/storyDirector.ts`, `src/receiver/taskMonitor.ts`, `src/receiver/dataInterface.ts`, tests under `tests/unit/`. This section is the Phase 1 interface only (Req 12). It supersedes the parts of §0b item 9 that say a confirmed PASS advances the beat ("Leaves when ...", "The monitor does not latch: the story director latches a PASS when it advances the beat"): a PASS now only moves the task step to `passed`, and the story moves on the player's `Continue`.
+
+**Verification status.** Nothing in this section is verified. No agent has run typecheck, tests or build for it. Treat every statement as "implemented in code or spec, not yet confirmed" until the developer runs `npm.cmd run typecheck`, `npm.cmd run test` and `npm.cmd run build` and reports the result.
+
+**Why.** Tau 200 us and cutoff 2000 Hz carried over from `storm` already lie inside the Task D and Task E pass regions, and the host's 180 ms confirmation re-render (§0b item 6) supplied the second valid render. D and E latched with zero player input and the story reached `farewell`. Engineering judgement and story progression are now separate.
+
+**Change note (Phase 1, additive).** Every existing export, signature and type keeps its shape; the items below are additions or widenings.
+
+1. `StoryAction` is widened: `"Play the tape" | "Stay with Bobo" | "Play again" | "Begin calibration" | "Continue"`. The last two are new. Both arrive as `chapter.actionPressed` with the `beat` they were presented in. The director ignores an action whose `beat` differs from the current beat. The host already shows `presentation.action` as a generic button label.
+2. New game event `{ type: "object.closed"; id: StoryObjectId }`, the counterpart of `object.opened`. `view.changed` clears all tracked readers.
+3. New director option `trackReaders?: boolean` (default `false`). When `true`, `object.opened` adds the object to the open readers and `object.closed` removes it. While a tracked reader is open, the static hold and the companionship time do not accumulate, Continue is hidden, and naming and the farewell wait. When not set, readers pause nothing, so a host that emits no close events cannot soft-lock the story.
+4. New optional port method `StoryPort.beginTaskEpoch?(): void`. The director calls it before `setEngineeringTask` whenever it starts an epoch (entry to `static` and `storm`, `Begin calibration`, leaving Service Mode after Task E, power off). Without it the director uses only its own epoch floor: updates at or below the floor are ignored, but the monitor's two-render history is not cleared, so a confirmed PASS can combine one pre-epoch and one post-epoch render. History isolation is guaranteed only when the host implements the method. A throwing method is caught.
+5. New export `beginTaskEpoch(): void` from `src/receiver/dataInterface.ts`, re-exported by `src/receiver/index.ts`. It calls `TaskMonitor.beginEpoch()`: clears the consecutive-PASS history and the recorded request contexts and raises the generation floor. Idempotent. It touches no receiver control and no story record. A render already in flight is dropped by the monitor but still completes for display.
+6. `TaskMonitorUpdate.state?: Readonly<ReceiverStateData>` is new: the snapshot the generation was requested with. Optional so older fakes compile. The director never counts an update without it. New `TaskMonitor.beginEpoch(): void`. The two-consecutive-valid-render rule, evaluators, thresholds and frequency mapping are unchanged.
+7. New types: `TaskStep = "intro" | "active" | "passed"`, `RecheckState = "none" | "needed" | "active" | "passed"`, `ContinueBlockedReason = "confirming" | "settings-changed" | "not-passed" | "reading" | "story"`, `ControlLockReason = "before-task-d" | "before-task-e" | "press-begin" | "calibration-complete"`, `ControlAvailability { enabled: boolean; reasonKey: ControlLockReason | null }`, `Calibration { detectorTauUs: number; audioLpfCutoffHz: number }`, `LatestTaskResults { generation: number; matchesCurrentSettings: boolean; confirmed: Record<MvpTaskId, { status; reasonKey }> }`.
+8. `StoryDirectorSnapshot` gains (existing fields unchanged):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `activeTask` | `MvpTaskId \| null` | Task the current step waits for; `"E"` during a recheck |
+| `taskStep` | `TaskStep \| null` | `intro`, `active` or `passed` |
+| `continueAvailable` | boolean | A Valid PASS holds for the current settings for every task the step needs, nothing is being read, the story condition holds |
+| `continueBlockedReason` | `ContinueBlockedReason \| null` | `null` when available or when the step has no Continue |
+| `recheck` | `RecheckState` | Calibration recheck state |
+| `calibration` | `Calibration \| null` | Tau and cutoff recorded on Continue after Task E (or after a recheck) |
+| `calibrationValid` | boolean | Live Tau and cutoff equal the record |
+| `reading` | boolean | An illustration other than `ill3` is on screen, or a tracked reader is open |
+| `deskNoteAvailable` | boolean | True from `listener`; photo events before `listener` are ignored |
+| `cassetteAvailable` | boolean | True only after the tape reached the cut with Task C passed |
+| `latestTaskResults` | `LatestTaskResults \| null` | Newest accepted update, reduced |
+| `controls` | `{ detectorTauUs, audioLpfCutoffHz }: ControlAvailability` | Lock state of the two analyzer knobs |
+
+9. `StoryDirectorEvent` (through `subscribe`) gains `{ type: "task.step"; task; step }`, `{ type: "continue.changed"; available }` and `{ type: "reading.changed"; reading }`. `StoryPresentation` gains `deskNoteAvailable?: boolean`.
+10. Valid PASS (what `continueAvailable` and task latching use): the newest accepted update has `generation` above the epoch floor, carries `state`, `state` equals the live receiver on `power`, `tuningKhz`, `rfBandwidthSetting`, `serviceMode`, `detectorMode`, `detectorTauUs`, `audioLpfCutoffHz`, and `confirmed[task].status === "PASS"`. `volume` and `antennaAngleDeg` are not compared. Because the comparison is made against the live receiver, a change of a relevant setting hides Continue at once, before any new render. A later failure never clears a latched task record.
+11. `STORY_LINE_HOLD_MS = 4000` is only the minimum display time of ordinary ambient and reactive lines. Task intros, the photo, the cassette case, illustrations, naming and the farewell are never skipped by a timer.
+
+**Change note (stabilization: host timing, illustration promises, audio failures).** Behaviour of `storyDirector.ts` as read from the code; not run, not verified in a browser.
+
+12. **`idle.tick` is the host's timing responsibility.** The director has no timer of its own. It reads its monotonic `now()` whenever an event or a task update arrives, so the time-based rules (static 2000 ms hold, 12 s companionship time, `NOV3_FALLBACK_CUT_MS` 20 s when the Nov. 3 cue is unavailable, the `STORY_LINE_HOLD_MS` pending-line flush) advance only when something reaches the director. `idle.tick` is the only event that arrives without player input, and `ENDING_IDLE_MS` (20 s) is judged from its `idleMs` field. The host must run exactly one interval at about 1000 ms that emits `{ type: "idle.tick", idleMs }`, and must not add another timer in or beside the director. The current `src/game-host/host.ts` does this with one `window.setInterval(..., 1000)` and emits nothing while `document.hidden`.
+13. **Hidden tab.** The director does not know about page visibility. While the tab is hidden the host sends no ticks. The director's clock keeps running, so the first event after the tab returns sees the whole gap as one interval. Whether that time then counts depends only on the state at that moment (tuned, not reading); the code does not exclude hidden time. See the open point below.
+14. **Reading pause.** `advanceClock` adds nothing to the static hold or the companionship time while `reading()` is true: a blocking illustration (any `ill*` except `ill3`) is pending, or, with `trackReaders: true`, a reader is open. The interval is also not counted when the player is not tuned. The static hold also needs Task B latched; the companionship time also needs `recheck === "none"`. When an illustration settles, the pending entry is removed first and the clock is advanced afterwards, so at most the time since the last event (about one tick) is counted for that settle.
+15. **Calibration change versus playback.** See "Calibration validity" above. In short: a change during the companionship wait or while farewell is `idle` or `preparing` sets `recheck` to `needed`, pauses time and cancels a preparing broadcast; a change while farewell is `playing` or `complete` does nothing; only detuning ducks.
+16. **Illustration promise lifecycle.** Each blocking illustration gets a token held in `pendingCuts`. `showCutscene` resolving `finished`, `skipped` or `interrupted`, or rejecting (for example a load failure), releases the gate. Power off and `dispose` clear every pending token; a settle that arrives after that is ignored, so it cannot touch a newer illustration. Interrupted illustrations are not replayed (the gating flags such as `photoViewed`, `named`, `caseBackRead`, `line9` are already set, so the story gates stay satisfied). There is no timeout: a promise that never settles holds the story (`reading` stays true), so the host must always settle it. `ill3` (the storm dock) is not tracked and never pauses the story; a rejection of its promise is swallowed.
+17. **`playCue` failures.** A `playCue` call that rejects or throws for the current run counts as `"unavailable"`. Nov. 3 tape: the caption fallback is used and the cut is assumed after 20 s of `idle.tick`-driven evaluation (`NOV3_FALLBACK_CUT_MS`). Nov. 4 broadcast (including a failing `prepare`): the farewell phase becomes `unavailable` and the transcript path is offered. A result for a superseded run (different `runId`) is ignored. Cue ids are unchanged and the clean source file is never played. The `sfx.tape.click` call is fire-and-forget and its rejection is ignored.
+
+**Open point (not resolvable from code).** Item 13: if the developer wants hidden-tab time never to count, the code needs a change (for example the host re-baselining the director clock on `visibilitychange`, or the director ignoring a gap larger than a few ticks). This note describes the present behaviour only.
+
+**Changed flow (replaces the `static` / `storm` / `wait` rows of the §0b item 9 table).**
+
+| Beat / phase | Step | Action shown | Continue needs | On Continue |
+|---|---|---|---|---|
+| `static` | active, passed | `Continue` | Valid PASS B, power, tuned, hold 2000 ms, not reading | `listener` |
+| `listener` | none | `Continue` | named, not reading | `storm` (epoch C) |
+| `storm` | active, passed | `Play the tape`, then `Continue` | Valid PASS C, cut heard with C latched, cassette case back read | `wait`, Task D `intro` |
+| `wait`, Task D | intro, active, passed | `Begin calibration`, `Continue` | Valid PASS D | Task E `intro` (analyzer stays on D) |
+| `wait`, Task E | intro, active, passed | `Begin calibration`, `Continue` | Valid PASS D and E | record calibration, epoch, leave Service Mode, `goTo("radio")`, companionship wait |
+| recheck | needed, active, passed | `Begin calibration`, `Continue` | Valid PASS D and E | record calibration, epoch, `goTo("radio")` |
+
+- Bobo stays `hidden` in `static` until Task B is latched and the station is tuned. `storm` entry no longer starts the tape; `Play the tape` does.
+- `Begin calibration` for Task D starts an epoch, calls `setEngineeringTask("D")` and `goTo("analyzer")`. For Task E it starts an epoch and calls `setEngineeringTask("E")`. A recheck calls `setEngineeringTask("E")` (Service Mode, RC detector), so D and E are both judged on its renders. During an intro no context is selected.
+- If Tau changes during Task E, a Valid PASS for Task D is needed again before Continue.
+- Calibration validity: if Tau or cutoff differs from the record during the companionship wait or while `farewell` is idle or preparing, `recheck` becomes `needed`, the wait pauses, the farewell is held, a preparing broadcast is cancelled, and `Begin calibration` is offered. Returning the settings to the record before a recheck starts clears the hold. A Tau or cutoff change while `farewellPhase` is `playing` or `complete` is not checked at all: it sets no recheck, does not stop, re-render or replay the broadcast, and does not duck. The -18 dB duck (`FAREWELL_DUCK_DB`, `setGain("vo.nov4.signoff", -18)`) belongs only to detuning: it is applied when the station is detuned while `playing` (or when playback starts while detuned) and restored to 0 dB when the station is tuned again. `setGain` is a no-op in the host unless that cue is the current run. `transcript.completed` finishes the farewell only when `recheck === "none"`. The final broadcast starts only with a valid calibration. Cue id `vo.nov4.signoff`, the pre-render and the audio wiring are unchanged. The clean source file is never played.
+
+**Control locks (snapshot only; the director writes no receiver control, the UI enforces the lock).**
+
+| Situation | `detectorTauUs` | `audioLpfCutoffHz` |
+|---|---|---|
+| Before `wait` | off, `before-task-d` | off, `before-task-e` |
+| Task D or E intro, recheck `needed` | off, `press-begin` | off, `press-begin` |
+| Task D active or passed | on | off, `before-task-e` |
+| Task E active or passed, recheck active or passed | on | on |
+| Calibration recorded, no recheck | off, `calibration-complete` | off, `calibration-complete` |
+
+**What the host needs (not done in Phase 1; `src/game-host`, `src/service-bench`, `src/game-preview` and `src/storybook` are unchanged by this feature).** Until Codex does these, the director works through the existing generic action button, but the behaviours marked below are inactive or can mislead:
+
+1. Widen `StoryAction` in `src/game-host/contracts.ts` with `"Begin calibration" | "Continue"` (typing; the button already passes the label through).
+2. Emit `object.closed` when the desk note, cassette case or notebook closes, and pass `trackReaders: true` to `connectStoryDirector`. Without both, reader pause is inactive.
+3. Implement `beginTaskEpoch` in `makePort` (`beginTaskEpoch() { if (!signal.aborted) beginTaskEpoch(); }`, imported from `../receiver`). Without it the monitor history is not isolated across epochs (item 4 above).
+4. Lock the Tau and cutoff knobs from `snapshot.controls` (disabled state and the reason key text). Without it the player can move a locked knob.
+5. Render `presentation.deskNoteAvailable` (the desk note and photo are unavailable before `listener`), and use `continueAvailable` and `continueBlockedReason` for the action button state.
+6. Illustration promises must settle on finish, player skip, dismissal and clear (power off, restart), and on a load failure (reject, or resolve `skipped`). A promise that never settles pauses the story, because the director has no timeout. Dismiss the illustration UI on power off and restart. Not verified in a browser.
+7. Reject `playCue` on a real failure, or resolve `"unavailable"`. Keep the single 1000 ms `idle.tick` interval (items 12 and 13 of the stabilization note). Send `transcript.completed` from the transcript UI. The `beginTaskEpoch` fallback (director floor only) is not acceptable production protection; wire item 3. None of items 1 to 7 is implemented or verified in a browser.
+
+New placeholder lines (`waitIntroE`, `calibrationChanged`, recheck objectives) are pending story review. `gameplay-flow.md` and `story-rewrite.md` still describe Bobo appearing while tuned and the tape starting on `storm` entry; they are synced in Phase 3. Browser acceptance of this flow is pending. The Codex branch `codex/player-experience-polish` (`7e080f574fafe8a44486c286fd277ff38d213b46`) is not merged.
+
 ## 1. Ownership
 
 - The game UI (Codex) owns DOM, input and views. It writes **control** fields into Receiver_State and reads everything else.

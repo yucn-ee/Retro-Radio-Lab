@@ -148,7 +148,7 @@ Rules that apply to every task:
     - Run the interactive preview render (1 s or less) N times, display the median and worst time, and record the result in Technical_Review §12. If the median exceeds 1500 ms, record the proposed reduction (shorter window, fewer sections, cached noise) and the debounce constant decision for `renderScheduler.ts`. Result pending until run in Chrome; never invented.
     - _Requirements: 18.3, 18.4, 18.8, 18.9, 17.7_
 
-  - [~] 10.4 Add a browser 35 s Final_Broadcast render time and peak memory measurement to the test page
+  - [ ] 10.4 Add a browser 35 s Final_Broadcast render time and peak memory measurement to the test page
     - Runs after task 16.1 exists. Follow Technical_Review §11 steps; record time and memory in Chrome, and decide the pre-render branch of Requirement 6.12 (more than 10 s on the reference machine). Result pending until run.
     - _Requirements: 6.11, 6.12, 17.7_
 
@@ -195,7 +195,7 @@ Rules that apply to every task:
     - **Validates: Requirements 9.5**
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
-  - [-] 12.7 MVP scope change: fixed antenna, no Task A (developer decision 2026-11-30)
+  - [ ] 12.7 MVP scope change: fixed antenna, no Task A (developer decision 2026-11-30)
     - New `src/receiver/antennaPolicy.ts` (`MVP_ANTENNA_POLICY` fixed gains A = B = 1, `DIRECTIONAL_ANTENNA_POLICY`, `antennaGainsFor`). `planRender(state, antenna)`; `runRenderChain` / `publishRenderResult` / `requestRender` use the fixed policy. `antennaAngleDeg` kept in Receiver_State, not read by story renders. `antennaModel.ts`, its tests and tasks 12.1-12.6 stay for future use.
     - Keep the Noise_Source, measured SNR, Station B whistle and DIR. Re-verify Task C with the fixed gains (`tests/unit/taskCFixedAntenna.test.ts`) and the fixed policy itself (`tests/unit/antennaPolicy.test.ts`).
     - Sync requirements, design, tasks, integration contract, gameplay flow, project brief and steering. Task B to E keep their letters.
@@ -283,26 +283,26 @@ Rules that apply to every task:
     - _Requirements: 11.7, 11.13, 11.14_
 
 - [ ] 15. [P1] Task_Evaluators (MVP: B, C, D, E; `evaluateTaskA` kept, not used by the story)
-  - [-] 15.1 Create `src/receiver/taskEvaluators.ts`
+  - [ ] 15.1 Create `src/receiver/taskEvaluators.ts`
     - `evaluateTaskA(snrDb)` (SNR at least 20 dB with correct tuning, no dependence on `rfBandwidthSetting`), `evaluateTaskB(levelLossDb1000, fidelityDeltaDb)` (level loss at most 3 dB and Speech_Fidelity change at least -3 dB versus perfect tuning; no offset-to-bandwidth condition), `evaluateTaskC(dirDb, fidelity1700Db)` (DIR at least 30 dB and `fidelity1700Db` at least -3 dB; this is the Speech_Fidelity gate, not the Basic_Retention of Property 4), a `null` input gives `NOT_YET` with a `.unavailable` reason key; this task also computes `levelLossDb1000`, `fidelity1700Db` and `fidelityDeltaDb` in `receptionMetrics` (perfect-tuning reference render of the same setting), `evaluateTaskD` and `evaluateTaskE` per design. Pure functions reading only measured metrics, never a hard-coded knob value. Each `NOT_YET` returns the failing metric key and its shortfall.
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.9, 12.10, 12.13_
 
-  - [-] 15.2 Add `withConsecutivePass` to `taskEvaluators.ts`
+  - [ ] 15.2 Add `withConsecutivePass` to `taskEvaluators.ts`
     - Two consecutive qualifying commit renders are required before PASS is reported, independent of wall-clock time.
     - Added with the task result interface: `src/receiver/taskMonitor.ts` (`evaluateMvpTask` with context checks, `createTaskMonitor`, `MVP_TASK_IDS`, `BEAT_TASK_GATES`) and `onTaskResults` / `getTaskResults` / `requestRender(state, { broadcastIncludesAudioLpf })` in `dataInterface.ts`. Stale copies, duplicate or older generations and renders requested before power off never count. Tests: `tests/unit/taskMonitor.test.ts`. Pending: developer test run.
     - _Requirements: 12.11, 21.5_
 
-  - [-]* 15.3 Write unit tests for Task B offset and the storm scenario
+  - [ ]* 15.3 Write unit tests for Task B offset and the storm scenario
     - Task B: offset 0 passes for every setting; Pass_Region from Technical_Review §6a/T5 at Station A (corrected 2026-11-30): WIDE k = -5..+4, MEDIUM k = -5..+4, NARROW k = -2..+2 (k in dial-kHz, 400 Hz each); re-measure with the shipped evaluator point by point against the T5 record and record the numbers. Keep real failing positions (NARROW k = -5, -4, -3, +3, +4) and off-band positions as counterexamples. Storm (MVP, fixed antenna A = B = 1): `wide` carried over from `static` gives Task C NOT_YET (DIR below 30 dB); `medium` passes; `narrow` fails the Speech_Fidelity gate (`fidelity1700Db` about -6.6 dB). Record any difference between measured and expected honestly as a trade-off.
     - Written: `tests/unit/taskCFixedAntenna.test.ts` (also the Task B to Task C flow check). First run: Task C storm scenario passed; Task B failed on the old, mis-transcribed MEDIUM/NARROW regions (development log 2026-11-30). Corrected; pending: developer re-run and the measured numbers.
     - _Requirements: 4.16, 5.9, 21.3, 21.4_
 
-  - [-]* 15.4 Write property test for evaluator threshold boundaries
+  - [ ]* 15.4 Write property test for evaluator threshold boundaries
     - **Property 13: Task_Evaluator threshold boundaries**
     - **Validates: Requirements 10.8, 10.12, 11.13, 12.2, 12.3, 12.4, 12.5, 12.6, 12.10**
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
-  - [-]* 15.5 Write property test for two consecutive passes
+  - [ ]* 15.5 Write property test for two consecutive passes
     - **Property 14: Two consecutive passes required**
     - **Validates: Requirements 12.11**
     - Record results and shrunk counterexample in `docs/development-log.md`.
@@ -318,48 +318,48 @@ Rules that apply to every task:
     - Changing `detectorTauUs` changes the final broadcast output in rc mode; the clean source buffer is never returned; loading state precedes playback.
     - _Requirements: 6.9, 6.10, 6.13_
 
-- [~] 17. [P1] Checkpoint - Ensure all tests pass
+- [ ] 17. [P1] Checkpoint - Ensure all tests pass
   - Ensure typecheck, `npm.cmd test` and `npm.cmd run build` pass. Confirm provisional thresholds (Task C DIR 30 dB with the fixed antenna, Task D region, Task E region; Task A SNR 20 dB is no longer an MVP gate) are recorded with measured values in the Technical_Review. Ask the user if questions arise.
 
 - [ ] 18. [P1] Documentation and verification sync after the P1 batch
-  - [~] 18.1 Sync `docs/game-design/integration-contract.md` with P1 exports
+  - [ ] 18.1 Sync `docs/game-design/integration-contract.md` with P1 exports
     - Task evaluator signatures and reason keys, `detectorMode` timeline and latch, raw versus judged fields, final broadcast API, no-silent-reset rule.
     - _Requirements: 19.2, 21.2, 21.6_
 
-  - [~] 18.2 Write the P1 entry in `docs/development-log.md`
+  - [ ] 18.2 Write the P1 entry in `docs/development-log.md`
     - Separate sections for feasibility, formal implementation and browser acceptance; list every provisional threshold with its measured confirmation.
     - _Requirements: 17.7, 17.8, 17.10_
 
-  - [~] 18.3 Extend `scripts/reference/` and the Node comparison tests for the RC recurrence, Audio_LPF and loop gain
+  - [ ] 18.3 Extend `scripts/reference/` and the Node comparison tests for the RC recurrence, Audio_LPF and loop gain
     - Same rules as 10.1: reproducible scripts, JSON only from a real run, tests skip with a "pending" message while NumPy/SciPy are missing, limitation reported, nothing fabricated.
     - _Requirements: 17.2, 17.3, 10.20, 11.11_
 
 - [ ] 19. [P2] Story director support code in `src/receiver/` (no game-preview changes)
-  - [-] 19.1 Create `src/receiver/storyDirector.ts`
+  - [ ] 19.1 Create `src/receiver/storyDirector.ts`
     - 2026-11-30: written against Codex's `GameSessionPort` (8ecf430). `connectStoryDirector(port, options)`, seven beats, gates from confirmed Task Monitor results (B, C, D, E), hidden companionship wait, Task 16 pre-render with stale / cancel / interrupted / unavailable handling, six illustrations and eleven notebook ids aligned with Codex. Tests: `tests/unit/storyDirector.test.ts`. Pending: developer test run.
     - Pure, DOM-free state machine over the seven beats and the MVP tasks B to E (`BEAT_TASK_GATES`, confirmed results from `onTaskResults`; no Task A): task gating of beats (`static` waits for Task B only), `detectorMode` set to `"rc"` on Task D entry and latched, `wait` order Task D then Task E then companionship wait (hidden accumulated tuned time, no countdown), `requestRender(state, { broadcastIncludesAudioLpf: true })` during Task E, `farewell` locked until Tasks B to E PASS and the wait completes, closes the Service_Analyzer after D and E. Never resets any control parameter on a beat transition; any change that affects reception quality emits an observable response event (caption key or meter change), never a silent change. No new beat, task or stage. Codex consumes it; do not edit `src/game-preview/*`.
     - _Requirements: 13.4, 13.5, 13.6, 13.7, 10.3, 21.2, 21.5, 21.6_
 
-  - [-]* 19.2 Write property test for Task A independence and no silent reset
+  - [ ]* 19.2 Write property test for Task A independence and no silent reset
     - **Property 22: Task A is independent of the RF_Filter setting; no silent parameter reset**
     - MVP: only the no-silent-reset part is required; the Task A part is future-only (Task A removed 2026-11-30).
     - Written: `tests/unit/storyDirector.property.test.ts` (seed 20260422, 100 runs, host mutant `resetsFilter`). Pending: developer test run.
     - **Validates: Requirements 21.1, 21.2**
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
-  - [-]* 19.3 Write property test for the detectorMode latch
+  - [ ]* 19.3 Write property test for the detectorMode latch
     - Written: `tests/unit/storyDirector.property.test.ts` (seed 20260420, 100 runs, host mutant `unlatchesDetector`). Pending: developer test run.
     - **Property 20: detectorMode latch**
     - **Validates: Requirements 10.3**
     - Record results and shrunk counterexample in `docs/development-log.md`.
 
 - [ ] 20. [P2] Picture-book cutscene spec support (data only)
-  - [~] 20.1 Create `src/receiver/cutscenes.ts` with typed data for at most six illustrations
+  - [ ] 20.1 Create `src/receiver/cutscenes.ts` with typed data for at most six illustrations
     - Each entry: id, beat, caption i18n key, file name convention. The storm cut-off reuses illustration 3 with no seventh entry; the host appears in none. No images, no player.
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6_
 
 - [ ] 21. [P2] Notebook tutorial content data and unlock conditions
-  - [~] 21.1 Create `src/receiver/notebook.ts` with the twelve pages as data
+  - [ ] 21.1 Create `src/receiver/notebook.ts` with the twelve pages as data
     - Page ids, English text keys, everyday explanation, operation hint, optional advanced section, unlock condition from a beat or task state. "Envelope Detection" and "RC Time Constant" explain that raw ripple is expected and removed by later filtering, that large Tau clips falling edges, and that small Tau gives a weak signal; never claim ripple alone makes Tau wrong. No art.
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7_
 
@@ -367,11 +367,11 @@ Rules that apply to every task:
     - At most six cutscenes; twelve notebook pages; every unlock condition refers to an existing beat or task; no page requires a calculation.
     - _Requirements: 14.1, 15.1, 15.3, 15.4_
 
-- [~] 22. [P2] Documentation sync after the P2 batch
+- [ ] 22. [P2] Documentation sync after the P2 batch
   - Sync `integration-contract.md` with the story director, cutscene and notebook exports. Write the P2 entry in `docs/development-log.md` with the three separate categories.
   - _Requirements: 19.2, 17.7_
 
-- [~] 23. [P2] Checkpoint - Ensure all tests pass
+- [ ] 23. [P2] Checkpoint - Ensure all tests pass
   - Ensure typecheck, `npm.cmd test` and `npm.cmd run build` pass. Ask the user if questions arise.
 
 - [ ] 24. [P3] Optional: free experiment mode and extra visuals (cut first)
@@ -383,7 +383,7 @@ Rules that apply to every task:
     - Data-only helpers for extra analyzer visuals (waveform decimation, spectrum peak labels); tags preserved, no new DSP claims.
     - _Requirements: 16.4, 3.8_
 
-- [~] 25. Final checkpoint - Ensure all tests pass
+- [ ] 25. Final checkpoint - Ensure all tests pass
   - Ensure typecheck, `npm.cmd test` and `npm.cmd run build` pass. Confirm no file under `src/game-preview/*`, `game-preview.html` or Codex assets changed. Ask the user if questions arise.
 
 ## Notes

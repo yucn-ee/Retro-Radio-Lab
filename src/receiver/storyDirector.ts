@@ -1,25 +1,34 @@
 /**
- * Story_Director (task 19.1; Req 13.4-13.7, 10.3, 21.2, 21.5, 21.6).
+ * Story_Director (task 19.1; Req 13.4-13.7, 10.3, 21.2, 21.5, 21.6; story-progression-p0 Phase 1).
  *
  * The seven-beat story state machine of the competition MVP (Tasks B to E, no Task A), independent of
  * the UI. Pure TypeScript: no DOM, no Web Audio at module load, no import from `src/game-preview/*`
  * or `src/game-host/*`. It talks to the game only through a port whose shape matches Codex's
- * `GameSessionPort` (`src/game-host/contracts.ts` on `codex/p1-receiver-integration`, 8ecf430), so
- * Codex connects it with `mountGameHost((port) => connectStoryDirector(port))`.
+ * `GameSessionPort` (`src/game-host/contracts.ts`), so Codex connects it with
+ * `mountGameHost((port) => connectStoryDirector(port))`.
  *
  * Rules it enforces:
  * - Beats: intro -> static -> listener -> storm -> wait -> farewell -> ending. No beat is added.
- * - A task counts only from `port.onTaskResults` updates whose `confirmed[task].status` is "PASS" (the
- *   Task Monitor's two-consecutive-render result), and only while the beat waits for that task
- *   (`static` B, `storm` C, `wait` D then E). A PASS is latched; nothing ever synthesises one.
- * - It never writes a receiver control. Its only receiver-side call is `port.setEngineeringTask`,
- *   which selects the measurement context (Service Mode for D and E; `detectorMode` "rc" from Task D
- *   on, latched by the host). Tuning, RF setting, Tau, cutoff, volume and antenna angle stay the
- *   player's (Property 22, no-silent-reset part).
+ * - Engineering judgement and story progression are separate (story-progression-p0 D1). A task is
+ *   latched only from a VALID PASS: `confirmed[task].status === "PASS"` from the Task Monitor (two
+ *   consecutive valid renders, unchanged), in an update newer than the current task epoch floor and
+ *   whose request snapshot (`update.state`) equals the current receiver settings. An update without a
+ *   snapshot, from an older epoch or for other settings never counts. Nothing synthesises a PASS.
+ * - A latched task moves its step to `passed` and changes nothing else. The story advances only on
+ *   the player's `Continue`, offered only while the valid PASS still holds (D2) and nothing is being
+ *   read. Tasks D and E start only on the player's `Begin calibration`.
+ * - It never writes a receiver control. Its only receiver-side calls are `port.setEngineeringTask`,
+ *   which selects the measurement context (Service Mode for D and E; `detectorMode` "rc" from the
+ *   first Task D context on, latched by the host), and the optional `port.beginTaskEpoch`, which
+ *   only resets the Task_Monitor history and contexts (it changes no control). Tuning, RF setting, Tau, cutoff, volume and antenna
+ *   angle stay the player's (Property 22, no-silent-reset part; D4).
+ * - The calibration (Tau, cutoff) is recorded on the Continue after Task E. The farewell starts only
+ *   while it is still valid; a change before the broadcast plays asks for a recheck (D3).
  * - The companionship wait (about 12 s of accumulated tuned time after D and E) is never shown as a
- *   number. Time is taken from `now()` at each event; the host's 1 s `idle.tick` keeps it moving.
- * - `farewell` unlocks only when B, C, D and E are latched AND the companionship wait is complete.
- *   The Nov. 4 sign-off is the Task 16 pre-render of the live calibrated chain (never a file).
+ *   number, and does not accumulate while an illustration or a tracked reader is open.
+ * - `farewell` unlocks only when B, C, D and E are latched, the companionship wait is complete and the
+ *   calibration is valid. The Nov. 4 sign-off is the Task 16 pre-render of the live calibrated chain
+ *   (never a file).
  * - Home (`ill6`) is shown only in `ending`, on power off or 20 s idle.
  */
 import type { TaskResult } from "./dataInterface";
@@ -32,11 +41,11 @@ import {
 } from "./finalBroadcast";
 import { toAudioBuffer as defaultToAudioBuffer } from "./renderPipeline";
 import type { ReceiverStateData, RfBandwidthSetting } from "./state";
-import { BEAT_TASK_GATES, MVP_TASK_IDS, type MvpTaskId, type TaskMonitorUpdate } from "./taskMonitor";
+import { MVP_TASK_IDS, type MvpTaskId, type TaskMonitorUpdate } from "./taskMonitor";
 import { mapDialToScaled } from "./tuningMapper";
 
 // ---------------------------------------------------------------------------------------------
-// Port types (structurally identical to Codex's game-host contracts at 8ecf430)
+// Port types (structurally compatible with Codex's game-host contracts)
 // ---------------------------------------------------------------------------------------------
 
 export type StoryBeat = "intro" | "static" | "listener" | "storm" | "wait" | "farewell" | "ending";
@@ -44,7 +53,7 @@ export const STORY_BEATS: ReadonlyArray<StoryBeat> = Object.freeze([
   "intro", "static", "listener", "storm", "wait", "farewell", "ending",
 ] as const);
 export type StoryView = "workshop" | "radio" | "analyzer";
-export type StoryAction = "Play the tape" | "Stay with Bobo" | "Play again";
+export type StoryAction = "Play the tape" | "Stay with Bobo" | "Play again" | "Begin calibration" | "Continue";
 export type BoboPresence = "hidden" | "faint" | "visible";
 export type BoboPose = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 export type BroadcastCue = "vo.nov3.signoff" | "vo.nov4.signoff";
@@ -53,6 +62,7 @@ export type StoryCueStart = "playing" | "unavailable" | "interrupted";
 export type CutsceneId = "ill1" | "ill2" | "ill3" | "ill4" | "ill5" | "ill6";
 export type CutsceneOutcome = "finished" | "skipped" | "interrupted";
 export type CutsceneRequest = Readonly<{ id: CutsceneId; captionId: string; mode?: "storm-cut" }>;
+export type StoryObjectId = "desk-note" | "cassette-case" | "notebook";
 
 export type StoryGameEvent =
   | { type: "prologue.completed" }
@@ -63,7 +73,9 @@ export type StoryGameEvent =
   | { type: "detector.committed"; tauUs: number }
   | { type: "audioFilter.committed"; cutoffHz: number }
   | { type: "view.changed"; view: StoryView }
-  | { type: "object.opened"; id: "desk-note" | "cassette-case" | "notebook"; side?: "front" | "back"; page?: string }
+  | { type: "object.opened"; id: StoryObjectId; side?: "front" | "back"; page?: string }
+  /** New (story-progression-p0): a reader was closed. Used only with `trackReaders: true`. */
+  | { type: "object.closed"; id: StoryObjectId }
   | { type: "bobo.clicked"; presence: BoboPresence }
   | { type: "chapter.actionPressed"; beat: StoryBeat; action: StoryAction }
   | { type: "transcript.opened" | "transcript.completed"; cueId: BroadcastCue }
@@ -81,6 +93,8 @@ export type StoryPresentation = {
   action?: StoryAction;
   transcript?: BroadcastCue;
   cassetteAvailable?: boolean;
+  /** New (story-progression-p0): the desk note and its photo may be opened (from `listener` on). */
+  deskNoteAvailable?: boolean;
   bobo?: { presence: BoboPresence; pose: BoboPose };
 };
 
@@ -94,6 +108,11 @@ export interface StoryPort {
   getReceiver(): Readonly<ReceiverStateData>;
   getTaskResults(): TaskMonitorUpdate | null;
   onTaskResults(listener: (update: TaskMonitorUpdate | null) => void): () => void;
+  /**
+   * Optional. Starts a new Task_Monitor epoch (history and contexts cleared). The director calls
+   * it before setEngineeringTask. When absent, the director relies on its own epoch floor only.
+   */
+  beginTaskEpoch?(): void;
   setEngineeringTask(task: MvpTaskId): void;
   goTo(view: StoryView): void;
   present(story: StoryPresentation): void;
@@ -122,7 +141,7 @@ export type NotebookPageId =
   | "audio-low-pass-filtering"
   | "engineers-reference";
 
-/** When each page unlocks (gameplay-flow §7, Task A rows mapped onto Task B / `static`). */
+/** When each page unlocks (gameplay-flow §7). "Started" means the player pressed Begin calibration. */
 export const NOTEBOOK_UNLOCKS: Readonly<Record<NotebookPageId, string>> = Object.freeze({
   "receiver-architecture": "intro complete (radio on)",
   "using-the-service-analyzer": "first time the analyzer view opens",
@@ -140,7 +159,7 @@ export const NOTEBOOK_UNLOCKS: Readonly<Record<NotebookPageId, string>> = Object
 /** Where each of the six illustrations is requested (story-rewrite §9). */
 export const CUTSCENE_TRIGGERS: Readonly<Record<CutsceneId, string>> = Object.freeze({
   ill1: "listener: after the desk note photo (back) is viewed",
-  ill2: "listener: at the naming, before Play the tape",
+  ill2: "listener: at the naming, after ill1 has closed",
   ill3: "storm: on Play the tape (stormRunId = tape run); storm-cut at the tape's cut marker",
   ill4: "storm: after the cassette case back is read",
   ill5: "wait: at about 9 s of the companionship wait (record click)",
@@ -165,7 +184,10 @@ const YOU = "You";
 const BOBO = "Bobo";
 const HOST = "Moonlight Radio";
 
-/** Lines from `story-rewrite.md` §6 (Task A lines removed). */
+/**
+ * Lines from `story-rewrite.md` §6. `waitIntroE`, `calibrationChanged` and `recheckIntro` are new
+ * placeholders of story-progression-p0, pending story review.
+ */
 export const STORY_LINES = Object.freeze({
   introEntry: { text: "Granddad's workshop. It still smells of solder and dust." },
   introPowerOn: { speaker: YOU, text: "It works. He must have finished it." },
@@ -188,10 +210,13 @@ export const STORY_LINES = Object.freeze({
   stormCase: { speaker: YOU, text: "It never heard the end." },
   waitEntry: { text: "SERVICE. Steady test tone in place of the tape. Set the detector by it, then trim the hiss." },
   waitTaskD: { speaker: YOU, text: "That's the one. The shape holds and the level is good." },
+  waitIntroE: { text: "The detector holds. Next, the hiss: trim it with the audio filter without dulling her voice." },
   waitTaskE: { speaker: YOU, text: "Clear enough. The tape should sound like this." },
   waitAway: { speaker: BOBO, text: "Bobo's ears turn toward the dial, then back to you." },
   wait5s: { speaker: YOU, text: "...You think there's more?" },
   wait9s: { text: "Under the hiss, a click. The deck is recording again." },
+  calibrationChanged: { text: "The detector settings moved. Check them again on the analyzer before the tape goes on." },
+  recheckIntro: { text: "SERVICE again. Bring the detector and the audio filter back into range." },
   farewellLoading: { text: "The deck rewinds to the second recording." },
   farewellPlaying: { speaker: HOST, text: "Good evening. Or good morning, depending on where you are. This is Moonlight Radio, ten-eighty." },
   farewellUnavailable: { text: "The recording will not play. Read the transcript to hear what she said." },
@@ -226,6 +251,11 @@ export const ENDING_IDLE_MS = 20000;
 export const NOV3_FALLBACK_CUT_MS = 20000;
 /** `farewell`: playback gain while the station is not tuned (voice ducked, not restarted). */
 export const FAREWELL_DUCK_DB = -18;
+/**
+ * A story line stays at least this long before a reactive hint or an automatic (measurement- or
+ * timer-caused) story line may replace it, ms. Design choice of story-progression-p0, not a DSP value.
+ */
+export const STORY_LINE_HOLD_MS = 4000;
 
 // ---------------------------------------------------------------------------------------------
 // Public snapshot and events
@@ -233,10 +263,34 @@ export const FAREWELL_DUCK_DB = -18;
 
 export type WaitPhase = "D" | "E" | "companionship" | "complete";
 export type FarewellPhase = "idle" | "preparing" | "playing" | "unavailable" | "complete";
+/** Step of the task the current beat waits for. `intro` only for Tasks D and E. */
+export type TaskStep = "intro" | "active" | "passed";
+/** Calibration recheck before the final broadcast. */
+export type RecheckState = "none" | "needed" | "active" | "passed";
+export type ContinueBlockedReason = "confirming" | "settings-changed" | "not-passed" | "reading" | "story";
+export type ControlLockReason = "before-task-d" | "before-task-e" | "press-begin" | "calibration-complete";
+
+export interface ControlAvailability {
+  readonly enabled: boolean;
+  /** Why the control is locked, or `null` when enabled. The director does not lock it; the UI does. */
+  readonly reasonKey: ControlLockReason | null;
+}
+
+export interface Calibration {
+  readonly detectorTauUs: number;
+  readonly audioLpfCutoffHz: number;
+}
+
+export interface LatestTaskResults {
+  readonly generation: number;
+  /** True when the update's request snapshot equals the current receiver settings. */
+  readonly matchesCurrentSettings: boolean;
+  readonly confirmed: Readonly<Record<MvpTaskId, { status: TaskResult["status"]; reasonKey: string }>>;
+}
 
 export interface StoryDirectorSnapshot {
   readonly beat: StoryBeat;
-  /** Latched confirmed PASS per MVP task (never set without a confirmed PASS from the Task Monitor). */
+  /** Latched confirmed PASS per MVP task (never set without a valid PASS from the Task Monitor). */
   readonly tasks: Readonly<Record<MvpTaskId, boolean>>;
   readonly waitPhase: WaitPhase | null;
   /** True once the hidden companionship time is complete. Never shown as a number. */
@@ -251,11 +305,31 @@ export interface StoryDirectorSnapshot {
   readonly broadcastIsStandIn: boolean;
   readonly homeShown: boolean;
   readonly notebookUnlocked: ReadonlyArray<NotebookPageId>;
+  // --- story-progression-p0 ---
+  /** Task the current step belongs to (D or E during a recheck: "E"), or `null`. */
+  readonly activeTask: MvpTaskId | null;
+  readonly taskStep: TaskStep | null;
+  readonly continueAvailable: boolean;
+  /** Why Continue is hidden while a Continue step is current, else `null`. */
+  readonly continueBlockedReason: ContinueBlockedReason | null;
+  readonly recheck: RecheckState;
+  readonly calibration: Calibration | null;
+  readonly calibrationValid: boolean;
+  /** An illustration (not the storm dock) or a tracked reader is open. */
+  readonly reading: boolean;
+  readonly deskNoteAvailable: boolean;
+  readonly cassetteAvailable: boolean;
+  /** Newest accepted task update (newer than the epoch floor), or `null`. */
+  readonly latestTaskResults: LatestTaskResults | null;
+  readonly controls: Readonly<{ detectorTauUs: ControlAvailability; audioLpfCutoffHz: ControlAvailability }>;
 }
 
 export type StoryDirectorEvent =
   | { type: "beat.entered"; beat: StoryBeat }
   | { type: "task.latched"; task: MvpTaskId; result: TaskResult }
+  | { type: "task.step"; task: MvpTaskId; step: TaskStep }
+  | { type: "continue.changed"; available: boolean }
+  | { type: "reading.changed"; reading: boolean }
   | { type: "notebook.unlocked"; page: NotebookPageId }
   | { type: "cutscene.requested"; request: CutsceneRequest }
   | { type: "broadcast.status"; status: FinalBroadcastStatus; phase: FarewellPhase }
@@ -272,6 +346,11 @@ export interface StoryDirectorOptions {
   messageSource?: string;
   /** Samples to an AudioBuffer for playback. Default `toAudioBuffer` (browser). */
   toAudioBuffer?: (samples: Float32Array) => AudioBuffer;
+  /**
+   * Pause the story while a reader is open (`object.opened` until `object.closed`). Default false:
+   * enable only when the host emits `object.closed`, otherwise an open reader would never close.
+   */
+  trackReaders?: boolean;
 }
 
 /** What `mountGameHost` expects back (Codex `DirectorAdapter`), plus the director's own state API. */
@@ -284,7 +363,7 @@ export interface StoryDirectorAdapter {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Director
+// Helpers
 // ---------------------------------------------------------------------------------------------
 
 const defaultNow = (): number => (typeof performance !== "undefined" ? performance.now() : Date.now());
@@ -293,21 +372,61 @@ function noTasks(): Record<MvpTaskId, boolean> {
   return { B: false, C: false, D: false, E: false };
 }
 
+/** Receiver fields that decide what a render measured. Volume and antenna angle do not (MVP fixed antenna). */
+const EVIDENCE_KEYS = [
+  "power", "tuningKhz", "rfBandwidthSetting", "serviceMode", "detectorMode", "detectorTauUs", "audioLpfCutoffHz",
+] as const;
+
+/** True when two receiver snapshots would give the same render evidence. */
+export function sameRenderEvidence(a: Readonly<ReceiverStateData>, b: Readonly<ReceiverStateData>): boolean {
+  return EVIDENCE_KEYS.every((k) => a[k] === b[k]);
+}
+
+const BEAT_INDEX: Readonly<Record<StoryBeat, number>> = Object.fromEntries(
+  STORY_BEATS.map((b, i) => [b, i]),
+) as Record<StoryBeat, number>;
+
+// ---------------------------------------------------------------------------------------------
+// Director
+// ---------------------------------------------------------------------------------------------
+
 export function connectStoryDirector(port: StoryPort, options: StoryDirectorOptions = {}): StoryDirectorAdapter {
   const now = options.now ?? defaultNow;
   const toBuffer = options.toAudioBuffer ?? defaultToAudioBuffer;
+  const trackReaders = options.trackReaders === true;
   const listeners = new Set<(event: StoryDirectorEvent, snapshot: StoryDirectorSnapshot) => void>();
 
   let disposed = false;
   let begun = false;
   let beat: StoryBeat = "intro";
   const tasks = noTasks();
-  let line: Line = STORY_LINES.introEntry;
   let lastNow = now();
   let tuned = false;
   let power = false;
   const notebook: NotebookPageId[] = [];
   const cutscenesShown = new Set<CutsceneId>();
+
+  // lines
+  let line: Line = STORY_LINES.introEntry;
+  let lineIsStory = true;
+  let lineShownAt = lastNow;
+  let pendingLine: Line | null = null;
+
+  // task lifecycle
+  let step: TaskStep | null = null;
+  let floor = -1;
+  let lastSeen = -1;
+  let latest: TaskMonitorUpdate | null = null;
+  let calibration: Calibration | null = null;
+  let recheck: RecheckState = "none";
+  let lastContinue = false;
+
+  // reading
+  // Pending blocking illustrations, keyed by a per-request token. A late settle of a cleared token is ignored.
+  let cutGen = 0;
+  const pendingCuts = new Map<number, CutsceneId>();
+  const readers = new Set<StoryObjectId>();
+  let lastReading = false;
 
   // static
   let heldMs = 0;
@@ -337,19 +456,127 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
   // ending
   let homeShown = false;
 
-  const snapshot = (): StoryDirectorSnapshot => ({
-    beat,
-    tasks: { ...tasks },
-    waitPhase,
-    companionshipComplete: waitPhase === "complete",
-    farewellUnlocked: allTasks() && waitPhase === "complete",
-    farewellPhase,
-    broadcastStatus: prerender ? prerender.status() : "idle",
-    broadcastMessageSource: broadcastSource,
-    broadcastIsStandIn: broadcastSource === FINAL_BROADCAST_STAND_IN_SOURCE,
-    homeShown,
-    notebookUnlocked: [...notebook],
-  });
+  // --- derived state ------------------------------------------------------------------------
+
+  const allTasks = (): boolean => MVP_TASK_IDS.every((t) => tasks[t]);
+  const reading = (): boolean => pendingCuts.size > 0 || (trackReaders && readers.size > 0);
+
+  function calibrationValid(): boolean {
+    if (calibration === null) return false;
+    const s = port.getReceiver();
+    return s.detectorTauUs === calibration.detectorTauUs && s.audioLpfCutoffHz === calibration.audioLpfCutoffHz;
+  }
+
+  function latestMatches(): boolean {
+    return latest !== null && latest.state !== undefined && sameRenderEvidence(latest.state, port.getReceiver());
+  }
+
+  /** Valid PASS: newest accepted update, newer than the epoch floor, for the current settings. */
+  function validPass(id: MvpTaskId): boolean {
+    return latestMatches() && latest!.confirmed[id]?.status === "PASS";
+  }
+
+  function activeTask(): MvpTaskId | null {
+    if (recheck === "active" || recheck === "passed") return "E";
+    if (beat === "static") return "B";
+    if (beat === "storm") return "C";
+    if (beat === "wait" && (waitPhase === "D" || waitPhase === "E")) return waitPhase;
+    return null;
+  }
+
+  /** Tasks that must hold a valid PASS for the Continue of the current step, and the story condition. */
+  function continueNeeds(): { tasks: MvpTaskId[]; story: boolean } | null {
+    if (recheck === "active" || recheck === "passed") return { tasks: ["D", "E"], story: recheck === "passed" };
+    if (beat === "static" && step === "passed") {
+      return { tasks: ["B"], story: power && tuned && heldMs >= STATIC_HOLD_MS };
+    }
+    if (beat === "listener") return named ? { tasks: [], story: true } : null;
+    if (beat === "storm" && step === "passed" && cutHeardWithC) return { tasks: ["C"], story: caseBackRead };
+    // `step === "active"` with the task already latched means a Tau or cutoff change moved the step back
+    // from `passed` (see `judge`). Continue was on offer, so the hidden Continue keeps reporting its reason
+    // (Req 2.7, 2.8) until a Valid PASS for the new settings returns the step to `passed`.
+    const fellBack = step === "active" && beat === "wait" && (waitPhase === "D" || waitPhase === "E") && tasks[waitPhase];
+    if (beat === "wait" && waitPhase === "D" && (step === "passed" || fellBack)) return { tasks: ["D"], story: true };
+    if (beat === "wait" && waitPhase === "E" && (step === "passed" || fellBack)) return { tasks: ["D", "E"], story: true };
+    return null;
+  }
+
+  function continueState(): { available: boolean; reason: ContinueBlockedReason | null } {
+    const needs = continueNeeds();
+    if (needs === null) return { available: false, reason: null };
+    if (reading()) return { available: false, reason: "reading" };
+    if (!needs.story) return { available: false, reason: "story" };
+    if (needs.tasks.length === 0) return { available: true, reason: null };
+    if (latest === null || latest.state === undefined) return { available: false, reason: "confirming" };
+    if (!latestMatches()) return { available: false, reason: "settings-changed" };
+    for (const id of needs.tasks) {
+      const r = latest.confirmed[id];
+      if (!r || r.status !== "PASS") {
+        return { available: false, reason: r && r.reasonKey.endsWith(".confirming") ? "confirming" : "not-passed" };
+      }
+    }
+    return { available: true, reason: null };
+  }
+
+  function controlState(): StoryDirectorSnapshot["controls"] {
+    const on: ControlAvailability = { enabled: true, reasonKey: null };
+    const off = (reasonKey: ControlLockReason): ControlAvailability => ({ enabled: false, reasonKey });
+    if (recheck === "active" || recheck === "passed") return { detectorTauUs: on, audioLpfCutoffHz: on };
+    if (recheck === "needed") return { detectorTauUs: off("press-begin"), audioLpfCutoffHz: off("press-begin") };
+    if (beat === "wait" && (waitPhase === "D" || waitPhase === "E") && step === "intro") {
+      // Task intros: no calibration control until the player presses Begin calibration.
+      return { detectorTauUs: off("press-begin"), audioLpfCutoffHz: off("press-begin") };
+    }
+    if (beat === "wait" && waitPhase === "D") return { detectorTauUs: on, audioLpfCutoffHz: off("before-task-e") };
+    if (beat === "wait" && waitPhase === "E") return { detectorTauUs: on, audioLpfCutoffHz: on };
+    if (calibration !== null) {
+      return { detectorTauUs: off("calibration-complete"), audioLpfCutoffHz: off("calibration-complete") };
+    }
+    return { detectorTauUs: off("before-task-d"), audioLpfCutoffHz: off("before-task-e") };
+  }
+
+  function latestSummary(): LatestTaskResults | null {
+    if (latest === null) return null;
+    const confirmed = {} as Record<MvpTaskId, { status: TaskResult["status"]; reasonKey: string }>;
+    for (const id of MVP_TASK_IDS) {
+      const r = latest.confirmed[id];
+      confirmed[id] = { status: r?.status ?? "NOT_YET", reasonKey: r?.reasonKey ?? "" };
+    }
+    return { generation: latest.generation, matchesCurrentSettings: latestMatches(), confirmed };
+  }
+
+  const deskNoteAvailable = (): boolean => BEAT_INDEX[beat] >= BEAT_INDEX.listener;
+  /** Only after the cut was heard with Task C latched (`cutHeardWithC` is set only then). */
+  const cassetteAvailable = (): boolean => cutHeardWithC;
+
+  const snapshot = (): StoryDirectorSnapshot => {
+    const c = continueState();
+    return {
+      beat,
+      tasks: { ...tasks },
+      waitPhase,
+      companionshipComplete: waitPhase === "complete",
+      farewellUnlocked: allTasks() && waitPhase === "complete" && calibrationValid(),
+      farewellPhase,
+      broadcastStatus: prerender ? prerender.status() : "idle",
+      broadcastMessageSource: broadcastSource,
+      broadcastIsStandIn: broadcastSource === FINAL_BROADCAST_STAND_IN_SOURCE,
+      homeShown,
+      notebookUnlocked: [...notebook],
+      activeTask: activeTask(),
+      taskStep: recheck === "active" ? "active" : recheck === "passed" ? "passed" : step,
+      continueAvailable: c.available,
+      continueBlockedReason: c.reason,
+      recheck,
+      calibration,
+      calibrationValid: calibrationValid(),
+      reading: reading(),
+      deskNoteAvailable: deskNoteAvailable(),
+      cassetteAvailable: cassetteAvailable(),
+      latestTaskResults: latestSummary(),
+      controls: controlState(),
+    };
+  };
 
   const emit = (event: StoryDirectorEvent): void => {
     const s = snapshot();
@@ -362,22 +589,20 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
     }
   };
 
-  const allTasks = (): boolean => MVP_TASK_IDS.every((t) => tasks[t]);
-
   function readTuned(): void {
     const s = port.getReceiver();
     power = s.power;
     tuned = s.power && mapDialToScaled(s.tuningKhz).stationId === "A";
   }
 
-  /** Accumulates hidden time for the interval since the last event, using the tuned state of that interval. */
+  /** Accumulates hidden time for the interval since the last event, using the state of that interval. */
   function advanceClock(): void {
     const t = now();
     const dt = Math.max(0, t - lastNow);
     lastNow = t;
-    if (!tuned) return;
-    if (beat === "static") heldMs += dt;
-    if (beat === "wait" && waitPhase === "companionship") companionMs += dt;
+    if (!tuned || reading()) return;
+    if (beat === "static" && tasks.B) heldMs += dt;
+    if (beat === "wait" && waitPhase === "companionship" && recheck === "none") companionMs += dt;
   }
 
   function unlock(page: NotebookPageId): void {
@@ -386,16 +611,55 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
     emit({ type: "notebook.unlocked", page });
   }
 
-  function say(next: Line): void {
+  // --- lines ----------------------------------------------------------------------------------
+
+  function show(next: Line, story: boolean): void {
     line = next;
+    lineIsStory = story;
+    lineShownAt = now();
   }
+
+  const storyHeld = (): boolean => lineIsStory && now() - lineShownAt < STORY_LINE_HOLD_MS;
+
+  /** Story line caused by the player: shown now, or after the reading ends. */
+  function say(next: Line): void {
+    if (reading()) pendingLine = next;
+    else {
+      pendingLine = null;
+      show(next, true);
+    }
+  }
+
+  /** Story line caused by a measurement or the hidden timer: never cuts a young story line. */
+  function sayAuto(next: Line): void {
+    if (reading() || storyHeld()) pendingLine = next;
+    else {
+      pendingLine = null;
+      show(next, true);
+    }
+  }
+
+  /** Reactive tuning feedback: dropped while reading or while a young story line is shown. */
+  function hint(next: Line): void {
+    if (reading() || storyHeld() || pendingLine !== null) return;
+    show(next, false);
+  }
+
+  function flushLine(): void {
+    if (pendingLine !== null && !reading() && !storyHeld()) {
+      show(pendingLine, true);
+      pendingLine = null;
+    }
+  }
+
+  // --- presentation ---------------------------------------------------------------------------
 
   function bobo(): { presence: BoboPresence; pose: BoboPose } {
     if (beat === "ending" && homeShown) return { presence: "visible", pose: 6 };
     if (beat === "intro") return { presence: "hidden", pose: 1 };
     if (!power) return { presence: "hidden", pose: 1 };
     if (beat === "ending") return { presence: "visible", pose: 1 };
-    if (beat === "static") return tuned ? { presence: "visible", pose: 8 } : { presence: "hidden", pose: 8 };
+    if (beat === "static") return tasks.B && tuned ? { presence: "visible", pose: 8 } : { presence: "hidden", pose: 8 };
     const pose: BoboPose =
       beat === "listener" ? (photoViewed ? 5 : greetings > 0 ? 4 : 2)
       : beat === "storm" ? (tapeRun?.cut ? 5 : 3)
@@ -404,18 +668,52 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
     return { presence: tuned ? "visible" : "faint", pose };
   }
 
-  function objective(): string {
+  function objective(c: { available: boolean; reason: ContinueBlockedReason | null }): string {
+    if (recheck === "needed") return "Check the detector settings again on the analyzer.";
+    if (recheck === "active") return "Bring the detector and the audio filter back into range.";
+    if (recheck === "passed") return c.available ? "Back in range. Continue when you are ready." : holdObjective(c.reason);
+    if (beat === "static" && step === "passed") {
+      return c.available ? "Continue when you are ready." : "Keep the station tuned.";
+    }
+    if (beat === "storm" && step === "passed" && cutHeardWithC) {
+      if (!caseBackRead) return "Read the cassette case.";
+      return c.available ? "Continue when you are ready." : holdObjective(c.reason);
+    }
     if (beat === "wait") {
-      if (waitPhase === "E") return "Trim the hiss without dulling her.";
+      if (waitPhase === "D") {
+        if (step === "intro") return "Press Begin calibration to check the detector by the test tone.";
+        if (step === "passed") return c.available ? "The detector passes. Continue when you are ready." : holdObjective(c.reason);
+        return OBJECTIVES.wait;
+      }
+      if (waitPhase === "E") {
+        if (step === "intro") return "Press Begin calibration to check the audio filter.";
+        if (step === "passed") return c.available ? "Clear. Continue when you are ready." : holdObjective(c.reason);
+        return "Trim the hiss without dulling her.";
+      }
       if (waitPhase === "companionship" || waitPhase === "complete") return "Stay with Bobo.";
     }
     if (beat === "ending" && homeShown) return "Good night, Bobo.";
     return OBJECTIVES[beat];
   }
 
-  function action(): StoryAction | undefined {
-    if (beat === "listener" && named) return "Play the tape";
-    if (beat === "storm" && (tapeRun === null || tapeRun.cut) && !cutHeardWithC) return "Play the tape";
+  function holdObjective(reason: ContinueBlockedReason | null): string {
+    if (reason === "not-passed") return "The last check did not pass. Adjust and let the analyzer check again.";
+    if (reason === "reading") return "Take your time.";
+    return "Hold the settings while the analyzer checks them.";
+  }
+
+  function action(c: { available: boolean }): StoryAction | undefined {
+    if (recheck === "needed") return "Begin calibration";
+    if (recheck === "active" || recheck === "passed") return c.available ? "Continue" : undefined;
+    if (beat === "static" || beat === "listener") return c.available ? "Continue" : undefined;
+    if (beat === "storm") {
+      if ((tapeRun === null || tapeRun.cut) && !cutHeardWithC) return "Play the tape";
+      return c.available ? "Continue" : undefined;
+    }
+    if (beat === "wait" && (waitPhase === "D" || waitPhase === "E")) {
+      if (step === "intro") return "Begin calibration";
+      return c.available ? "Continue" : undefined;
+    }
     if (beat === "farewell" && farewellPhase === "complete") return "Stay with Bobo";
     if (beat === "ending" && homeShown) return "Play again";
     return undefined;
@@ -423,17 +721,34 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
 
   function render(): void {
     if (disposed) return;
+    flushLine();
+    const c = continueState();
+    const r = reading();
     port.present({
       beat,
       title: TITLES[beat],
-      objective: objective(),
+      objective: objective(c),
       line: line.text,
       speaker: line.speaker,
-      action: action(),
+      action: action(c),
       transcript: beat === "farewell" || beat === "ending" ? "vo.nov4.signoff" : beat === "storm" ? "vo.nov3.signoff" : undefined,
-      cassetteAvailable: cutReached,
+      cassetteAvailable: cassetteAvailable(),
+      deskNoteAvailable: deskNoteAvailable(),
       bobo: bobo(),
     });
+    if (c.available !== lastContinue) {
+      lastContinue = c.available;
+      emit({ type: "continue.changed", available: c.available });
+    }
+    if (r !== lastReading) {
+      lastReading = r;
+      emit({ type: "reading.changed", reading: r });
+    }
+  }
+
+  function setStep(task: MvpTaskId, next: TaskStep | null): void {
+    step = next;
+    if (next !== null) emit({ type: "task.step", task, step: next });
   }
 
   function cutscene(request: CutsceneRequest, stormRunId?: string): void {
@@ -442,12 +757,57 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
       cutscenesShown.add(request.id);
     }
     emit({ type: "cutscene.requested", request });
-    void port.showCutscene(request, stormRunId).catch(() => undefined);
+    // The storm tape dock (ill3) runs beside the tape and does not pause the story.
+    const blocking = request.id !== "ill3";
+    const token = ++cutGen;
+    if (blocking) {
+      advanceClock();
+      pendingCuts.set(token, request.id);
+    }
+    let promise: Promise<CutsceneOutcome>;
+    try {
+      promise = port.showCutscene(request, stormRunId);
+    } catch {
+      promise = Promise.resolve("interrupted");
+    }
+    if (!blocking) {
+      void promise.catch(() => undefined);
+      return;
+    }
+    // Any settle (finished, skipped, interrupted, or a load-failure rejection) releases the gate. A token
+    // cleared by power off or dispose is ignored, so a late settle never touches a newer illustration.
+    const settled = (): void => {
+      if (disposed || !pendingCuts.delete(token)) return;
+      advanceClock();
+      progress();
+      render();
+    };
+    promise.then(settled, settled);
   }
 
   function enter(next: StoryBeat): void {
     beat = next;
     emit({ type: "beat.entered", beat: next });
+  }
+
+  /**
+   * Starts a new task epoch: the director-side floor always applies; the port's monitor reset is
+   * looked up at call time and optional. A throw keeps the floor and the story continues.
+   */
+  function startEpoch(): void {
+    floor = Math.max(floor, lastSeen);
+    latest = null;
+    try {
+      port.beginTaskEpoch?.();
+    } catch {
+      // Director-side floor still holds.
+    }
+  }
+
+  /** Starts a new task epoch, then selects the engineering context. */
+  function engineering(task: MvpTaskId): void {
+    startEpoch();
+    port.setEngineeringTask(task);
   }
 
   // --- beat entries ---------------------------------------------------------------------------
@@ -457,12 +817,14 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
     say(STORY_LINES.staticEntry);
     unlock("signal-and-noise");
     unlock("frequency-tuning");
-    port.setEngineeringTask("B");
+    engineering("B");
+    setStep("B", "active");
     heldMs = 0;
   }
 
   function enterListener(): void {
     enter("listener");
+    step = null;
     say(STORY_LINES.listenerEntry);
   }
 
@@ -470,8 +832,8 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
     enter("storm");
     say(STORY_LINES.stormRig);
     unlock("rf-filtering");
-    port.setEngineeringTask("C");
-    startTape();
+    engineering("C");
+    setStep("C", "active");
   }
 
   function enterWait(): void {
@@ -479,16 +841,38 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
     say(STORY_LINES.waitEntry);
     waitPhase = "D";
     companionMs = 0;
+    setStep("D", "intro");
+  }
+
+  function beginD(): void {
+    setStep("D", "active");
     unlock("envelope-detection");
     unlock("rc-time-constant");
-    port.setEngineeringTask("D");
+    engineering("D");
     port.goTo("analyzer");
+  }
+
+  function beginE(): void {
+    setStep("E", "active");
+    unlock("audio-low-pass-filtering");
+    engineering("E");
+  }
+
+  function recordCalibration(): void {
+    const s = port.getReceiver();
+    calibration = { detectorTauUs: s.detectorTauUs, audioLpfCutoffHz: s.audioLpfCutoffHz };
+  }
+
+  function finishCalibration(): void {
+    recordCalibration();
+    engineering("C"); // leave Service Mode: station reception for the companionship wait
+    port.goTo("radio");
+    warmBroadcast();
   }
 
   function enterFarewell(): void {
     enter("farewell");
-    say(STORY_LINES.farewellLoading);
-    startBroadcast();
+    sayAuto(STORY_LINES.farewellLoading);
   }
 
   function enterEnding(): void {
@@ -504,7 +888,7 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
     const runId = `nov3-${++tapeCount}`;
     tapeRun = { runId, startedAt: now(), unavailable: false, cut: false };
     cutscene({ id: "ill3", captionId: "cap.ill3" }, runId);
-    void port.playCue({ cueId: "vo.nov3.signoff", runId }).then((start) => {
+    const applyStart = (start: StoryCueStart): void => {
       if (disposed || tapeRun?.runId !== runId) return;
       if (start === "unavailable") {
         tapeRun.unavailable = true;
@@ -513,7 +897,15 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
         tapeRun = null; // power off or restart before the cut: offer Play the tape again
         render();
       }
-    }, () => undefined);
+    };
+    // A rejected or throwing playCue of the current run is the same as "unavailable"; a stale run is ignored.
+    let started: Promise<StoryCueStart>;
+    try {
+      started = port.playCue({ cueId: "vo.nov3.signoff", runId });
+    } catch (error) {
+      started = Promise.reject(error);
+    }
+    started.then(applyStart, () => applyStart("unavailable"));
   }
 
   function tapeCut(runId: string): void {
@@ -573,29 +965,46 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
   }
 
   function startBroadcast(): void {
-    if (farewellPhase === "complete" || broadcastRun !== null || !power) return;
+    if (farewellPhase !== "idle" || broadcastRun !== null || !power || !calibrationValid()) return;
     const runId = `nov4-${++broadcastCount}`;
     broadcastRun = runId;
     farewellPhase = "preparing";
-    void port
-      .playCue({ cueId: "vo.nov4.signoff", runId, prepare: (signal) => freshBuffer(signal) })
-      .then((start) => {
+    const applyStart = (start: StoryCueStart): void => {
         if (disposed || broadcastRun !== runId || farewellPhase === "complete") return;
         if (start === "playing") {
           farewellPhase = "playing";
-          say(STORY_LINES.farewellPlaying);
+          sayAuto(STORY_LINES.farewellPlaying);
           if (!tuned) port.setGain("vo.nov4.signoff", FAREWELL_DUCK_DB);
         } else if (start === "unavailable") {
           farewellPhase = "unavailable";
           broadcastRun = null;
-          say(STORY_LINES.farewellUnavailable);
+          sayAuto(STORY_LINES.farewellUnavailable);
         } else {
           farewellPhase = "idle"; // interrupted (power off, restart): replayed on the next power on
           broadcastRun = null;
         }
         emit({ type: "broadcast.status", status: prerender ? prerender.status() : "idle", phase: farewellPhase });
         render();
-      }, () => undefined);
+    };
+    // A rejected or throwing playCue (including a failing prepare/render) of the current run is the same
+    // as "unavailable" (transcript path); a superseded run is ignored by the runId check above.
+    let started: Promise<StoryCueStart>;
+    try {
+      started = port.playCue({ cueId: "vo.nov4.signoff", runId, prepare: (signal) => freshBuffer(signal) });
+    } catch (error) {
+      started = Promise.reject(error);
+    }
+    started.then(applyStart, () => applyStart("unavailable"));
+  }
+
+  /** Cancels a broadcast that has not started playing (calibration changed while preparing). */
+  function cancelPreparingBroadcast(): void {
+    if (farewellPhase !== "preparing") return;
+    broadcastRun = null;
+    farewellPhase = "idle";
+    port.stopCue("vo.nov4.signoff");
+    if (prerender && prerender.status() === "loading") prerender.cancel();
+    emit({ type: "broadcast.status", status: prerender ? prerender.status() : "idle", phase: farewellPhase });
   }
 
   function farewellComplete(): void {
@@ -605,73 +1014,122 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
     say(STORY_LINES.farewellDone);
   }
 
+  // --- calibration validity -------------------------------------------------------------------
+
+  function checkCalibration(): void {
+    if (calibration === null || recheck === "active" || recheck === "passed") return;
+    const relevant =
+      (beat === "wait" && (waitPhase === "companionship" || waitPhase === "complete")) ||
+      (beat === "farewell" && (farewellPhase === "idle" || farewellPhase === "preparing"));
+    if (!relevant) return;
+    const valid = calibrationValid();
+    if (!valid && recheck === "none") {
+      recheck = "needed";
+      cancelPreparingBroadcast();
+      say(STORY_LINES.calibrationChanged);
+    } else if (valid && recheck === "needed") {
+      recheck = "none";
+    }
+  }
+
+  function beginRecheck(): void {
+    recheck = "active";
+    say(STORY_LINES.recheckIntro);
+    engineering("E"); // Service Mode with the RC detector; D and E are both judged on these renders
+    port.goTo("analyzer");
+  }
+
+  function finishRecheck(): void {
+    recheck = "none";
+    finishCalibration();
+  }
+
   // --- task results ---------------------------------------------------------------------------
 
-  function gate(): ReadonlyArray<MvpTaskId> {
-    if (beat === "static") return BEAT_TASK_GATES.static;
-    if (beat === "storm") return BEAT_TASK_GATES.storm;
-    if (beat === "wait" && waitPhase === "D") return ["D"];
-    if (beat === "wait" && waitPhase === "E") return ["E"];
-    return [];
+  /** Latches the task the current step waits for when a valid PASS holds. Never changes beat or view. */
+  function judge(): void {
+    if (latest === null) return;
+    if (recheck === "active") {
+      if (validPass("D") && validPass("E")) {
+        recheck = "passed";
+        sayAuto(STORY_LINES.waitTaskE);
+      }
+      return;
+    }
+    const id = activeTask();
+    if (id === null) return;
+    // Task E is only passed together with Task D, both judged on the Service Mode render (S1).
+    const holds = validPass(id) && (id !== "E" || validPass("D"));
+    // A Tau or cutoff change after a pass returns the step to `active`: D (and for E, D too) must pass again.
+    if (step === "passed" && (id === "D" || id === "E") && !holds) setStep(id, "active");
+    if (step !== "active" || !holds) return;
+    const fresh = !tasks[id];
+    if (fresh) {
+      tasks[id] = true;
+      emit({ type: "task.latched", task: id, result: latest.confirmed[id] });
+    }
+    setStep(id, "passed");
+    if (id === "B") {
+      unlock("carrier-and-sidebands");
+      if (tuned && !boboSeen) {
+        boboSeen = true;
+        sayAuto(STORY_LINES.staticBobo);
+      }
+    }
+    if (id === "C") {
+      sayAuto(STORY_LINES.stormTaskC);
+      unlock("bandwidth-and-sound-quality");
+    }
+    if (id === "D" && fresh) sayAuto(STORY_LINES.waitTaskD);
+    if (id === "E" && fresh) sayAuto(STORY_LINES.waitTaskE);
   }
 
   function onTasks(update: TaskMonitorUpdate | null): void {
-    if (disposed || !begun || update === null) return;
+    if (disposed || !begun) return;
     advanceClock();
     readTuned();
-    for (const id of gate()) {
-      const r = update.confirmed[id];
-      if (r && r.status === "PASS" && !tasks[id]) {
-        tasks[id] = true;
-        emit({ type: "task.latched", task: id, result: r });
-        if (id === "B") unlock("carrier-and-sidebands");
-        if (id === "C") {
-          say(STORY_LINES.stormTaskC);
-          unlock("bandwidth-and-sound-quality");
-        }
-        if (id === "D") {
-          say(STORY_LINES.waitTaskD);
-          waitPhase = "E";
-          unlock("audio-low-pass-filtering");
-          port.setEngineeringTask("E");
-        }
-        if (id === "E") {
-          say(STORY_LINES.waitTaskE);
-          waitPhase = "companionship";
-          companionMs = 0;
-          port.setEngineeringTask("C"); // leave Service Mode: station reception for the companionship wait
-          port.goTo("radio");
-          warmBroadcast();
-        }
-      }
+    if (update === null) {
+      latest = null; // the host reset its results (power off, invalidation): nothing to judge
+    } else {
+      lastSeen = Math.max(lastSeen, update.generation);
+      if (update.generation > floor && (latest === null || update.generation >= latest.generation)) latest = update;
     }
+    judge();
     progress();
     render();
   }
 
   // --- transitions ----------------------------------------------------------------------------
 
+  function checkNaming(): void {
+    if (beat !== "listener" || named || reading() || greetings === 0 || !photoViewed) return;
+    named = true;
+    say(STORY_LINES.listenerNaming);
+    cutscene({ id: "ill2", captionId: "cap.ill2" });
+  }
+
   function progress(): void {
+    checkCalibration();
     for (let guard = 0; guard < 8; guard++) {
       const before = beat;
-      if (beat === "static" && tasks.B && heldMs >= STATIC_HOLD_MS) enterListener();
-      else if (beat === "storm" && tasks.C && cutHeardWithC && caseBackRead) enterWait();
-      else if (beat === "wait" && waitPhase === "companionship") {
+      checkNaming();
+      if (beat === "wait" && waitPhase === "companionship" && recheck === "none") {
         if (companionMs >= COMPANIONSHIP_LINE_1_MS && !line5) {
           line5 = true;
-          say(STORY_LINES.wait5s);
+          sayAuto(STORY_LINES.wait5s);
         }
         if (companionMs >= COMPANIONSHIP_LINE_2_MS && !line9) {
           line9 = true;
-          say(STORY_LINES.wait9s);
+          sayAuto(STORY_LINES.wait9s);
           void port.playCue({ cueId: "sfx.tape.click", runId: "wait-record-click" }).catch(() => undefined);
           cutscene({ id: "ill5", captionId: "cap.ill5" });
         }
-        if (companionMs >= COMPANIONSHIP_MS) {
-          waitPhase = "complete";
-          if (allTasks()) enterFarewell();
-        }
+        if (companionMs >= COMPANIONSHIP_MS) waitPhase = "complete";
       }
+      if (beat === "wait" && waitPhase === "complete" && recheck === "none" && allTasks() && calibrationValid() && !reading()) {
+        enterFarewell();
+      }
+      if (beat === "farewell" && farewellPhase === "idle" && recheck === "none" && !reading()) startBroadcast();
       if (beat === "storm" && tapeRun && tapeRun.unavailable && !tapeRun.cut && now() - tapeRun.startedAt >= NOV3_FALLBACK_CUT_MS) {
         tapeCut(tapeRun.runId);
       }
@@ -679,11 +1137,38 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
     }
   }
 
+  function onContinue(): void {
+    if (!continueState().available) return;
+    if (recheck === "passed") {
+      finishRecheck();
+      return;
+    }
+    if (beat === "static") enterListener();
+    else if (beat === "listener") enterStorm();
+    else if (beat === "storm") enterWait();
+    else if (beat === "wait" && waitPhase === "D") {
+      waitPhase = "E";
+      setStep("E", "intro");
+      say(STORY_LINES.waitIntroE);
+    } else if (beat === "wait" && waitPhase === "E") {
+      waitPhase = "companionship";
+      step = null;
+      companionMs = 0;
+      finishCalibration();
+    }
+  }
+
+  function onBegin(): void {
+    if (recheck === "needed") beginRecheck();
+    else if (beat === "wait" && waitPhase === "D" && step === "intro") beginD();
+    else if (beat === "wait" && waitPhase === "E" && step === "intro") beginE();
+  }
+
   function showHome(): void {
     if (beat !== "ending" || homeShown) return;
     homeShown = true;
-    cutscene({ id: "ill6", captionId: "cap.ill6" });
     say(STORY_LINES.endingHome);
+    cutscene({ id: "ill6", captionId: "cap.ill6" });
     emit({ type: "home.shown" });
   }
 
@@ -713,6 +1198,11 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
           unlock("receiver-architecture");
           enterStatic();
         } else if (!event.on) {
+          // The host clears every illustration on power off: the promises count as settled (Req 9.20).
+          // Their flags (photoViewed, named, caseBackRead, line9) already hold, so no gate needs a replay.
+          pendingCuts.clear();
+          // New epoch: no render requested before the power off may count.
+          startEpoch();
           if (beat === "static") heldMs = 0;
           if (beat === "storm" && tapeRun && !tapeRun.cut) tapeRun = null; // the host cleared the tape audio
           if (beat === "wait" && waitPhase === "companionship" && prerender?.status() === "loading") prerender.cancel();
@@ -721,12 +1211,11 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
             farewellPhase = "idle";
           }
           if (beat === "ending") showHome();
-        } else if (event.on && beat === "farewell") {
-          startBroadcast();
         }
         break;
       case "view.changed":
         if (event.view === "analyzer") unlock("using-the-service-analyzer");
+        readers.clear(); // the host closes every reader on a view change
         break;
       case "bobo.clicked":
         if (beat === "listener" && event.presence === "visible" && tuned) {
@@ -740,15 +1229,24 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
           say(STORY_LINES.listenerPhoto);
           cutscene({ id: "ill1", captionId: "cap.ill1" });
         }
-        if (event.id === "cassette-case" && event.side === "back" && beat === "storm" && cutReached && !caseBackRead) {
+        if (event.id === "cassette-case" && event.side === "back" && beat === "storm" && cutHeardWithC && !caseBackRead) {
           caseBackRead = true;
           say(STORY_LINES.stormCase);
           cutscene({ id: "ill4", captionId: "cap.ill4" });
         }
+        // An object that is not available yet (desk note before `listener`, cassette case before the
+        // cut with C latched) is ignored, so a stray open event can never pause the story.
+        if (trackReaders && (event.id !== "desk-note" || deskNoteAvailable()) && (event.id !== "cassette-case" || cassetteAvailable())) {
+          readers.add(event.id);
+        }
+        break;
+      case "object.closed":
+        readers.delete(event.id);
         break;
       case "chapter.actionPressed":
         if (event.beat !== beat) break;
-        if (beat === "listener" && event.action === "Play the tape" && named) enterStorm();
+        if (event.action === "Continue") onContinue();
+        else if (event.action === "Begin calibration") onBegin();
         else if (beat === "storm" && event.action === "Play the tape" && (tapeRun === null || tapeRun.cut) && !cutHeardWithC) startTape();
         else if (beat === "farewell" && event.action === "Stay with Bobo" && farewellPhase === "complete") enterEnding();
         break;
@@ -767,11 +1265,13 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
         if (event.cueId === "vo.nov4.signoff" && event.runId === broadcastRun && farewellPhase !== "complete") {
           farewellPhase = "unavailable";
           broadcastRun = null;
-          say(STORY_LINES.farewellUnavailable);
+          sayAuto(STORY_LINES.farewellUnavailable);
         }
         break;
       case "transcript.completed":
-        if (event.cueId === "vo.nov4.signoff" && beat === "farewell") farewellComplete();
+        // Req 6.4, 6.11: while a calibration recheck is pending or running the farewell is held, so a
+        // transcript end must not complete it (it would also leave `recheck` stuck at `needed`).
+        if (event.cueId === "vo.nov4.signoff" && beat === "farewell" && recheck === "none") farewellComplete();
         break;
       case "idle.tick":
         if (beat === "ending" && event.idleMs >= ENDING_IDLE_MS) showHome();
@@ -784,22 +1284,19 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
     if (wasTuned !== tuned) {
       if (beat === "static") {
         if (!tuned) heldMs = 0;
-        if (tuned && !boboSeen) {
+        if (tuned && tasks.B && !boboSeen) {
           boboSeen = true;
           say(STORY_LINES.staticBobo);
-        } else say(tuned ? STORY_LINES.staticTuned : STORY_LINES.staticLost);
-      } else if (beat === "listener" && !tuned && power) say(STORY_LINES.listenerLost);
-      else if (beat === "wait" && waitPhase === "companionship" && !tuned && power) say(STORY_LINES.waitAway);
+        } else if (tuned) hint(STORY_LINES.staticTuned);
+        else if (boboSeen) hint(STORY_LINES.staticLost);
+      } else if (beat === "listener" && !tuned && power) hint(STORY_LINES.listenerLost);
+      else if (beat === "wait" && waitPhase === "companionship" && !tuned && power) hint(STORY_LINES.waitAway);
       else if (beat === "farewell" && farewellPhase === "playing") port.setGain("vo.nov4.signoff", tuned ? 0 : FAREWELL_DUCK_DB);
     }
     if (beat === "static" && power && !tuned && event.type === "tuning.committed") {
-      say(mapDialToScaled(event.frequencyKhz).stationId === "B" ? STORY_LINES.staticWhistle : STORY_LINES.staticTaskB);
+      hint(mapDialToScaled(event.frequencyKhz).stationId === "B" ? STORY_LINES.staticWhistle : STORY_LINES.staticTaskB);
     }
-    if (beat === "listener" && greetings > 0 && photoViewed && !named) {
-      named = true;
-      say(STORY_LINES.listenerNaming);
-      cutscene({ id: "ill2", captionId: "cap.ill2" });
-    }
+    judge();
     progress();
     render();
   }
@@ -811,6 +1308,7 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
   function dispose(): void {
     if (disposed) return;
     disposed = true;
+    pendingCuts.clear();
     unsubscribeTasks();
     port.signal.removeEventListener("abort", onAbort);
     if (prerender && prerender.status() === "loading") prerender.cancel();

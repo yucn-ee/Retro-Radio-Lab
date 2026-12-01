@@ -1,4 +1,4 @@
-# Handoff
+﻿# Handoff
 
 ## Playable MVP — 2026-11-30
 
@@ -140,3 +140,33 @@ Run from the project root. Use `npm.cmd`, not `npm`.
 - Spec wording (open, for the developer): Requirement 2.6 and task 10.1 say "all five peak checks", but criteria 2.2-2.5 list six frequencies (8000, 7000, 9000, 16000, 14600, 17400 Hz). Core Test 1 checks and gates on all six. requirements.md and tasks.md are not edited.
 
 - Receiver_State: a subscriber that throws propagates out of `set()` after the state is committed, and later subscribers are skipped. Not covered by a test on purpose. The 12.2 page subscriber catches its own redraw errors, so it does not trigger this.
+
+
+## Handoff note for Codex: story-progression-p0 (Phase 1)
+
+Kiro's Phase 1 changes are in `src/receiver/storyDirector.ts`, `src/receiver/taskMonitor.ts` (`state` field, `beginEpoch()`) and `src/receiver/dataInterface.ts` (exported `beginTaskEpoch`). The interface is documented in `docs/game-design/integration-contract.md` and in `.kiro/specs/story-progression-p0/design.md` ("Contract changes for Codex (Phase 1)"). Kiro did not touch `src/game-host/*`, `src/service-bench/*`, `src/game-preview/*` or `src/storybook/*`.
+
+`Begin calibration` and `Continue` arrive as `chapter.actionPressed` with the matching `beat`. The director ignores an action whose beat differs from the current beat.
+
+Codex changes needed for correct behavior (not part of Phase 1):
+
+1. Widen `StoryAction` in `src/game-host/contracts.ts` with `"Begin calibration" | "Continue"`.
+2. Emit `object.closed` when the desk note, cassette case or notebook closes, and pass `trackReaders: true` to `connectStoryDirector`. Until then, reader pause is inactive.
+3. Implement `beginTaskEpoch` in `makePort` by calling the export from `../receiver`. Without it, monitor history is not isolated across epochs.
+4. Render `presentation.deskNoteAvailable`.
+5. Use `snapshot.controls` to lock the Tau and cutoff knobs, showing the reason keys, and read `continueAvailable` and `continueBlockedReason` for the action button.
+
+Host-side items from the stabilization pass (details in `integration-contract.md` §0d items 12 to 17; Codex files were not changed by Kiro):
+
+6. Always settle `showCutscene`, including on a load failure (reject, or resolve `skipped`). Dismiss the illustration UI on power off and on restart. The director has no timeout: a promise that never settles holds the story.
+7. Reject `playCue` on a real failure, or resolve `"unavailable"`. The director treats a rejection of the current run as `"unavailable"`.
+8. Keep the single 1000 ms `idle.tick` interval (one interval only, no second timer). The director has no timer of its own. The current host stops ticking while `document.hidden`; the director's clock itself does not exclude hidden time (open point in §0d).
+9. Send `transcript.completed` from the transcript UI. The director completes the farewell from it only when `recheck === "none"`.
+10. Wire `beginTaskEpoch` (item 3). The director-floor fallback is not acceptable production protection.
+11. Emit `object.closed` and set `trackReaders: true` (item 2).
+
+None of items 6 to 11 is implemented or verified in a browser. Calibration changes while the broadcast is `playing` or `complete` neither duck nor recheck; only detuning ducks (-18 dB).
+
+The Codex branch `codex/player-experience-polish` (`7e080f574fafe8a44486c286fd277ff38d213b46`) is not merged. Integration waits for a stable, documented interface (see `docs/game-design/integration-contract.md` section 0d).
+
+Verification: typecheck, tests and build have not been run by the agents for this phase, and no pass is claimed. The developer runs them. The later stabilization changes (director illustration and audio-failure handling, these documentation updates) have not yet been run by the developer either.
