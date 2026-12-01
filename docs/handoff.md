@@ -170,3 +170,31 @@ None of items 6 to 11 is implemented or verified in a browser. Calibration chang
 The Codex branch `codex/player-experience-polish` (`7e080f574fafe8a44486c286fd277ff38d213b46`) is not merged. Integration waits for a stable, documented interface (see `docs/game-design/integration-contract.md` section 0d).
 
 Verification: typecheck, tests and build have not been run by the agents for this phase, and no pass is claimed. The developer runs them. The later stabilization changes (director illustration and audio-failure handling, these documentation updates) have not yet been run by the developer either.
+
+## Codex wiring for Phase 2 measurements (story-progression-p0)
+
+Kiro's Phase 2 (lean scope) changes are in `src/receiver/carrierLoss.ts`, `src/receiver/calibrationHints.ts`, `dataInterface.ts`, `spectra.ts` and `detectorStage.ts`, exported from `src/receiver/index.ts`. Field table, signs, tags and null cases: `docs/game-design/integration-contract.md` §5c. Kiro did not touch `src/game-host/*`, `src/game-preview/*`, `src/storybook/*` or `src/ui/*`.
+
+1. **Signal meter.**
+   - Drive it from `carrierLossDb`. `null` means no value, not 0.
+   - Show `tuningErrorDialKhz`, labelled as derived from the dial (it is `illustrative`).
+   - When `carrierLossResolution(setting).data.carrierLossFlat` is true, show the offset instead of the meter loss.
+   - Signs are opposite: positive `tuningOffsetDialKhz` (carrier minus filter centre) means the dial is below the station, turn up; positive `tuningErrorDialKhz` (dial minus station centre) means above, turn down. Prefer `calibrationHint` for the direction. `carrierLossDb` gives magnitude only. Off-band and 1085 mean "search".
+2. **Detector plot.**
+   - `detectorOutput`, labelled by `detectorOutputSource` (`"rc-raw"` or `"rectifier"`; never call the rectifier trace "RC").
+   - `postChainOutput`, the judged trace.
+   - `detectorReference`, drawn shifted by `detectorAlignment.data.lagSamples` (draw `data[k]` at the time of `postChainOutput` sample `k + lagSamples`). It can be `null`.
+   - Use three visual classes: measured (`detectorOutput`, `postChainOutput`, `detectorAlignment`), analytic (`detectorReference`) and the illustrative `referenceEnvelope`.
+   - Ripple is display only. It is never a Task D failure and never a direction.
+3. **Audio spectrum.** Build it from `audioFilter` (`preSpectrum`, `postSpectrum`, `response`, `cutoffHz`) on an audio Hz axis, not the scaled RF axis. Show `response` as analytic. `audioFilter` is `null` in ideal mode, so handle null.
+4. **`src/ui/receiverCorePanel.ts:280`.** Replace `s.bpfCenterHz` with `r.rfFilterCentreHz.data`, labelled "scaled Hz". In Service_Mode the value is 8000 whatever the dial says.
+5. **Hints.**
+   - Call `calibrationHint(task, {reasonKey, status, result, state})` with the render result of the same generation as the task result.
+   - Localise `messageKey`; the strings do not exist yet.
+   - Show a direction only when `direction` is not `none-clear`.
+   - Never show a number or a target value.
+   - Task C at MEDIUM gives `none-clear` / `calibrationHint.C.adjust` for both C keys; a direction comes only from WIDE (narrower) or NARROW (wider).
+6. **Typed literals.** Add the new required `RenderResult` keys (`carrierLossDb`, `tuningErrorDialKhz`, `rfFilterCentreHz`, `detectorOutputSource`, `detectorReference`, `detectorAlignment`) to any typed `RenderResult` literal. `DataTag` gains `analytic`; handle it in any exhaustive switch or tag label map. `audioFilter.response` is now `analytic`.
+7. **`analytic` tag in the UI.** Check that `seriesCaption` in `src/ui/receiverCorePanel.ts`, and any legend that colours or labels by tag, handle `analytic`. `filterResponse`, `audioFilter.response`, `rfFilterCentreHz` and `detectorReference` are now `analytic` and must not be shown as measured.
+
+None of this is wired or verified in a browser. Typecheck, tests and build have not been run for Phase 2; the developer runs them.

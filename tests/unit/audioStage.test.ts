@@ -115,7 +115,7 @@ describe("audio stage: hiss, normalisation, Audio_LPF", () => {
       expect(s.data.freqHz.length).toBe(s.data.dbfs.length);
       for (const a of [s.data.freqHz, s.data.dbfs]) for (const v of a) expect(Number.isFinite(v)).toBe(true);
     }
-    expect(f.response.tag).toBe("measured");
+    expect(f.response.tag).toBe("analytic");
     expect(f.response.unit).toBe("dB");
     expect(f.response.axis).toEqual(audioAxis);
     expect(f.response.data.freqHz.length).toBe(4801);
@@ -124,6 +124,29 @@ describe("audio stage: hiss, normalisation, Audio_LPF", () => {
     // The response is the cutoff that ran: about -3 dB at 2000 Hz (index 400 on the 5 Hz grid).
     expect(f.response.data.magDb[400]!).toBeGreaterThan(-3.5);
     expect(f.response.data.magDb[400]!).toBeLessThan(-2.5);
+  });
+
+  it("Task 13.4: Codex's audio spectrum fields have the stated tags and units, and are finite", () => {
+    const state = createReceiverState({ power: true, serviceMode: true, ...rc(200, 2000) }).get();
+    const f = assembleRenderResult(state, 1, serviceRender(rc(200, 2000), clip), { length: FS } as unknown as AudioBuffer).audioFilter!;
+    expect(f.cutoffHz).toBe(2000);
+    expect([f.preSpectrum.tag, f.postSpectrum.tag, f.response.tag]).toEqual(["measured", "measured", "analytic"]);
+    expect([f.preSpectrum.unit, f.postSpectrum.unit, f.response.unit]).toEqual(["dBFS", "dBFS", "dB"]);
+    for (const a of [f.preSpectrum.data.dbfs, f.postSpectrum.data.dbfs, f.response.data.magDb]) {
+      for (const v of a) expect(Number.isFinite(v)).toBe(true);
+    }
+  });
+
+  it("Task 13.4: the Service Mode filter centre equals the centre of the filter used, not the dial's", () => {
+    const state = createReceiverState({ power: true, serviceMode: true, tuningKhz: 1090, ...rc(200, 2000) }).get();
+    expect(state.bpfCenterHz).toBe(16000); // the live dial maps to Station B
+    const out = serviceRender(rc(200, 2000), clip);
+    const r = assembleRenderResult(state, 1, out, { length: FS } as unknown as AudioBuffer);
+    expect(r.rfFilterCentreHz.data).toBe(out.plan.receiverState.bpfCenterHz);
+    expect(r.rfFilterCentreHz.data).toBe(8000);
+    expect(r.rfFilterCentreHz.unit).toBe("scaled Hz");
+    expect(r.rfFilterCentreHz.tag).toBe("analytic");
+    expect(r.rfFilterCentreHz.axis).toBeNull();
   });
 
   it("rejects a cutoff outside [1200, 6000] Hz", () => {

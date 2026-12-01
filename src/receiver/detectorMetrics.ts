@@ -21,6 +21,10 @@ export interface AlignedTrackingResult {
   lag: number;
   /** Least-squares gain of the aligned `y` against `ref` (0 when silent). */
   gain: number;
+  /** Mean of the lag-read `y` over the fit window (`my` of the fit; 0 when silent). Added in task 13.3. */
+  meanY: number;
+  /** Mean of `ref` over the fit window (`me` of the fit; 0 when silent). Added in task 13.3. */
+  meanRef: number;
 }
 
 function assertWindow(name: string, len: number, start: number, end: number, minLen: number): void {
@@ -40,6 +44,8 @@ function assertWindow(name: string, len: number, start: number, end: number, min
 interface FitResult {
   te: number;
   gain: number;
+  my: number;
+  me: number;
 }
 
 /** Tracking error of `y` read at `i + lag` against `e`, over i in [s, t), DC removed, LS gain fitted. */
@@ -62,7 +68,7 @@ function fitAtLag(y: Float32Array, e: Float32Array, s: number, t: number, lag: n
     sye += (v - my) * (e[i] - me);
     see += (e[i] - me) ** 2;
   }
-  if (!(see > 0)) return { te: Infinity, gain: 0 }; // silent reference
+  if (!(see > 0)) return { te: Infinity, gain: 0, my, me }; // silent reference
   const gain = sye / see;
   let num = 0;
   let den = 0;
@@ -72,8 +78,8 @@ function fitAtLag(y: Float32Array, e: Float32Array, s: number, t: number, lag: n
     num += (v - my - r) ** 2;
     den += r * r;
   }
-  if (!(den > 0) || !Number.isFinite(num)) return { te: Infinity, gain }; // silent output
-  return { te: Math.sqrt(num / den), gain };
+  if (!(den > 0) || !Number.isFinite(num)) return { te: Infinity, gain, my, me }; // silent output
+  return { te: Math.sqrt(num / den), gain, my, me };
 }
 
 /**
@@ -95,7 +101,7 @@ export function alignedTrackingError(
   assertWindow("alignedTrackingError", Math.min(y.length, ref.length), start, end, 2 * margin + 1);
   const s = start + margin;
   const t = end - margin;
-  let best: FitResult & { lag: number } = { te: Infinity, gain: 0, lag: 0 };
+  let best: FitResult & { lag: number } = { te: Infinity, gain: 0, my: 0, me: 0, lag: 0 };
   let found = false;
   for (let lag = -ALIGN_MAX_LAG; lag <= ALIGN_MAX_LAG; lag++) {
     const r = fitAtLag(y, ref, s, t, lag);
@@ -112,7 +118,29 @@ export function alignedTrackingError(
     const r = fitAtLag(y, ref, s, t, lag);
     if (r.te < best.te) best = { ...r, lag };
   }
-  return { te: best.te, lag: best.lag, gain: best.gain };
+  return { te: best.te, lag: best.lag, gain: best.gain, meanY: best.my, meanRef: best.me };
+}
+
+/**
+ * The reference curve the tracking error is measured against, at the SAME lag, gain and means that
+ * `alignedTrackingError` selected (task 13.3, Req 13.9): `curve[k] = meanY + gain * (ref[start + k] - meanRef)`.
+ * In the fit, `y` read at `i + lag` is compared with this curve at `i` (so to overlay it on `y`, draw
+ * `curve[k]` at the time of `y[start + k + lag]`). Over the fit window [start + 9, end - 9) of that call,
+ * the tracking error of `y` against this curve is exactly the returned `te`. Float64, no rounding here.
+ * Throws RangeError if `[start, start + length)` is outside `ref`.
+ */
+export function alignedReferenceCurve(
+  ref: Float32Array,
+  fit: Pick<AlignedTrackingResult, "gain" | "meanY" | "meanRef">,
+  start: number,
+  length: number,
+): Float64Array {
+  if (!Number.isInteger(start) || !Number.isInteger(length) || start < 0 || length < 0 || start + length > ref.length) {
+    throw new RangeError(`alignedReferenceCurve: [${start}, ${start + length}) is outside a reference of ${ref.length} samples`);
+  }
+  const out = new Float64Array(length);
+  for (let k = 0; k < length; k++) out[k] = fit.meanY + fit.gain * (ref[start + k] - fit.meanRef);
+  return out;
 }
 
 /**

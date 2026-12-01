@@ -15,8 +15,14 @@ import type { ReceiverStateData } from "./state";
 import type { AntennaPolicy } from "./antennaPolicy";
 import { createTaskMonitor, type TaskMonitor, type TaskMonitorUpdate } from "./taskMonitor";
 
-/** Provenance of a displayed datum. */
-export type DataTag = "measured" | "illustrative";
+/**
+ * Provenance of a displayed datum.
+ * - `measured`: computed from the render of the current Receiver_State snapshot.
+ * - `analytic` (task 13.3, used only by `detectorReference`): computed from the known source and the
+ *   filter/detector math, not read from a render output. Never a measurement.
+ * - `illustrative`: schematic.
+ */
+export type DataTag = "measured" | "analytic" | "illustrative";
 
 /** Independent axis of a series, for example `{ label: "Simulated RF (scaled Hz)", unit: "scaled Hz" }`. */
 export interface SeriesAxis {
@@ -95,6 +101,21 @@ export interface DetectorMetrics {
   broadcastIncludesAudioLpf: boolean;
 }
 
+/** Which detector produced `RenderResult.detectorOutput` (task 13.3, Req 13.15). */
+export type DetectorOutputSource = "rc-raw" | "rectifier";
+
+/** Alignment of the Task D tracking error (`measured`: fitted to this render's post-chain output). */
+export interface DetectorAlignment {
+  /** Samples; post-chain output is read at `i + lagSamples` against the reference at `i`. */
+  lagSamples: number;
+  /** Least-squares gain applied to the reference (ratio). */
+  gain: number;
+  /** Mean of the aligned post-chain output over the fit window (amplitude). */
+  meanPost: number;
+  /** Mean of the reference after the chain over the fit window (amplitude). */
+  meanReference: number;
+}
+
 /** Canonical result published for one commit-triggered render (design.md DSP_Data_Interface). */
 export interface RenderResult {
   renderGeneration: number;
@@ -113,19 +134,85 @@ export interface RenderResult {
    * without the separated branches.
    */
   snrDb: TaggedSeries<number> | null;
+  /**
+   * Story-progression Phase 2 (task 13.1). dB, `20*log10((post/pre) / (post/pre at perfect tuning))` of the
+   * tuned station's CARRIER level across the RF_Filter of this render, against the same setting's filter
+   * centred on the carrier (dial 1080 for Station A, 1090 for Station B). `0` = as good as perfect tuning;
+   * more negative = more carrier lost. Not clamped, not assumed monotonic: it can read a few hundredths of a
+   * dB above 0 where the filter's passband peak is not exactly at the carrier. `measured`, unit "dB", axis
+   * `null` (computed from `rf` and `taps.bpf` of this render). `null` off-band, in Service_Mode, and when a
+   * level is not positive and finite. Independent of `signalStrengthDb` (antenna gain), which is unchanged.
+   */
+  carrierLossDb: TaggedSeries<number> | null;
+  /**
+   * Story-progression Phase 2 (task 13.1). Game_Dial kHz, signed: the dial value minus the centre of the
+   * nearest station window (1080 for Station A, 1090 for Station B; the guard 1085 counts to A). Positive =
+   * dial above the station. Derived from the dial-to-carrier mapping, not from a render, so it is
+   * `illustrative` (the only non-render tag), unit "dial kHz", axis `null`; the on-band measured offset is
+   * `tuningOffsetDialKhz`. Present off-band too; `null` in Service_Mode (the dial is ignored) and for a
+   * non-finite dial. Scaled Hz = `dialKhzToScaledHz(data)`.
+   */
+  tuningErrorDialKhz: TaggedSeries<number> | null;
   /** Scaled Hz: measured carrier peak minus `bpfCenterHz` (Req 4.14). */
   tuningOffsetHz: TaggedSeries<number>;
-  /** Game_Dial kHz: `tuningOffsetHz / 400`. */
+  /**
+   * Game_Dial kHz: `tuningOffsetHz / 400`.
+   *
+   * Direction hint note (task 13.2, Req 13.8), for UI wording. The two fields have OPPOSITE signs:
+   * - `tuningOffsetDialKhz` = station carrier minus filter centre. Positive = dial BELOW the station, so say
+   *   "turn the dial up"; negative = dial above, "turn down" (dial 1082 reads about -2, dial 700 reads +5).
+   * - `tuningErrorDialKhz` = dial minus station centre. Positive = dial ABOVE the station, so say
+   *   "turn the dial down"; negative = "turn up".
+   * - `carrierLossDb` gives magnitude only (<= 0), never direction.
+   * - When `carrierLossResolution(setting).data.carrierLossFlat` is true (WIDE), show the offset, not the
+   *   meter loss.
+   * - Guard dial 1085 and other off-band dials: tell the player to search; no direction claim unless the
+   *   mapping-derived `tuningErrorDialKhz` is shown as illustrative (the guard counts to Station A: +5).
+   */
   tuningOffsetDialKhz: TaggedSeries<number>;
   rfInputSpectrum: TaggedSeries<Spectrum>;
   rfFilteredSpectrum: TaggedSeries<Spectrum>;
+  /**
+   * Designed RF_Filter response of this snapshot (`sosResponse` of the same coefficients the render ran
+   * with). Tag `analytic`, not `measured`: it is not read from a render output.
+   */
   filterResponse: TaggedSeries<FilterResponse>;
+  /**
+   * Task 13.4 (Req 13.14). Centre of the RF_Filter that THIS render used, scaled Hz (not dial kHz; the dial
+   * reading is `tuningKhz` in the state). Normally the dial's mapped centre (`state.bpfCenterHz`); in
+   * Service_Mode it is the Station A centre (8000 scaled Hz) whatever the dial says, because the service
+   * test signal ignores the dial. Same centre as `filterResponse`. Tag `analytic` (designed filter centre,
+   * not read from a render output), unit "scaled Hz", axis `null`. Always present.
+   */
+  rfFilterCentreHz: TaggedSeries<number>;
   amWaveform: TaggedSeries<{ samples: Float32Array; startSample: number; sampleRate: 48000 }>;
   referenceEnvelope: TaggedSeries<Float32Array>;
-  /** RAW detector output: shown only. */
+  /**
+   * RAW detector output: shown only, `measured`. WHAT it is depends on the detector that ran, see
+   * `detectorOutputSource`: `"rc-raw"` = the RC_Detector output (carrier ripple visible, the trace Task D's
+   * time constant shapes); `"rectifier"` = the Milestone 1 full-wave rectifier tap `|x|` (ideal mode, no RC,
+   * no time constant). Label it by `detectorOutputSource`, never call the rectifier trace "RC".
+   */
   detectorOutput: TaggedSeries<Float32Array>;
-  /** Output after the Detector_Chain: the judged trace. */
+  /** Task 13.3 (Req 13.15): which detector produced `detectorOutput`. `rc-raw` iff `detectorMode === "rc"`. */
+  detectorOutputSource: DetectorOutputSource;
+  /**
+   * Output after the Detector_Chain: the judged trace, `measured`. Task D is judged on this trace (after the
+   * fixed post-detector filter). Ripple alone never fails Task D (steering rule 9): `rippleRaw` is display only.
+   */
   postChainOutput: TaggedSeries<Float32Array>;
+  /**
+   * Task 13.3 (Req 13.9, 13.11). `null` in ideal mode, off-band and when no honest fit exists. The
+   * Reference_Envelope after the RF_Filter's envelope response and the same Detector_Chain, placed with the
+   * lag, gain and means of `trackingErrorPost` (`detectorAlignment`). Window: samples 4800..9599, indexed by
+   * reference time. Tag `analytic` (source and filter math, not read from the render); its lag, gain and
+   * means are fitted to the measured `postChainOutput`, and are published in `detectorAlignment`. To overlay:
+   * draw `data[k]` at the time of `postChainOutput` sample `k + lagSamples`. Unit "amplitude", time axis.
+   * `referenceEnvelope` stays the unfiltered theoretical illustration (`illustrative`).
+   */
+  detectorReference: TaggedSeries<Float32Array> | null;
+  /** Task 13.3. The alignment `trackingErrorPost` used; `null` exactly when `detectorReference` is `null`. */
+  detectorAlignment: TaggedSeries<DetectorAlignment> | null;
   /**
    * Task 13.4. `null` while `detectorMode === "ideal"`. In `"rc"` mode it is filled from the render
    * (`measured`, unit "ratio", axis `null`), except `null` off-band (no reference envelope) and when
@@ -144,7 +231,10 @@ export interface RenderResult {
 
 /**
  * Task 14.3 (Req 11.6, 11.10): the audio before and after the Audio_LPF of the same render window.
- * Frequencies are post-detector audio Hz, not scaled RF. All members `measured`.
+ * Frequencies are post-detector audio Hz, not scaled RF. Waveforms and spectra are `measured` (render taps);
+ * `response` is `analytic` (designed Audio_LPF, task 13.4). All axes are `null` where scalar, otherwise audio
+ * Hz (spectra, response) or time (waveforms). Spectra are dBFS, Hann FFT of samples 4800..21183; the response
+ * is dB on a 5 Hz grid, 0 to 24000 Hz.
  */
 export interface AudioFilterView {
   /** Audio_LPF cutoff that was applied, Hz. */

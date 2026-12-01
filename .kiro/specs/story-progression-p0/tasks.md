@@ -194,25 +194,34 @@ Rules for every task:
 
 - [ ] 13. Phase 2: Receiver Core measurements
   - Starts only after the Phase 1 checkpoint is verified; refine before starting.
-  - [ ] 13.1 `carrierLossDb` from real pre-filter and post-filter carrier levels
+  - [x] 13.1 `carrierLossDb` from real pre-filter and post-filter carrier levels
     - Against a perfect-tuning reference for the same bandwidth; document sign and unit; measure per 1 kHz dial position for WIDE, MED, NARROW and both windows; do not assume monotonic; keep `signalStrengthDb` unchanged; no fake spectrum or signal strength.
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.7, 13.21_
-  - [ ] 13.2 WIDE flatness reporting and tuning-offset direction hint note
+    - Implemented (lean scope); tests unrun until developer verification
+  - [x] 13.2 WIDE flatness reporting and tuning-offset direction hint note
     - _Requirements: 13.6, 13.8_
-  - [ ] 13.3 Detector data
+    - Implemented (lean scope); tests unrun until developer verification
+  - [x] 13.3 Detector data
     - `detectorReference` consistent with the `trackingErrorPost` alignment and gain; keep RC raw, post-chain and `rippleRaw`; tag each datum `measured`, `analytic` or `illustrative`; ripple alone never fails Task D; fix the RC raw against the Rectifier label.
     - _Requirements: 13.9, 13.10, 13.11, 13.12, 13.15_
-  - [ ] 13.4 Audio_LPF data and Service Mode centre
+    - Implemented (lean scope); tests unrun until developer verification
+  - [x] 13.4 Audio_LPF data and Service Mode centre
     - Pre-filter and post-filter spectrum, response and `cutoffHz` confirmed for Codex; fix the Service Mode effective filter centre against its label.
     - _Requirements: 13.13, 13.14_
-  - [ ] 13.5 Direction hints from formal reason keys and metrics
+    - Implemented (lean scope); tests unrun until developer verification
+  - [-] 13.5 Direction hints from formal reason keys and metrics
     - Return "no clear direction" when unreliable.
     - _Requirements: 13.16, 13.17_
+    - Implemented (lean scope); tests unrun until developer verification
   - [ ] 13.6 Review-1 items
     - Off-band hint data, parked filter label data, Station Search cursor data, the wrong 14400 comment in `tuningMapper.ts`.
     - _Requirements: 13.19, 13.20_
+    - Deferred (lean release scope, developer decision)
   - [ ] 13.7 Per-position full-render tests and data-tag tests
     - _Requirements: 13.18_
+    - Deferred (lean release scope, developer decision)
+    - Exists: per-position `carrierLossDb` tests (`tests/unit/carrierLoss.test.ts`), and detector and audio tag tests (`detectorReference.test.ts`, `audioStage.test.ts`).
+    - Does not exist: full per-position render tests, and `dataTag.property.test.ts` coverage of the new series.
 
 - [ ] 14. Phase 3: contracts and handoff
   - Starts only after the Phase 1 checkpoint is verified (and Phase 2 where the wiring spec depends on it); refine before starting.

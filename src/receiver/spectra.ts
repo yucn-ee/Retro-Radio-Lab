@@ -11,8 +11,8 @@
  * `DIAL_HZ_PER_KHZ` and `dialKhzToScaledHz`).
  *
  * Tags: a series is `measured` only when it is computed from the render of the snapshot that
- * produced it. The analytic `filterResponse` is computed from the very coefficients that render ran
- * with. `referenceEnvelope` comes from the known synthesis parameters, not from the render output,
+ * produced it. The `filterResponse` is tagged `analytic`: it is the designed filter response, computed
+ * from the very coefficients that render ran with but not read from a render output. `referenceEnvelope` comes from the known synthesis parameters, not from the render output,
  * so it is `illustrative` (shown for comparison, it never feeds the detector).
  */
 import { assertFinite, StageError } from "../audio/offline";
@@ -35,6 +35,8 @@ import { computeSpeechFidelityMetrics } from "./taskEvaluators";
 import { audioLpfResponse } from "./audioLpf";
 import type {
   AudioFilterView,
+  DataTag,
+  DetectorAlignment,
   DetectorMetrics,
   FilterResponse,
   ReceptionMetrics,
@@ -46,6 +48,7 @@ import type {
 import type { RenderChainOutput } from "./renderPipeline";
 import type { ReceiverStateData } from "./state";
 import { STATION_WINDOWS, mapDialToScaled } from "./tuningMapper";
+import { carrierLossDbFromRender, tuningErrorDialKhz } from "./carrierLoss";
 
 /** FFT length: 48000 / 16384 = 2.93 Hz per bin (requirement: at most 5.86 Hz). */
 export const SPECTRUM_FFT_SIZE = 16384;
@@ -123,7 +126,7 @@ export function computeFilterResponse(state: Readonly<ReceiverStateData>): Tagge
   assertFiniteF64("filterResponse", magDb);
   return {
     data: { freqHz, magDb },
-    tag: "measured",
+    tag: "analytic",
     unit: "dB",
     axis: SIMULATED_RF_AXIS,
   };
@@ -162,7 +165,7 @@ export function findSpectrumPeak(spectrum: Spectrum, centreHz: number, halfWidth
   return { freqHz: freqHz[best] + delta * binHz, dbfs: 20 * Math.log10(y0 / kernel) };
 }
 
-function tagged<T>(data: T, tag: "measured" | "illustrative", unit: string, axis: SeriesAxis | null): TaggedSeries<T> {
+function tagged<T>(data: T, tag: DataTag, unit: string, axis: SeriesAxis | null): TaggedSeries<T> {
   return { data, tag, unit, axis };
 }
 
@@ -305,7 +308,8 @@ function audioFilterViewOf(out: RenderChainOutput, metrics: ReceptionMetrics): A
     postWaveform: tagged(windowOf("audioPostWaveform", a.post), "measured", "amplitude", TIME_AXIS),
     preSpectrum: tagged(computeSpectrum(a.pre, "audioPreSpectrum"), "measured", "dBFS", AUDIO_FREQ_AXIS),
     postSpectrum: tagged(computeSpectrum(a.post, "audioPostSpectrum"), "measured", "dBFS", AUDIO_FREQ_AXIS),
-    response: tagged({ freqHz: resp.freqHz, magDb: resp.magDb }, "measured", "dB", AUDIO_FREQ_AXIS),
+    // Task 13.4: the response comes from the filter design, not from a render tap.
+    response: tagged({ freqHz: resp.freqHz, magDb: resp.magDb }, "analytic", "dB", AUDIO_FREQ_AXIS),
   };
 }
 
@@ -332,6 +336,7 @@ export function assembleRenderResult(
   let offsetHz: TaggedSeries<number>;
   let signalStrength: TaggedSeries<number> | null = null;
   let snr: TaggedSeries<number> | null = null;
+  let carrierLoss: TaggedSeries<number> | null = null;
   let metrics: ReceptionMetrics = emptyReceptionMetrics();
   if (isService) {
     // Service_Mode (task 13.4): only the Service_Test_Signal. The filter that ran sits at the Station A
@@ -356,6 +361,9 @@ export function assembleRenderResult(
     if (!Number.isFinite(strengthDb)) throw new StageError("signalStrength", undefined, "non-finite signal strength");
     signalStrength = tagged(strengthDb, "measured", "dB", null);
     snr = measureSnrOf(out);
+    // Task 13.1: carrier level through the RF_Filter of this render against perfect tuning of the same setting.
+    const loss = carrierLossDbFromRender(out.rf, out.taps.bpf, nominal, state.rfBandwidthSetting);
+    if (loss !== null) carrierLoss = tagged(loss, "measured", "dB", null);
     metrics = measureReceptionMetrics(out, mapping.stationId, snr === null ? null : snr.data);
     // Task 15.1: Speech_Fidelity metrics against the perfect-tuning reference render of the same setting.
     const fid = computeSpeechFidelityMetrics(
@@ -371,6 +379,8 @@ export function assembleRenderResult(
     offsetHz = tagged(nearest.carrierHz - mapping.centreHz, "illustrative", "scaled Hz", null);
   }
   if (!Number.isFinite(offsetHz.data)) throw new StageError("tuningOffset", undefined, "non-finite offset");
+  // Task 13.1: derived from the mapping (not a render), so `illustrative`; null in Service_Mode (dial ignored).
+  const dialError = isService ? null : tuningErrorDialKhz(state.tuningKhz);
   const offsetKhz = tagged(scaledHzToDialKhz(offsetHz.data), offsetHz.tag, "dial kHz", null);
 
   const amWaveform = windowOf("amWaveform", out.taps.bpf);
@@ -383,6 +393,19 @@ export function assembleRenderResult(
         mapping.onBand ? mapping.stationId : null,
         out.plan.kind === "stations" ? out.plan.antennaGains[out.plan.stationId] : 1,
       );
+  const refFit = out.rc ? out.rc.reference : null;
+  const detectorReference: TaggedSeries<Float32Array> | null = refFit
+    ? tagged(refFit.curve, "analytic", "amplitude", TIME_AXIS)
+    : null;
+  const detectorAlignment: TaggedSeries<DetectorAlignment> | null = refFit
+    ? tagged(
+        { lagSamples: refFit.lagSamples, gain: refFit.gain, meanPost: refFit.meanPost, meanReference: refFit.meanReference },
+        "measured",
+        "mixed (samples, ratio, amplitude)",
+        null,
+      )
+    : null;
+  if (detectorReference) assertFinite("detectorReference", detectorReference.data);
   const detectorMetrics: TaggedSeries<DetectorMetrics> | null =
     out.rc && out.rc.metrics ? tagged(out.rc.metrics, "measured", "ratio", null) : null;
   // The filter that actually ran (Service_Mode: Station A centre; otherwise the state's own).
@@ -396,11 +419,15 @@ export function assembleRenderResult(
     stale: false,
     signalStrengthDb: signalStrength,
     snrDb: snr,
+    carrierLossDb: carrierLoss,
+    tuningErrorDialKhz: dialError === null ? null : tagged(dialError, "illustrative", "dial kHz", null),
     tuningOffsetHz: offsetHz,
     tuningOffsetDialKhz: offsetKhz,
     rfInputSpectrum: tagged(rfInput, "measured", "dBFS", SIMULATED_RF_AXIS),
     rfFilteredSpectrum: tagged(rfFiltered, "measured", "dBFS", SIMULATED_RF_AXIS),
     filterResponse: computeFilterResponse(filterState),
+    // Task 13.4: the centre of the filter that ran (Service_Mode: Station A), never the live dial's centre.
+    rfFilterCentreHz: tagged(filterState.bpfCenterHz, "analytic", "scaled Hz", null),
     amWaveform: tagged(
       { samples: amWaveform, startSample: WAVEFORM_START_SAMPLE, sampleRate: 48000 },
       "measured",
@@ -409,7 +436,10 @@ export function assembleRenderResult(
     ),
     referenceEnvelope: tagged(reference, "illustrative", "amplitude", TIME_AXIS),
     detectorOutput: tagged(detectorOut, "measured", "amplitude", TIME_AXIS),
+    detectorOutputSource: out.rc ? "rc-raw" : "rectifier",
     postChainOutput: tagged(postChain, "measured", "amplitude", TIME_AXIS),
+    detectorReference,
+    detectorAlignment,
     detectorMetrics,
     receptionMetrics: tagged(metrics, "measured", "dB", null),
     audioFilter,

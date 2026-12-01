@@ -433,7 +433,7 @@ Units, lengths and rates:
 - Time-domain arrays: 48000 samples per second. The window length is chosen by the render and is not fixed by this contract; read `samples.length`. Preview renders target 1 s or less (provisional; Chrome measurement pending), inside the 1-5 s range validated in Milestone 1.
 - `amWaveform`, `referenceEnvelope`, `detectorOutput`, `postChainOutput` come from the same render window and the same state snapshot. All fields of one `RenderResult` come from one render.
 - If a spectrum or response contains NaN or Infinity, the render fails (see below); the UI never receives such an array. An exact-zero spectrum bin (-Infinity dBFS) is held at the floor, `-160` dBFS (`SPECTRUM_FLOOR_DBFS`).
-- **Tags as shipped (P0, task 8.1).** `measured`: both spectra, `filterResponse` (analytic, from the coefficients the render ran with; `computeFilterResponse(state)` gives the same series without a render), `amWaveform` (the RF_Filter output, 4800 samples from sample 4800), `detectorOutput` (raw rectifier tap), `postChainOutput` (Milestone 1 Detector_Chain output), `audioOutput`, and `tuningOffsetHz` / `tuningOffsetDialKhz` **on-band**. `illustrative`: `referenceEnvelope` (computed from the known synthesis parameters, not from the render; all zeros off-band) and `tuningOffset*` **off-band** (no carrier peak exists in a noise-only render, so the field holds the plan offset between the nearest station's carrier and the held filter centre; check `tag` before using it as a measurement). `receptionMetrics` is present with every member `null`.
+- **Tags as shipped (P0, task 8.1).** `measured`: both spectra, `amWaveform` (the RF_Filter output, 4800 samples from sample 4800), `detectorOutput` (raw rectifier tap), `postChainOutput` (Milestone 1 Detector_Chain output), `audioOutput`, and `tuningOffsetHz` / `tuningOffsetDialKhz` **on-band**. `illustrative`: `referenceEnvelope` (computed from the known synthesis parameters, not from the render; all zeros off-band) and `tuningOffset*` **off-band** (no carrier peak exists in a noise-only render, so the field holds the plan offset between the nearest station's carrier and the held filter centre; check `tag` before using it as a measurement). `receptionMetrics` is present with every member `null`.
 - Spectrum and waveform windows start at sample 4800 (after the 100 ms settling region). Spectra are 16384-point Hann FFTs (8193 bins, 2.93 Hz); axis `{ label: "Simulated RF (scaled Hz)", unit: "scaled Hz" }`. Time series use axis `{ label: "Time", unit: "s" }`. `src/receiver` also exports `DIAL_HZ_PER_KHZ` (400), `dialKhzToScaledHz`, `scaledHzToDialKhz`, `mapDialToScaled` and `findSpectrumPeak` (Hann-interpolated line peak, for example the carrier).
 - `publishRenderResult(state, generation)` rejects with `RangeError` when `power` is false (no render, no audio) and with `StageError` (field `stage`) on NaN or Infinity in an exported array.
 
@@ -527,7 +527,7 @@ Everything below is exported from `src/receiver/index.ts` and matches the code. 
 | `tuningOffsetDialKhz` | `tuningOffsetHz / 400`, same tag as `tuningOffsetHz` | `"dial kHz"`, axis `null` |
 | off-band `tuningOffset*` | developer-approved: the plan offset between the nearest station's carrier and the held filter centre (no carrier peak exists in a noise-only render) | **`illustrative`**; check `tag` before treating it as a measurement |
 | `rfInputSpectrum`, `rfFilteredSpectrum` | 16384-point Hann FFT from sample 4800 (8193 bins) | `measured`, `"dBFS"`, `SIMULATED_RF_AXIS` |
-| `filterResponse` | analytic, 5 Hz grid (4801 points), from the coefficients the render used | `measured`, `"dB"`, `SIMULATED_RF_AXIS` |
+| `filterResponse` | analytic, 5 Hz grid (4801 points), from the coefficients the render used | **`analytic`** (retagged from `measured` in the Phase 2 review), `"dB"`, `SIMULATED_RF_AXIS` |
 | `amWaveform` | `{ samples (RF_Filter output, 4800 samples from sample 4800), startSample: 4800, sampleRate: 48000 }` | `measured`, `"amplitude"`, `TIME_AXIS` |
 | `referenceEnvelope` | theoretical envelope computed from the known modulator (never from the render, never read by the detector); all zeros off-band | **`illustrative`**, `"amplitude"`, `TIME_AXIS`. Describe it to players as a theoretical envelope, not a measurement. |
 | `detectorOutput`, `postChainOutput` | raw rectifier tap, and the M1 Detector_Chain output (4800 samples each, same window) | `measured`, `"amplitude"`, `TIME_AXIS` |
@@ -585,6 +585,62 @@ Exports: `CUE_SOURCE_LABELS` (`"AM pipeline render"`, `"pre-generated DSP output
 13. Cues (`cues.ts`) and the `createCueController` playback controller are shipped, with the source labels above.
 14. Still not shipped: `onTaskResults`, `TaskId`, `TaskResults`, evaluators, RC detector, Audio_LPF, final broadcast (`prepareFinalBroadcast`). See the P1 table above.
 15. Task 12.3 (additive, no type or tag changed): `antennaAngleDeg` now changes the render. On-band, Station A is scaled by `antennaGain(angle, 30)` and Station B by `antennaGain(angle, 70)` before the sum, the seeded Noise_Source (sigma 0.022, angle independent) is added, and `signalStrengthDb`, `snrDb`, `receptionMetrics.dirDb/qualityDb/whistleLevelDb` become `measured` numbers. They stay `null` off-band (no carrier, no target signal), so check `=== null`. `planRender`'s on-band plan gains `antennaGains` and `noise`; `RenderChainOutput` gains the optional `rfTarget` and `rfNoise`; new export `applySosFloat64`. `referenceEnvelope` scales with the tuned station's antenna gain (still `illustrative`). On-band renders now include one extra synthesis (the tuned station alone) and noise, so the on-band render is somewhat slower than the P0 figure (browser timing pending). A UI that showed 0 dB or "no noise" for on-band renders must read the new fields.
+
+### 5c. Phase 2 measurements (story-progression-p0, lean scope)
+
+Spec: `.kiro/specs/story-progression-p0/` task 13.1 to 13.5. Source: `src/receiver/carrierLoss.ts`, `calibrationHints.ts`, `dataInterface.ts`, `spectra.ts`, `detectorStage.ts`, all exported from `src/receiver/index.ts`. This section is additive: it records what the code does. **Nothing here is verified until the developer runs typecheck, tests and build, and nothing is wired or checked in a browser.** No threshold, evaluator, reason key, DSP algorithm, frequency mapping or PASS rule changed. Tasks 13.6 and 13.7 are deferred (lean release scope).
+
+**Data tag.** `DataTag` is now `"measured" | "analytic" | "illustrative"`. `analytic` means computed from the known source and the filter or detector math, not read from a render output. It is never a measurement. It is used by `detectorReference`, `rfFilterCentreHz` and `audioFilter.response`.
+
+**New or changed `RenderResult` fields** (all required keys on the type; add them to any typed `RenderResult` literal):
+
+| Name | Type | Unit | Sign | Tag | Source | Null cases |
+|---|---|---|---|---|---|---|
+| `carrierLossDb` | `TaggedSeries<number> \| null` | dB, axis `null` | 0 = as good as perfect tuning of the same bandwidth setting; negative = carrier lost. Not clamped: it can read slightly above 0 (the unit test tolerance is +0.25 dB). Not assumed monotonic in the dial. | measured | `20*log10((post/pre) / perfectTuningCarrierGain(setting, carrierHz))`. `pre` and `post` are Hann-windowed single-bin carrier levels (16384 samples from sample 4800) of the render's RF input (`out.rf`) and RF_Filter output (`out.taps.bpf`). The reference is a pure carrier through the same setting's filter centred on that carrier (`bpfSosForSetting`, so the effective-bandwidth clamp applies). | `null` off-band, in Service_Mode, and when a level or the reference gain is not positive and finite. Never 0 as a placeholder. `signalStrengthDb` is unchanged. |
+| `tuningErrorDialKhz` | `TaggedSeries<number> \| null` | dial kHz, axis `null` | Dial minus the centre of the nearest station window (1080 or 1090). Positive = dial above the station. | illustrative (derived from the mapping, not from a render) | `tuningErrorDialKhz(dialKhz)` in `carrierLoss.ts`. The guard 1085 and below count to Station A, above to Station B. | Present off-band (guard 1085 reads +5, Station A). `null` in Service_Mode (the dial is ignored) and for a non-finite dial. |
+| `detectorReference` | `TaggedSeries<Float32Array> \| null` | amplitude, time axis | n/a | analytic | The Reference_Envelope after the RF_Filter's envelope response and the Detector_Chain, placed with the lag, gain and means of the `trackingErrorPost` fit (`computeDetectorReference`, `judgedTrackingFit`). Window samples 4800..9599, indexed by reference time. To overlay, draw `data[k]` at the time of `postChainOutput` sample `k + lagSamples`. | `null` in ideal mode, off-band, and when no honest fit exists (non-finite numbers). |
+| `detectorAlignment` | `TaggedSeries<{lagSamples, gain, meanPost, meanReference}> \| null` | axis `null` | `lagSamples`: post-chain output is read at `i + lagSamples` against the reference at `i`. | measured (fitted to this render's post-chain output) | The same fit that produced `trackingErrorPost`. | `null` exactly when `detectorReference` is `null`. |
+| `detectorOutputSource` | `"rc-raw" \| "rectifier"` | n/a | n/a | n/a (label) | `"rc-raw"` iff the render ran the RC detector (`detectorMode === "rc"`); `"rectifier"` is the Milestone 1 rectifier tap. | Always present. |
+| `rfFilterCentreHz` | `TaggedSeries<number>` | scaled Hz, axis `null` | n/a | analytic (designed filter centre) | Centre of the RF_Filter this render used (`filterState.bpfCenterHz`). 8000 in Service_Mode whatever the dial says. Same centre as `filterResponse`. | Always present. |
+
+**Retag.** `audioFilter.response` changed from `measured` to `analytic` (the designed Audio_LPF magnitude, dB, 5 Hz grid, 0 to 24000 Hz, audio Hz axis). `filterResponse` (the RF response) is still tagged `measured` although it is computed analytically; this is an open item for the developer.
+
+**Audio spectrum fields to reuse (already existed, no new field).** `audioFilter.preSpectrum` and `audioFilter.postSpectrum` (measured, dBFS, Hann FFT of the same window as the other spectra, audio Hz axis), `audioFilter.response` (analytic, dB, audio Hz axis) and `audioFilter.cutoffHz` (the cutoff that was applied). `audioFilter` is `null` while `detectorMode === "ideal"`. Frequencies are post-detector audio Hz, not scaled RF.
+
+**New exports.**
+
+| Name | Returns | Tag, unit | Notes |
+|---|---|---|---|
+| `carrierLossResolution(setting)` | `TaggedSeries<{worstLossDb, carrierLossFlat}>` | illustrative, dB, axis `null` | Computed from the real filter responses (`rfFilterResponse` of `bpfSosForSetting`, clamp included) at the carrier of each window for every on-band dial position, not from a render. `worstLossDb` is the most negative loss. `carrierLossFlat` is `worstLossDb > -1` (threshold `CARRIER_LOSS_FLAT_THRESHOLD_DB = 1`). The code comment expects this for WIDE; the values are not run. |
+| `calibrationHint(task, input)` | `CalibrationHint {task, reasonKey, parameter, direction, basis, messageKey}` | n/a | Pure. `input` is `{reasonKey, status, result, state}`. `direction` is `"increase" \| "decrease" \| "none-clear"`; `basis` is `null` exactly when `none-clear`. `messageKey` is a stable key for localisation. It never carries a number or a target value. |
+| `CALIBRATION_HINT_RULES` | `ReadonlyMap<string, CalibrationHintRule>` | n/a | Every reason key the hints know, with its rule. |
+| `TUNING_OFFSET_DEAD_BAND_DIAL_KHZ` | `0.25` | dial kHz | A measured on-band offset smaller than this gives no direction (`calibrationHint.B.onStation`). |
+
+**Tuning direction.**
+- The two fields have opposite signs. `tuningOffsetDialKhz` = station carrier minus filter centre: positive means the dial is below the station (turn up), negative means above (turn down); dial 1082 reads about -2, dial 700 reads +5. `tuningErrorDialKhz` = dial minus station centre: positive means the dial is above the station (turn down), negative means below (turn up).
+- `carrierLossDb` gives magnitude only. Do not infer a direction from it.
+- When `carrierLossResolution(setting).data.carrierLossFlat` is true, show the offset, not the meter loss.
+- Off-band dials and the guard 1085 mean "search". A direction may then come only from `tuningErrorDialKhz`, shown as illustrative.
+
+**Hint rules.** PASS gives `none-clear` / `calibrationHint.hold`. A `*.confirming` key gives `none-clear` / `calibrationHint.confirming`. A `null` result gives `calibrationHint.noResult`, a `stale` result `calibrationHint.stale`, and an unknown key or a key of another task `calibrationHint.unknownReason`, all `none-clear`. A direction needs the reason key and a measured cross-check that the other side is fine, and a control that can still move that way; otherwise the hint is `none-clear` with the task's neutral message.
+
+| Reason key | Parameter | Direction | Basis | Cross-check before a direction is returned |
+|---|---|---|---|---|
+| `taskB.levelLoss`, `taskB.fidelityLoss` | `tuningKhz` | by `tuningOffsetDialKhz` sign (positive, dial below the station: increase; negative, dial above: decrease) | measured | Service_Mode off, dial on-band, `tuningOffsetDialKhz` measured and finite, `abs(offset) >= 0.25` |
+| `taskC.interference` | `rfBandwidthSetting` | decrease (narrower), only at WIDE; MEDIUM and NARROW give `none-clear` / `calibrationHint.C.adjust` | reasonKey | measured `fidelity1700Db >= TASK_C.fidelity1700MinDb`; setting is WIDE |
+| `taskC.fidelityLoss` | `rfBandwidthSetting` | increase (wider), only at NARROW; MEDIUM and WIDE give `none-clear` / `calibrationHint.C.adjust` | reasonKey | measured `dirDb >= TASK_C.dirMinDb`; setting is NARROW |
+| `taskD.tooSmallWeak` | `detectorTauUs` | increase | reasonKey | measured `trackingErrorPost <= TASK_D.serviceTeMax`; tau below its maximum |
+| `taskD.tooLargeClipping` | `detectorTauUs` | decrease | reasonKey | measured `efficiency >= TASK_D.etaMin`; tau above its minimum |
+| `taskE.tooMuchHiss` | `audioLpfCutoffHz` | decrease | reasonKey | measured voice losses (1000 and 1700 Hz) not above `TASK_E.voiceLossMaxDb`; cutoff above its minimum |
+| `taskE.tooDull` | `audioLpfCutoffHz` | increase | reasonKey | measured `hissReductionDb >= TASK_E.hissReductionMinDb`; cutoff below its maximum |
+
+`none-clear` by setting: `taskC.interference` and `taskC.fidelityLoss` at MEDIUM (the side is unclear; this stops hints sending the player between WIDE and NARROW).
+
+Always `none-clear` (they never carry a direction): `taskB.unavailable`, `taskB.offStation` (search message), `taskC.unavailable`, `taskC.offStation`, `taskD.broadcastDistorted` (side unknown), `taskD.broadcastUnavailable`, `taskD.unavailable`, `taskD.notServiceMode`, `taskE.broadcastDistorted` (side unknown), `taskE.unavailable`, `taskE.notRcMode`, `taskE.offStation`, `task<B|C|D|E>.powerOff`, `task<B|C|D|E>.confirming`. The `mapping` basis exists in the type but no rule uses it. The Task B hint reads only measured data (`tuningOffsetDialKhz` with tag `measured`), so an off-band offset (tagged illustrative) never gives a direction.
+
+**Ripple is display only.** `rippleRaw` and `trackingErrorRaw` are shown, never read by a hint, and never a Task D failure or a direction (steering rule 9). Task D is judged on `postChainOutput` against the reference after the same chain.
+
+**What did not change.** No threshold, evaluator, reason key, DSP algorithm, frequency mapping or PASS rule changed in Phase 2. **Unverified:** typecheck, tests and build have not been run for these changes, no numeric value in this section was measured, and no browser check was made.
 
 ## 6. Mock-free stubs for parallel development
 

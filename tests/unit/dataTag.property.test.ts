@@ -50,7 +50,7 @@ const nullableKeys = (onBand: boolean): Set<string> =>
  * and Task 15.1 (Speech_Fidelity). The Task 14.3 members need an rc-mode render and stay null here.
  */
 const ON_BAND_METRICS = ["dirDb", "qualityDb", "whistleLevelDb", "levelLossDb1000", "fidelity1700Db", "fidelityDeltaDb"];
-const TAGS = new Set(["measured", "illustrative"]);
+const TAGS = new Set(["measured", "illustrative", "analytic"]);
 
 const stationsCache = new Map<string, Float32Array>();
 function stationRf(only?: "A" | "B"): Float32Array {
@@ -202,10 +202,11 @@ function property16(assemble: Assembler) {
     expect(r.tuningOffsetHz.tag).toBe(onBandTag);
     expect(r.tuningOffsetDialKhz.tag).toBe(onBandTag);
     expect(r.referenceEnvelope.tag).toBe("illustrative");
-    for (const s of [r.rfInputSpectrum, r.rfFilteredSpectrum, r.filterResponse, r.amWaveform, r.detectorOutput,
+    for (const s of [r.rfInputSpectrum, r.rfFilteredSpectrum, r.amWaveform, r.detectorOutput,
       r.postChainOutput, r.receptionMetrics, r.audioOutput]) {
       expect(s.tag).toBe("measured");
     }
+    expect(r.filterResponse.tag).toBe("analytic");
 
     // Traceability of `measured` fields to this snapshot.
     const expectedResp = sosResponse(bpfSosFor(state), FS, r.filterResponse.data.freqHz).magDb;

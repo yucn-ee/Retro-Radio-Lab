@@ -21,7 +21,13 @@ import { ANALYSIS_WINDOW_END, ANALYSIS_WINDOW_START, FS } from "../config/freque
 import { sosResponse, type Sos } from "../dsp/sos";
 import type { DetectorMetrics } from "./dataInterface";
 import { audioLpfSos } from "./audioLpf";
-import { alignedTrackingError, detectorEfficiency, rawRippleRatio } from "./detectorMetrics";
+import {
+  alignedReferenceCurve,
+  alignedTrackingError,
+  detectorEfficiency,
+  rawRippleRatio,
+  type AlignedTrackingResult,
+} from "./detectorMetrics";
 import { applySosFloat64 } from "./snr";
 import { detectorChain, rcDetect } from "./rcDetector";
 import { SERVICE_SIGNAL, type BroadcastCheckClip } from "./serviceSignal";
@@ -179,6 +185,47 @@ export function broadcastCheck(
 }
 
 /**
+ * The ONE judged alignment of Task D (Req 13.9): the RC output after the Detector_Chain (`post`) against the
+ * Reference_Envelope after the same chain (`referencePost`), over the judged window 4800..28799. Both
+ * `trackingErrorPost` (`computeDetectorMetrics`) and `detectorReference` (`computeDetectorReference`) take
+ * their lag, gain and means from this call, so the curve that is drawn is the curve that is judged.
+ * Ripple is display only (steering rule 9): the raw `rippleRaw` never enters this fit or any Task D verdict.
+ */
+export function judgedTrackingFit(post: Float32Array, referencePost: Float32Array): AlignedTrackingResult {
+  return alignedTrackingError(post, referencePost, DETECTOR_WINDOW_START, DETECTOR_WINDOW_END);
+}
+
+/** Length of the exported `detectorReference` window (same 4800..9599 window as the other waveforms). */
+export const DETECTOR_CURVE_LENGTH = 4800;
+
+/** `detectorReference` curve plus the alignment that `trackingErrorPost` used. */
+export interface DetectorReferenceFit {
+  /** `meanPost + gain * (referencePost[k] - meanReference)` for k in 4800..9599, indexed by reference time. */
+  curve: Float32Array;
+  /** Post-chain output is read at `i + lagSamples` against the curve at `i` (0.1-sample grid, within +-8). */
+  lagSamples: number;
+  /** Least-squares gain of the post-chain output against the reference after the chain. */
+  gain: number;
+  meanPost: number;
+  meanReference: number;
+}
+
+/**
+ * Task 13.3 (Req 13.9): the reference curve Task D compares against, from `reference` (the
+ * RF_Filter-passed Reference_Envelope, `rfFilteredToneEnvelope`), passed through the Detector_Chain, then
+ * placed with the lag, gain and means of `judgedTrackingFit`. `null` when no honest fit exists (silent
+ * reference or output, non-finite numbers).
+ */
+export function computeDetectorReference(stage: RcStageResult, reference: Float32Array): DetectorReferenceFit | null {
+  const referencePost = detectorChain(reference);
+  const fit = judgedTrackingFit(stage.post, referencePost);
+  if (![fit.te, fit.lag, fit.gain, fit.meanY, fit.meanRef].every(Number.isFinite)) return null;
+  const curve = Float32Array.from(alignedReferenceCurve(referencePost, fit, DETECTOR_WINDOW_START, DETECTOR_CURVE_LENGTH));
+  for (let i = 0; i < curve.length; i++) if (!Number.isFinite(curve[i])) return null;
+  return { curve, lagSamples: fit.lag, gain: fit.gain, meanPost: fit.meanY, meanReference: fit.meanRef };
+}
+
+/**
  * Raw and judged detector metrics of one render, or `null` when no honest value exists: no
  * Broadcast_Check_Clip, a silent reference or output, or any non-finite number (never NaN, Infinity
  * or a sentinel 0). `raw`/`post` come from `runRcStage`; the window is 4800..28799.
@@ -205,7 +252,7 @@ export function computeDetectorMetrics(
     rippleRaw: rawRippleRatio(raw, spec.carrierHz, s, t),
     trackingErrorRaw: alignedTrackingError(raw, reference, s, t).te,
     efficiency: detectorEfficiency(raw, spec.carrierAmplitude, s, t),
-    trackingErrorPost: alignedTrackingError(post, detectorChain(reference), s, t).te,
+    trackingErrorPost: judgedTrackingFit(post, detectorChain(reference)).te,
     broadcastTrackingErrorPost: bc.trackingErrorPost,
     broadcastEfficiency: bc.efficiency,
     broadcastIncludesAudioLpf: audioLpfCutoffHz !== null,

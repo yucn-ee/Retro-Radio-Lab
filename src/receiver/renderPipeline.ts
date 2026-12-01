@@ -50,6 +50,8 @@ import { runAudioStage, type AudioStageResult } from "./audioStage";
 import {
   SERVICE_INPUT_SPEC,
   computeDetectorMetrics,
+  computeDetectorReference,
+  type DetectorReferenceFit,
   rfFilteredToneEnvelope,
   runRcStage,
   type ToneInputSpec,
@@ -184,6 +186,11 @@ export interface RcRenderOutput {
    * reference, or the Broadcast_Check_Clip is unavailable (`unavailableReason`).
    */
   metrics: DetectorMetrics | null;
+  /**
+   * Task 13.3: the reference curve of `trackingErrorPost` with its lag and gain, or `null` (off-band, silent
+   * reference or output). Independent of the Broadcast_Check_Clip.
+   */
+  reference: DetectorReferenceFit | null;
   /** `taskD.broadcastUnavailable` when the clip is missing, otherwise absent. */
   unavailableReason?: string;
   /** Task 14.3: hiss injection, normalisation and Audio_LPF of this render (pre and post audio, Task E metrics). */
@@ -280,7 +287,14 @@ export function completeRenderChain(
     const metrics = spec
       ? computeDetectorMetrics(stage, spec, tauUs, broadcastClip, rfSos, options.broadcastIncludesAudioLpf ? cutoffHz : null)
       : null;
-    rc = { tauUs, raw: stage.raw, post: stage.post, metrics, audio };
+    rc = {
+      tauUs,
+      raw: stage.raw,
+      post: stage.post,
+      metrics,
+      reference: reference ? computeDetectorReference(stage, reference) : null,
+      audio,
+    };
     if (spec && broadcastClip === null) rc.unavailableReason = BROADCAST_UNAVAILABLE_REASON;
   } else {
     normalized = normalizeDetectorOutput(taps.hpf, taps.sampleRate);

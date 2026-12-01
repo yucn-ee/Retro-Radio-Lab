@@ -1423,3 +1423,60 @@ Documentation only. No code, test, handoff or contract file was changed in this 
 
 ### Status
 Phase 1 (the receiver and story-director layer) has passed the developer's automated verification only. The game is not accepted or complete.
+
+## Phase 2 measurements, lean scope (story-progression-p0; date not recorded)
+
+Spec tasks 13.1 to 13.5. This entry is documentation only. **Nothing has been run: typecheck, tests and build were not executed for Phase 2, and nothing was checked in a browser. No pass is claimed.** The developer runs the checks.
+
+**Files added**
+- `src/receiver/carrierLoss.ts` (`carrierLossDb` helpers, `carrierLossResolution`, `tuningErrorDialKhz`)
+- `src/receiver/calibrationHints.ts` (`calibrationHint`, `CALIBRATION_HINT_RULES`, `TUNING_OFFSET_DEAD_BAND_DIAL_KHZ`)
+- `tests/unit/carrierLoss.test.ts`, `tests/unit/carrierLossResolution.test.ts`, `tests/unit/detectorReference.test.ts`, `tests/unit/calibrationHints.test.ts`
+
+**Files changed**
+- `src/receiver/dataInterface.ts` (`DataTag` gains `analytic`; new `RenderResult` fields `carrierLossDb`, `tuningErrorDialKhz`, `detectorReference`, `detectorAlignment`, `detectorOutputSource`, `rfFilterCentreHz`)
+- `src/receiver/spectra.ts`, `src/receiver/detectorStage.ts`, `src/receiver/index.ts`
+- `tests/unit/audioStage.test.ts` (`audioFilter.response` expected `analytic`)
+- Fixture keys in `tests/unit/serviceBench.test.ts` (the new required `RenderResult` fields)
+
+**Documents:** `docs/game-design/integration-contract.md` §5c, `docs/handoff.md` ("Codex wiring for Phase 2 measurements"), `.kiro/specs/story-progression-p0/tasks.md` (notes only, no checkbox changed).
+
+**Unchanged:** thresholds, evaluators, reason keys, DSP algorithms, frequency mapping and PASS rules.
+
+**Judgement calls for the developer to confirm**
+- The 0.25 dial-kHz dead band (`TUNING_OFFSET_DEAD_BAND_DIAL_KHZ`) below which Task B gives no direction.
+- `taskC.interference` maps to "narrower" (decrease), guarded by a measured `fidelity1700Db` cross-check and the setting not already narrow.
+- The 1 dB flatness threshold for `carrierLossFlat`.
+- The RF `filterResponse` is still tagged `measured` although it is computed analytically. Only `audioFilter.response`, `rfFilterCentreHz` and `detectorReference` were tagged `analytic`.
+
+**Deferred (lean release scope, developer decision)**
+- 13.6: off-band hint data, parked filter label data, Station Search cursor data, the wrong 14400 comment in `tuningMapper.ts`.
+- 13.7: full per-position render tests and `dataTag.property.test.ts` coverage of the new series. Only the per-position `carrierLossDb` tests and the detector and audio tag tests exist.
+
+### Phase 2 focused review
+
+**Nothing has been run for this review or its fixes: no typecheck, tests or build, and no browser check. No pass is claimed.**
+
+The RF & DSP Reviewer's first verdict was FAIL, with two MUST-FIX items. Both are now fixed in code and not yet run.
+
+- (a) RF `filterResponse` was tagged `measured`, although it comes from the filter design. It is now `analytic` in `src/receiver/spectra.ts`. Tests were updated: `dataTag.property.test.ts` (`TAGS` and the `filterResponse` assertion) and the `serviceBench.test.ts` fixture.
+- (b) The Task B hint direction was reversed. A positive `tuningOffsetDialKhz` (carrier minus filter centre) means the dial is below the station, so the hint is `increase`. `tuningErrorDialKhz` has the opposite sign. Fixed in `calibrationHints.ts`, in the doc comments in `dataInterface.ts` and `carrierLoss.ts`, in `integration-contract.md` and in `handoff.md`. A real-render regression test was added (dial 1082 gives decrease, 1078 gives increase).
+
+**Superseded:** the earlier line in this entry saying "The RF `filterResponse` is still tagged `measured`" no longer holds. `filterResponse` is `analytic`.
+
+**Remaining reviewer WARNINGs (open, not blocking)**
+- `carrierLossResolution` and `tuningErrorDialKhz` could be tagged `analytic`, and the comment saying there are "only two tags" is stale.
+- The +0.25 dB tolerance has no measured basis. Tighten it after the first run.
+- The float64 reference against the browser's float32 biquad is unverified.
+- The detector regression baseline is an inline copy, not git history.
+- The `detectorAlignment` unit string.
+- `calibrationHint` has no generation check. The caller must pass the render result of the same generation.
+- `taskC.interference` maps to "narrower", and `taskC.fidelityLoss` maps to "wider" at MEDIUM. Both may send the player into the other failure. **Resolved below (developer decision): MEDIUM now gives `none-clear`.**
+- Some context reason keys in the coverage test are hand-written.
+- `ALL_KEYS` in `dataTag.property.test.ts` and `spectra.test.ts` does not include the new fields.
+
+**Developer decisions on the remaining WARNINGs (task 13.5 follow-up)**
+- The developer accepted the 0.25 dial-kHz dead band (`TUNING_OFFSET_DEAD_BAND_DIAL_KHZ`) and the 1 dB `carrierLossFlat` threshold. No code change.
+- Task C at MEDIUM now gives `none-clear` / `calibrationHint.C.adjust` for both `taskC.interference` and `taskC.fidelityLoss`. A direction comes only from WIDE (narrower, with the fidelity cross-check passing) or NARROW (wider, with the DIR cross-check passing). Changed in `calibrationHints.ts`, `tests/unit/calibrationHints.test.ts`, `integration-contract.md` §5c and `handoff.md`. `CALIBRATION_HINT_RULES` is unchanged: its `nominal` direction per key is still the documented direction, and the setting restriction is documented in the module comment.
+- The other WARNINGs above stay open. Tasks 13.6 and 13.7 stay deferred.
+- Nothing has been run for this change: no typecheck, tests or build.
