@@ -1,3 +1,4 @@
+import { drawStationSearch } from "./station-search";
 import { assetLayout } from "./asset-layout";
 import type { Axis, MeasurementFrame } from "./measurements";
 
@@ -49,6 +50,10 @@ export function mountScope(canvas: HTMLCanvasElement) {
     const { xAxis, yAxis, traces, rf, stations } = frame;
     const { narrowCssPx, wideCssPx, breakpointCssPx } = assetLayout.scopeAxisFont;
     const fontSize = width < breakpointCssPx ? narrowCssPx : wideCssPx;
+    if (frame.searchDialKhz !== undefined) {
+      drawStationSearch(context, frame, width, height, fontSize);
+      return;
+    }
     context.font = `${fontSize}px ui-monospace, monospace`;
     context.textBaseline = "middle";
     const yTicks = stations ? [] : ticks(yAxis);

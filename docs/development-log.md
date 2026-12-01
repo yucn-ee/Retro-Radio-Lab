@@ -1480,3 +1480,33 @@ The RF & DSP Reviewer's first verdict was FAIL, with two MUST-FIX items. Both ar
 - Task C at MEDIUM now gives `none-clear` / `calibrationHint.C.adjust` for both `taskC.interference` and `taskC.fidelityLoss`. A direction comes only from WIDE (narrower, with the fidelity cross-check passing) or NARROW (wider, with the DIR cross-check passing). Changed in `calibrationHints.ts`, `tests/unit/calibrationHints.test.ts`, `integration-contract.md` §5c and `handoff.md`. `CALIBRATION_HINT_RULES` is unchanged: its `nominal` direction per key is still the documented direction, and the setting restriction is documented in the module comment.
 - The other WARNINGs above stay open. Tasks 13.6 and 13.7 stay deferred.
 - Nothing has been run for this change: no typecheck, tests or build.
+
+## 2026-11-30 — Independent P0 player experience polish
+
+Created `codex/player-experience-polish` from pinned playable MVP `78fdc9b`. Tuning now has
+reduced relative angular sensitivity, a Fine/Shift option, 1 kHz wheel/vernier and 10 kHz
+keyboard coarse steps; 600–1600 mapping/resolution and physical stops are unchanged.
+Artwork follows the actual selected 1 kHz state. The Station Search guide adds a live
+cursor, frequency, complete-band strip and 60 kHz detail lens without creating FFT data.
+Published RF plots label off-station Noise only / parked filter and Updating/prior.
+
+Storm uses a fixed top-layer 16:9 reader rather than a block below the workbench. Return
+to controls/Escape tucks it away without resolving the formal cutscene; the existing
+illustration action reopens it at its current caption. Continue/Skip and delayed cuts
+retain the existing Director semantics. B–E diagnostics move out of normal dialogue
+into opt-in Engineering (`?dev=1`), including official values and raw reason codes.
+
+Verified real mouse/touch drag, coarse/fine response, wheel, keyboard, endpoint/off guards,
+search redraw, Storm tuck/filter/reopen/Continue/Skip, player/developer separation and
+no horizontal overflow at 1920×1080, 1366×768 and 390×844. Built-game B–E→Home/replay walks
+passed at all three sizes without a Debug task switch, injected PASS or clock changes.
+The first parallel-tab wait test was invalid because the hidden page intentionally does
+not receive idle ticks; final walkthroughs were run sequentially. QA scripts also wait
+for real hit targets during transitions and close the existing photo/front layers in
+order; harness retries did not change application or Director behavior.
+
+Typecheck/build passed; full suite 801 passed, 1 existing opt-in test skipped. No changes
+to receiver/DSP, thresholds, audio or art assets, eleven lessons, asset-layout or render/
+confirmation feed. Formal materials, physical-device listening and Kiro's forthcoming
+API reconciliation remain pending. See `docs/ui/player-experience-polish.md`. No deploy
+or merge into main.

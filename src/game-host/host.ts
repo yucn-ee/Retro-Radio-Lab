@@ -108,7 +108,16 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
   const engineeringSelect = getElement<HTMLSelectElement>("task-select");
   for (const id of tasks) engineeringSelect.add(new Option("Task " + id, id));
   const debug = getElement("bench-debug");
-  debug.hidden = Boolean(connectDirector) && new URLSearchParams(location.search).get("dev") !== "1";
+  const developerMode = new URLSearchParams(location.search).get("dev") === "1";
+  debug.hidden = Boolean(connectDirector) && !developerMode;
+  layout.engineering.hidden = !developerMode;
+  // Keep the complete live diagnostics in the opt-in developer panel, not the dialogue footer.
+  debug.querySelector(".bench-debug-content")!.append(layout.engineering);
+  const evidence = document.createElement("details");
+  evidence.className = "engineering-evidence";
+  evidence.hidden = !developerMode;
+  evidence.innerHTML = `<summary>Task metrics &amp; reason codes</summary><pre></pre>`;
+  debug.querySelector(".bench-debug-content")!.append(evidence);
   debug.querySelector("summary")!.textContent = "Engineering";
   getElement("task-help").textContent = "Development preview only. Story Director selects the live task context.";
   debug.querySelector("label")!.textContent = "Engineering task";
@@ -158,6 +167,7 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     const task = engineeringSelect?.value as TaskId;
     const metrics = result?.confirmed[task]?.metrics;
     layout.engineering.title = JSON.stringify({ current: result?.confirmed ?? null, latched }, null, 2);
+    evidence.querySelector("pre")!.textContent = layout.engineering.title;
     if (metrics) {
       const fields = task === "D" ? [["TE", "trackingErrorPost", ""], ["η", "efficiency", ""]]
         : task === "E" ? [["Hiss reduction", "hissReductionDb", " dB"], ["Voice loss", "voiceLossDb1700", " dB"]]

@@ -31,6 +31,7 @@ export interface Trace {
 }
 
 export interface MeasurementFrame {
+  readonly searchDialKhz?: number;
   readonly xAxis: Axis;
   readonly yAxis: Axis;
   readonly traces: readonly Trace[];
