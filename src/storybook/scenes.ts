@@ -50,17 +50,22 @@ export const scenes = [
     id: "ill5", title: "Grandpa’s Recording", artwork: "story-ill-5-workbench",
     alt: "Granddad’s recording equipment and tape deck at his workbench.",
     panels: [
-      { captionId: "cap.ill5", text: "Under the hiss, a click. The deck is recording again." },
+      { captionId: "cap.ill5", speaker: "Granddad’s notebook", text: "The little radio wouldn’t play anymore." },
+      { captionId: "cap.ill5.2", speaker: "Granddad’s notebook", text: "I couldn’t stop thinking about the kitten. Every night, it waited for that woman’s voice." },
+      { captionId: "cap.ill5.3", speaker: "Granddad’s notebook", text: "So tonight, I set up another radio and recorded the whole broadcast." },
+      { captionId: "cap.ill5.4", speaker: "Granddad’s notebook", text: "I know it sounds silly, but I thought I’d keep it." },
+      { captionId: "cap.ill5.5", speaker: "Granddad’s notebook", text: "Just in case someone was still waiting to hear the end." },
+      { captionId: "cap.ill5.6", speaker: "You", text: "All these years… Granddad kept it for you." },
     ],
   },
   {
     id: "ill6", title: "Home", artwork: "story-ill-6-home",
     alt: "Bobo sleeps on Granddad’s stool under the lamp in today’s workshop.",
     panels: [
-      { captionId: "cap.ill6", text: "The dial goes dark. Bobo is still there." },
-      { captionId: "cap.ill6.2", speaker: "Bobo", text: "Bobo walks to the lamp, turns around twice, and curls up on Granddad’s stool." },
-      { captionId: "cap.ill6.3", speaker: "You", text: "Okay. You can stay. I’ll leave the lamp on." },
-      { captionId: "cap.ill6.4", text: "Good night, Bobo." },
+      { captionId: "cap.ill6", text: "You turn off the radio. The room grows quiet." },
+      { captionId: "cap.ill6.2", text: "You expect Bobo to disappear, but instead, the little cat walks over to Granddad’s stool and curls up beneath the lamp." },
+      { captionId: "cap.ill6.3", speaker: "You", text: "You can stay here, you know. I’ll leave the lamp on." },
+      { captionId: "cap.ill6.4", speaker: "You", text: "Good night, Bobo." },
     ],
   },
 ] as const satisfies readonly Scene[];

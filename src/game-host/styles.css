@@ -63,3 +63,26 @@
 /* Keep the new reference legend inside the painted CRT opening. */
 #crt[data-many-traces] #crt-canvas { height: 65.5% !important; }
 #crt[data-many-traces] #crt-legend { top: 78.5% !important; height: 20.5% !important; font-size: .68rem; }
+
+/* Calibration feedback shares the existing reading safe area, never the painted face. */
+.calibration-feedback { padding: .55rem .8rem; border-radius: .8rem; background: #f3e9d8f5; color: #514153; font: 650 .9rem/1.45 Nunito, sans-serif; }
+.calibration-feedback .measurement-help { position: static; margin: 0; padding: 0; background: none; }
+.calibration-feedback p { margin: .25rem 0; }
+.audition-controls { display: flex; gap: .4rem; flex-wrap: wrap; }
+#audition-status { font-size: .8rem; }
+#game-host #story-reading:has(.calibration-feedback:not([hidden])) #dialogue-sheet { display: none; }
+#game-host #workshop #story-reading:has(.calibration-feedback:not([hidden])) { max-height: 42dvh; overflow-y: auto; }
+#analyzer-title { visibility: hidden; }
+#host-workshop-notebook:disabled .notebook-hit { opacity: 0 !important; }
+@media (min-width: 1200px) {
+  #game-host .bench #story-reading:has(.calibration-feedback:not([hidden])) { position: relative; width: min(100%, 50rem); }
+  #game-host .bench #story-reading:has(.calibration-feedback:not([hidden])) .reading-tools {
+    position: absolute;
+    right: .45rem;
+    bottom: 1.9rem;
+  }
+  #game-host .bench .audition-controls { padding-inline-end: 13rem; }
+}
+@media (max-width: 600px) {
+  .calibration-feedback { font-size: .82rem; padding: .45rem .65rem; }
+}

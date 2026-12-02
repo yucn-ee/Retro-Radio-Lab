@@ -2,6 +2,7 @@ import { notebookPages as pages, notebookReferences, type NotebookLesson } from 
 import { paintNotebookDiagrams } from "./notebook-diagrams";
 import { mountCarrierLesson } from "./notebook-carrier";
 import { mountNotebookTurn, type PageTurnDirection } from "./notebook-turn";
+import { onBackdropClick } from "../game-preview/backdrop-click";
 import "./notebook.css";
 import "./notebook-turn.css";
 
@@ -42,6 +43,7 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage, playPage
   useArt(reader, "--notebook-page-art", "notebook-single-page");
   useArt(reader, "--notebook-sticky-art", "notebook-sticky-note");
   let renderMath: typeof import("./notebook-math").renderNotebookMath | undefined;
+  onBackdropClick(sticky, () => sticky.close());
   stickyButton.addEventListener("click", () => {
     if (sticky.open) return;
     sticky.showModal();
@@ -141,6 +143,8 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage, playPage
     current = index;
     reader.dataset.page = pages[index].id;
     paintSpread(spread, index);
+    spread.scrollTop = 0;
+    for (const leaf of spread.querySelectorAll<HTMLElement>(".notebook-leaf")) leaf.scrollTop = 0;
     paintSticky(pages[index]);
     indexMenu.open = false;
     sticky.close();

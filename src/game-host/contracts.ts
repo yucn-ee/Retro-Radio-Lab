@@ -39,6 +39,8 @@ export type StoryPresentation = {
   transcript?: BroadcastCue;
   cassetteAvailable?: boolean;
   deskNoteAvailable?: boolean;
+  deskPhotoAvailable?: boolean;
+  stormStage?: "tape" | "aftermath" | "calibration";
   bobo?: { presence: Presence; pose: BoboPose };
 };
 

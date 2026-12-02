@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createGameAudio } from "../../src/game-host/audio";
+import { createGameAudio, MEDIA_MIX } from "../../src/game-host/audio";
 import { createReceiverState } from "../../src/receiver";
 import { sameReceiverSettings } from "../../src/service-bench/bench-state";
 
 const device = vi.hoisted(() => ({
-  play: vi.fn(() => true), stop: vi.fn(), setVolume: vi.fn(), unlock: vi.fn(),
+  play: vi.fn(() => true), stop: vi.fn(), setVolume: vi.fn(), unlock: vi.fn(), position: vi.fn(() => 0),
 }));
 vi.mock("../../src/service-bench/playback", () => ({ createBenchPlayback: () => device }));
 vi.mock("../../src/storybook/media", () => ({ audioUrl: (stem: string) => `/assets/${stem}.ogg` }));
@@ -34,7 +34,7 @@ describe("game host audio ownership", () => {
     audio.receiver.play(receiverRender, .5);
     expect(device.play).toHaveBeenCalledTimes(2);
     audio.stopCue(request.cueId);
-    expect(device.play).toHaveBeenLastCalledWith(receiverRender, .5);
+    expect(device.play).toHaveBeenLastCalledWith(receiverRender, .5 * MEDIA_MIX.receiverActive);
   });
 
   it("settles immediately on cleanup and ignores a render delivered after a new power cycle", async () => {
@@ -51,7 +51,7 @@ describe("game host audio ownership", () => {
     audio.receiver.play(receiverRender, .5);
     resolve(signoffRender);
     await prepared;
-    expect(device.play).toHaveBeenCalledExactlyOnceWith(receiverRender, .5);
+    expect(device.play).toHaveBeenCalledExactlyOnceWith(receiverRender, .5 * MEDIA_MIX.receiverActive);
     expect(emit).not.toHaveBeenCalled();
   });
 
@@ -61,21 +61,76 @@ describe("game host audio ownership", () => {
     await audio.playCue({ cueId: "music.storybook", runId: "memory" });
     await audio.playCue({ cueId: "amb.rain.loop", runId: "storm" });
     await vi.advanceTimersByTimeAsync(1100);
-    expect(elements[0].volume).toBeCloseTo(.18);
-    expect(elements[1].volume).toBeCloseTo(.45);
+    expect(elements[0].volume).toBeCloseTo(MEDIA_MIX.music);
+    expect(elements[1].volume).toBeCloseTo(MEDIA_MIX.rain);
     await audio.playCue({ cueId: "vo.nov4.signoff", runId: "voice", prepare: async () => signoffRender });
-    expect(elements[0].volume).toBeCloseTo(.045);
-    expect(elements[1].volume).toBeCloseTo(.2025);
+    expect(elements[0].volume).toBeCloseTo(MEDIA_MIX.music * MEDIA_MIX.musicDuck);
+    expect(elements[1].volume).toBeCloseTo(MEDIA_MIX.rain * MEDIA_MIX.ambienceDuck);
     const options = (device.play.mock.calls as unknown[][]).at(-1)![2] as { ended(): void };
     options.ended();
-    expect(elements[0].volume).toBeCloseTo(.18);
+    expect(elements[0].volume).toBeCloseTo(MEDIA_MIX.music);
     audio.stopCue("amb.rain.loop");
     await vi.advanceTimersByTimeAsync(500);
     expect(elements[1].volume).toBeGreaterThan(0);
-    expect(elements[1].volume).toBeLessThan(.45);
+    expect(elements[1].volume).toBeLessThan(MEDIA_MIX.rain);
     audio.clear();
     await vi.advanceTimersByTimeAsync(1500);
     expect(elements.every((element) => element.paused)).toBe(true);
+  });
+
+  it("keeps one session BGM through memories and radio power off, but stops it on replay cleanup", async () => {
+    const elements = fakeAssets();
+    const audio = createGameAudio(vi.fn());
+    await audio.startSession("session-1");
+    await audio.startSession("session-1");
+    audio.setReading(true); audio.setReading(false);
+    audio.stopReceiver();
+    await audio.startSession("session-1");
+    expect(elements).toHaveLength(1);
+    expect(elements[0].paused).toBe(false);
+    await vi.advanceTimersByTimeAsync(1100);
+    audio.setQuietEnding(true);
+    expect(elements[0].volume).toBe(0);
+    audio.setQuietEnding(false);
+    expect(elements[0].volume).toBeCloseTo(MEDIA_MIX.music);
+    expect(elements).toHaveLength(1);
+    audio.clear();
+    expect(elements[0].paused).toBe(true);
+  });
+
+  it("reports a completed audition as ended, without replacing it with a stopped notice", async () => {
+    fakeAssets();
+    const status = vi.fn();
+    const audio = createGameAudio(vi.fn(), status);
+    await audio.playAudition("audition-1-after", async () => signoffRender);
+    const options = (device.play.mock.calls as unknown[][]).at(-1)![2] as { ended(): void };
+    options.ended();
+    expect(status).toHaveBeenLastCalledWith(expect.objectContaining({ phase: "ended" }));
+    expect(status.mock.calls.filter(([state]) => state.phase === "stopped")).toHaveLength(0);
+    audio.clear();
+  });
+
+  it("fades idle receiver playback to zero and keeps reading quiet without changing the buffer", async () => {
+    fakeAssets();
+    const audio = createGameAudio(vi.fn());
+    audio.receiver.play(receiverRender, .5);
+    expect(device.play).toHaveBeenLastCalledWith(receiverRender, .5 * MEDIA_MIX.receiverActive);
+    await vi.advanceTimersByTimeAsync(MEDIA_MIX.receiverIdleDelayMs);
+    expect(device.setVolume).toHaveBeenLastCalledWith(0);
+    audio.setReading(true);
+    audio.receiver.play(receiverRender, .5);
+    expect(device.play).toHaveBeenLastCalledWith(receiverRender, 0);
+    audio.clear();
+  });
+
+  it("repeated weather updates cannot prolong the rain fade after the historical cut", async () => {
+    const elements = fakeAssets();
+    const audio = createGameAudio(vi.fn());
+    await audio.setWeather(true, "storm");
+    await vi.advanceTimersByTimeAsync(1100);
+    for (let i = 0; i < 12; i++) { await audio.setWeather(false, "storm"); await vi.advanceTimersByTimeAsync(100); }
+    expect(elements[0].paused).toBe(true);
+    audio.clear();
   });
 
   it("deduplicates a cue, ignores stale tape end events and enforces the meow cooldown", async () => {

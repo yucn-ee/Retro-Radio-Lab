@@ -1,6 +1,19 @@
 # Handoff
 
-## Current: local final-media release candidate
+## Current: final player experience revision
+
+`codex/final-experience-overhaul` builds on `0e3c6e7`. See
+[the revision record](ui/final-experience-overhaul.md) and integration contract §0g.
+The historical Storm memory now precedes a fresh C epoch; genuine B–E, D/E Begin/Continue,
+calibration rechecks and receiver DSP remain required and unchanged. Basic repair notes and
+private photos have separate availability. Session BGM, actual nightly playback, fixed-gain
+speech comparisons and explicit final reading replace the prior ownership/pacing problems.
+
+Formal assets/captions/builds remain ignored and private. Existing Windows runtime assets can
+be retained in place while switching code branches; see the record's safe update instructions.
+No main merge, deployment, new art, voice recording, evaluator or task.
+
+## Previous: local final-media release candidate
 
 `integration/rrl-release-candidate` now supports the supplied six paintings, four voice inputs,
 Forget Me Not and six edited SFX through the existing formal host. See

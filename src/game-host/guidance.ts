@@ -4,10 +4,13 @@ import type { StoryDirectorSnapshot } from "../receiver";
 /** Reading aids only. The Director and measured task results remain the sole gates. */
 export function storyClue(story: StoryPresentation, snapshot?: StoryDirectorSnapshot) {
   switch (story.beat) {
-    case "intro": return "Inspect the radio on the desk. Its power button is on the front.";
+    case "intro": return "Granddad’s notebook is open on the desk. His repair record may help you find the station. Then switch on the radio.";
     case "static": return "Turn the dial and watch the Tuned light. Service Bench shows the carrier; Notebook → Frequency Tuning explains the two scales.";
     case "listener": return "Greet the little cat while the station plays. Open Granddad’s notebook and turn the photograph over.";
-    case "storm": return "Compare the filter buttons at Service Bench. Keep the voice as you remove the whistle. After the tape cuts, read the cassette case in the notebook.";
+    case "storm":
+      if (snapshot?.stormStage === "tape") return "Play Granddad’s November 3 tape. You can return to the desk while it plays.";
+      if (snapshot?.stormStage === "aftermath") return "Open the notebook, then read the back of the cassette case. When you are ready, Continue to help Bobo hear the end.";
+      return "Compare the bandwidth buttons and listen to the same voice each time. Keep the voice clear while reducing the nearby whistle. Fresh measurements tell you when to Continue.";
     case "wait":
       if (snapshot?.waitPhase === "companionship" || snapshot?.waitPhase === "complete") return "Keep the station tuned and stay beside Bobo.";
       if (snapshot?.taskStep === "intro" || snapshot?.recheck === "needed") return "Choose Begin calibration when you are ready. The service controls unlock for this step.";

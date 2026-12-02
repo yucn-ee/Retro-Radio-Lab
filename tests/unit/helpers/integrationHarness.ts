@@ -368,25 +368,24 @@ export async function reachWait(h: IntegrationHarness): Promise<void> {
   h.press("listener", "Continue");
   expectState("Continue to storm", (s) => s.beat === "storm");
 
-  // Task C must be latched BEFORE the tape's cut marker (otherwise the cut is "heard without C" and the
-  // cassette case stays unavailable). enterStorm started a new epoch, so this pair is requested after it.
-  h.player({ rfBandwidthSetting: "medium" });
-  h.confirm();
-  expectState("Task C pass", (s) => s.beat === "storm" && s.tasks.C && s.taskStep === "passed");
-
+  // The historical recording is understood before a new C calibration epoch.
   h.press("storm", "Play the tape");
   await h.settle();
   const tape = [...h.cues].reverse().find((c) => c.cueId === "vo.nov3.signoff");
   if (!tape) throw new Error("reachWait: the tape cue was never requested after Play the tape");
   h.send({ type: "cue.marker", cueId: "vo.nov3.signoff", runId: tape.runId, marker: "cut" });
   await h.settle();
-  expectState("tape cut with Task C latched", (s) => s.beat === "storm" && s.cassetteAvailable);
+  expectState("historical tape cut", (s) => s.beat === "storm" && s.cassetteAvailable);
 
   h.send({ type: "object.opened", id: "cassette-case", side: "back" });
   h.send({ type: "object.closed", id: "cassette-case" });
   await h.settle();
   expectState("cassette case read", (s) => s.beat === "storm" && s.continueAvailable && !s.reading);
 
+  h.press("storm", "Continue");
+  h.player({ rfBandwidthSetting: "medium" });
+  h.confirm();
+  expectState("Task C pass", (s) => s.beat === "storm" && s.tasks.C && s.taskStep === "passed");
   h.press("storm", "Continue");
   expectState("Continue to wait", (s) => s.beat === "wait" && s.waitPhase === "D" && s.taskStep === "intro");
 }

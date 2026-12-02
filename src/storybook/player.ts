@@ -79,6 +79,7 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
   const audioStatus = soundControl.querySelector<HTMLElement>("[data-sound-status]")!;
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let active: (Cutscene & { photo: boolean }) | null = null;
+  let radioState: "preparing" | "playing" | "ended" | "stopped" | "unavailable" | undefined;
   let radioCaption: { scene: "ill2" | "ill3"; text: string } | undefined;
   let pending: { promise: Promise<CutsceneOutcome>; resolve: (outcome: CutsceneOutcome) => void } | null = null;
 
@@ -120,6 +121,7 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
     if (!active) return;
     const { scene, index, photo } = active;
     const current = scene.panels[index];
+    const listening = scene.id === "ill2" && (radioState === "preparing" || radioState === "playing");
     const effects = panelSound(scene, index);
     dialog.toggleAttribute("data-photo", photo);
     art.toggleAttribute("data-storm-cut", !photo && effects.tapeClick);
@@ -128,13 +130,13 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
     progress.textContent = photo ? "Notebook photograph" : `${index + 1} / ${scene.panels.length}`;
     speaker.textContent = current.speaker ?? "";
     speaker.hidden = !current.speaker;
-    const fallback = scene.id === "ill2" ? recordedTranscript("vo.nightly.signoff")?.[0]
-      : scene.id === "ill3" && index < 2 ? recordedTranscript("vo.nov3.signoff")?.[index] : undefined;
+    const fallback = scene.id === "ill3" && index < 2 ? recordedTranscript("vo.nov3.signoff")?.[index] : undefined;
     caption.textContent = radioCaption?.scene === scene.id && index < scene.panels.length - (scene.id === "ill3" ? 1 : 0) ? radioCaption.text : fallback ?? current.text;
     panel.hidden = photo;
     skip.hidden = photo;
     returnBench.hidden = !isStorm();
-    next.textContent = photo ? "Back to notebook" : index === scene.panels.length - 1 ? "Finish scene" : "Continue";
+    next.disabled = listening;
+    next.textContent = listening ? (radioState === "preparing" ? "Preparing recording…" : "Listening…") : photo ? "Back to notebook" : index === scene.panels.length - 1 ? "Finish scene" : "Continue";
     soundControl.hidden = photo || sound === null;
     if (photo) sound?.stop();
     else sound?.show(effects);
@@ -156,7 +158,7 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
   }
 
   function advance() {
-    if (!active) return;
+    if (!active || next.disabled) return;
     // Reading may finish early; only the audio owner's real end can emit a tape cut.
     if (active.photo || radioCaption?.scene === active.scene.id || active.index === active.scene.panels.length - 1) finish("finished");
     else {
@@ -184,6 +186,7 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
     const promise = new Promise<CutsceneOutcome>((complete) => { resolve = complete; });
     pending = { promise, resolve };
     radioCaption = undefined;
+    radioState = undefined;
     active = { scene, index, photo };
     const url = artworkUrl(scene.artwork);
     image.alt = scene.alt;
@@ -233,6 +236,23 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
     setRadioCaption(scene: "ill2" | "ill3", text: string) {
       if (active?.photo || active?.scene.id !== scene || radioCaption?.text === text) return;
       radioCaption = { scene, text };
+      paint(false);
+    },
+    setRadioState(scene: "ill2", state: typeof radioState) {
+      if (active?.scene.id !== scene || active.photo) return;
+      if (state === "stopped" && radioState === "unavailable") return;
+      if (state === "unavailable" && radioState !== "unavailable") {
+        const transcript = recordedTranscript("vo.nightly.signoff");
+        if (transcript?.length) {
+          // Preserve the supplied wording while paging the fallback like other story passages.
+          active.scene = { ...active.scene, panels: transcript.map((text, index) => ({
+            captionId: `cap.ill2.fallback.${index}`, speaker: "Moonlight Radio", text,
+          })) };
+          active.index = 0;
+          radioCaption = undefined;
+        }
+      }
+      radioState = state;
       paint(false);
     },
     dismiss: () => finish("interrupted"),

@@ -1602,3 +1602,46 @@ eligible for the branch push. Original files/provenance and complete browser evi
 `/workspace/work/rrl-final-media-input/` and `/workspace/work/rrl-final-media-qa/`. No deployment or
 main merge. Human transcript/cut, mix, loop seams, true-device playback and distribution clearance
 remain pending. No subsequent game/art development is started.
+
+## 2026-12-02 — Final player experience overhaul
+
+Branch `codex/final-experience-overhaul`, based on unchanged release candidate `0e3c6e7`.
+See `docs/ui/final-experience-overhaul.md` and integration contract §0g for the exact narrative,
+playback-only audition boundaries, gain table, verification and Windows private worktree steps.
+
+Implemented session-owned BGM, quiet idle/reading receiver playback, historical-Storm-only rain,
+actual nightly-buffer ownership/Continue gating, and fixed-input/fixed-gain C/D/E speech auditions
+using existing DSP exports. Basic repair notes/1080 clue are available in Intro; private photograph
+unlocks in Listener. Notebook height is stable, pages scroll internally and closing readers emits
+one lifecycle event. Historical cut/cassette/ill4 now precede a fresh C epoch. All real B–E gates,
+D/E Begin/Continue, Broadcast Safety Check and calibration rechecks remain intact. The authorized
+Granddad/Home wording is manually paged, with a quiet pause and explicit final power-off.
+
+Calibration feedback/Listen/Continue share the reading area; analytic LPF response is optional and
+not a trace-matching target. No device/scene asset-layout, curriculum, DSP algorithm, Task Monitor,
+threshold, receiver parameter or frequency plan changed. `storyDirector.ts` is the only changed
+file under `src/receiver/`; its story tests/model were updated to the approved sequence, not removed.
+The extra Analyzer heading is hidden. Formal media and derived captions are unchanged and ignored.
+
+Normal Chromium 156 production walks at 1920×1080, 1366×768 and 390×844 completed Home and replay
+with genuine DSP PASS and no runtime errors. The 1366 run includes Storm/farewell power recovery,
+final detuning gain without rerender, all C bandwidth auditions and C/D/E Before playback. Each run
+observed actual nightly completion, one BGM owner and one AudioContext. Actual final output is
+22.560813 seconds; observed render time 0.98–2.03 seconds. Private captures/reports remain in
+`/workspace/work/rrl-overhaul-qa/`, outside Git. Mobile is Chromium touch emulation, not a physical
+phone; the compact bench retains vertical scrolling for reading controls.
+
+Browser feedback fixed a real full-transcript fallback overflow by paging the existing supplied
+nightly subtitle segments. A page-turn timing check now waits for actual page identity instead of
+assuming a fixed sleep implies completion; it still asserts both audio events and stable geometry.
+
+Final checks: typecheck passed; complete unit run 981 passed, 1 existing optional skip (80 passed
+files, 1 skipped); production build passed. The fixed fallback passed 1920×1080 and 390×844 missing-media
+walks with real B–E, full nightly text paging, Nov.3 fallback cut, Nov.4 transcript completion,
+invalid RC/revalidation, 14 seconds in a genuinely hidden tab, Home and replay. No runtime errors.
+No fake PASS, injected story state or simulated clock was used in browser acceptance.
+
+Only source, tests and documentation are eligible for commit/push. Formal assets, captions, source
+records, builds and screenshots stay private/ignored; no deployment or main merge. Human listening
+still must judge speech intelligibility, noise comfort, bandwidth differences and the emotional
+pause/Home pacing; physical Windows/mobile browsers remain developer acceptance work.

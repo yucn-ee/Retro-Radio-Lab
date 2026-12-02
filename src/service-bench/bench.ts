@@ -6,7 +6,7 @@ import { mountIllustrations } from "../game-preview/illustrations";
 import { mountObjectiveHud } from "../game-preview/objective-hud";
 import { mountRadio } from "../game-preview/radio";
 import { getElement } from "../game-preview/dom";
-import { beginTaskEpoch, calibrationHint, carrierLossResolution, GAME_DIAL, RF_FILTER_TABLE, createReceiverState, type StoryDirectorSnapshot, type MvpTaskId, type ReceiverState, type RfBandwidthSetting } from "../receiver";
+import { TASK_C, TASK_D, TASK_E, beginTaskEpoch, calibrationHint, carrierLossResolution, GAME_DIAL, RF_FILTER_TABLE, createReceiverState, type StoryDirectorSnapshot, type MvpTaskId, type ReceiverState, type RfBandwidthSetting } from "../receiver";
 import { sameReceiverSettings, toggleHold } from "./bench-state";
 import { mountAnalyzerArt } from "./analyzer-art";
 import { mountBenchRotaries } from "./controls";
@@ -31,6 +31,7 @@ type BenchHost = {
   openRecordingPhoto(): void;
   playPageTurnSound?(): void;
   instrumentClick?(): void;
+  onListen?(side: "before" | "after", task: "C" | "D" | "E"): void;
 };
 
 export function mountServiceBench(host?: BenchHost) {
@@ -80,7 +81,33 @@ export function mountServiceBench(host?: BenchHost) {
   help.id = "calibration-hint";
   help.className = "measurement-help";
   help.setAttribute("role", "status");
-  document.querySelector(".analyzer-face")!.append(help);
+  const feedback = document.createElement("section");
+  feedback.id = "calibration-feedback";
+  feedback.className = "calibration-feedback";
+  feedback.hidden = true;
+  feedback.setAttribute("aria-label", "Receiver calibration");
+  const checks = document.createElement("p");
+  checks.id = "calibration-checks";
+  const listenControls = document.createElement("div");
+  listenControls.className = "audition-controls";
+  for (const side of ["before", "after"] as const) {
+    const button = document.createElement("button");
+    button.className = "ui-button";
+    button.id = `listen-${side}`;
+    button.textContent = side === "before" ? "Listen before" : "Listen current";
+    button.addEventListener("click", () => {
+      const task = storySnapshot?.activeTask;
+      if (task && task !== "B") host?.onListen?.(side, task);
+    });
+    listenControls.append(button);
+  }
+  const auditionStatus = document.createElement("p");
+  auditionStatus.id = "audition-status";
+  auditionStatus.setAttribute("role", "status");
+  auditionStatus.textContent = "Compare the same voice at the same playback gain.";
+  feedback.append(help, checks, listenControls, auditionStatus);
+  if (host) getElement("story-reading").insertBefore(feedback, getElement("story-reading").querySelector(".reading-tools"));
+  else document.querySelector(".analyzer-face")!.append(help);
   const playback = host?.audio ?? createBenchPlayback();
 
   function currentPublication() {
@@ -122,7 +149,7 @@ export function mountServiceBench(host?: BenchHost) {
     const settings = receiver.get();
     feed.request(settings, { broadcastIncludesAudioLpf: engineeringTask === "E" });
     if (kind === "tuning") emit({ type: "tuning.committed", frequencyKhz: settings.tuningKhz, locked: isLocked() });
-    if (kind === "filter") { host?.instrumentClick?.(); emit({ type: "filter.changed", bandwidth: settings.rfBandwidthSetting }); }
+    if (kind === "filter") { host?.instrumentClick?.(); emit({ type: "filter.changed", bandwidth: settings.rfBandwidthSetting }); if (storySnapshot?.activeTask === "C") host?.onListen?.("after", "C"); }
   }
 
   function isLocked() {
@@ -229,7 +256,11 @@ export function mountServiceBench(host?: BenchHost) {
     paintRotaries(settings, storySnapshot?.controls);
 
     const missingAudioSpectrum = mode === "audio-spectrum" && !publication?.result.audioFilter;
-    const frame = !analyzerOn || missingAudioSpectrum ? null : mode === "rf-spectrum" ? stationSearchFrame(settings.tuningKhz) : publication?.frames[mode] ?? null;
+    const sourceFrame = !analyzerOn || missingAudioSpectrum ? null : mode === "rf-spectrum" ? stationSearchFrame(settings.tuningKhz) : publication?.frames[mode] ?? null;
+    // Audio comparison always shows the measured input/output. COMPARE adds the analytic response.
+    const frame = sourceFrame && mode === "audio-spectrum" && !compare ? {
+      ...sourceFrame, responseAxis: false, traces: sourceFrame.traces.filter((trace) => trace.tag !== "analytic"),
+    } : sourceFrame;
     const status = !analyzerOn ? "off" : isSearch ? "guide" : held ? "hold"
       : !settings.power || missingAudioSpectrum ? "unavailable"
       : measurements.status === "ready" && !live ? "stale" : measurements.status;
@@ -252,6 +283,25 @@ export function mountServiceBench(host?: BenchHost) {
       help.textContent = calibrationCopy(calibrationHint(active, { reasonKey: task.reasonKey, status: task.status,
         result: live, state: currentPublication()!.settings }));
     } else help.textContent = !settings.power ? "Switch the receiver on to take a reading." : "Wait for a fresh reading after adjusting the controls.";
+    const activeCalibration = !!storySnapshot?.activeTask && storySnapshot.activeTask !== "B";
+    feedback.hidden = !activeCalibration;
+    for (const button of listenControls.querySelectorAll("button")) button.disabled = !settings.power || storySnapshot?.taskStep === "intro";
+    const metrics = taskResult?.confirmed[active]?.metrics;
+    const resultLabel = taskResult?.confirmed[active]?.status === "PASS" ? "Ready" : taskResult?.confirmed[active]?.reasonKey.endsWith(".confirming") ? "Confirming" : "Adjusting";
+    const item = (label: string, value: number | undefined, ok: boolean, unit = "") => `${label}: ${!Number.isFinite(value) ? "unavailable" : `${ok ? "OK" : "needs care"} (${value!.toFixed(2)}${unit})`}`;
+    checks.textContent = !live || !metrics ? "Updating — wait for a fresh measurement." : `${resultLabel} · ` + (active === "C" ? [
+      item("Adjacent interference", metrics.dirDb, metrics.dirDb >= TASK_C.dirMinDb, " dB rejection"),
+      item("Voice preservation", metrics.fidelity1700Db, metrics.fidelity1700Db >= TASK_C.fidelity1700MinDb, " dB"),
+    ] : active === "D" ? [
+      item("Envelope tracking", metrics.trackingErrorPost, metrics.trackingErrorPost <= TASK_D.serviceTeMax),
+      item("Recovered signal level", metrics.efficiency, metrics.efficiency >= TASK_D.etaMin),
+      `Broadcast Safety Check: ${!Number.isFinite(metrics.broadcastTrackingErrorPost) ? "unavailable" : metrics.broadcastTrackingErrorPost <= TASK_D.broadcastTeMax && metrics.broadcastEfficiency >= TASK_D.etaMin ? "OK" : "needs care"}`,
+    ] : [
+      item("Hiss reduction", metrics.hissReductionDb, metrics.hissReductionDb >= TASK_E.hissReductionMinDb, " dB"),
+      item("Voice preservation", Math.max(metrics.voiceLossDb1000, metrics.voiceLossDb1700), Math.max(metrics.voiceLossDb1000, metrics.voiceLossDb1700) <= TASK_E.voiceLossMaxDb, " dB loss"),
+      `Broadcast Safety Check: ${!Number.isFinite(metrics.broadcastTrackingErrorPost) ? "unavailable" : metrics.broadcastTrackingErrorPost <= TASK_E.broadcastTeMax && metrics.broadcastEfficiency >= TASK_E.etaMin ? "OK" : "needs care"}`,
+    ]).join(" · ");
+    if (active === "E") help.textContent += " Compare measured input and output. The optional dashed filter response describes attenuation; it is not a trace-matching target.";
     const detector = publication?.result.detectorMetrics;
     const audioFilter = publication?.result.audioFilter;
     if (publication && !isSearch) {
@@ -292,7 +342,7 @@ export function mountServiceBench(host?: BenchHost) {
       legend.append(entry);
     });
     for (const trace of frame?.traces ?? []) {
-      if (trace.role === "reference" && !compare) continue;
+      if (trace.role === "reference" && !compare && mode !== "audio-spectrum") continue;
       const entry = document.createElement("span");
       entry.dataset.trace = trace.role;
       entry.textContent = `${trace.label} · ${trace.tag === "measured" ? "meas." : trace.tag === "analytic" ? "analytic" : "illustr."}`;
@@ -307,7 +357,7 @@ export function mountServiceBench(host?: BenchHost) {
       legend.append(band);
     }
     crt.toggleAttribute("data-many-traces", legend.childElementCount > 2);
-    scope.show(frame, compare);
+    scope.show(frame, compare || mode === "audio-spectrum");
 
     const audioStatus = !settings.power ? "Receiver · Receiver standby" : audioBlocked ? "Receiver · Audio unavailable"
       : live ? "Receiver · DSP audio" : measurements.status === "loading" ? "Receiver · Rendering" : "Receiver · Awaiting measure";
@@ -437,6 +487,7 @@ export function mountServiceBench(host?: BenchHost) {
   } : undefined);
 
   return {
+    setAuditionStatus(text: string) { auditionStatus.textContent = text; },
     setNotebookUnlocked: views.setNotebookUnlocked,
     closeReaders: views.closeReaders,
     setDeskNoteAvailable: views.setDeskNoteAvailable,
@@ -448,9 +499,10 @@ export function mountServiceBench(host?: BenchHost) {
     getTasks: () => currentPublication()?.tasks ?? null,
     setEngineeringTask(task: MvpTaskId) {
       engineeringTask = task;
+      if (task === "E") compare = false;
       feed.invalidate();
       receiver.set({ serviceMode: task === "D" || task === "E", detectorMode: task === "D" || task === "E" ? "rc" : receiver.get().detectorMode });
-      mode = task === "D" ? "detector-output" : task === "E" ? "audio-output" : "rf-filter";
+      mode = task === "D" ? "detector-output" : task === "E" ? "audio-spectrum" : "rf-filter";
       if (receiver.get().power) commitMeasurement();
       render();
     },

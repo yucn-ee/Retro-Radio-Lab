@@ -263,7 +263,7 @@
 .notebook-sticky-reader ul { margin: 0; padding-inline-start: 1.2rem; }
 .notebook-sticky-reader a { color: #5f416d; text-underline-offset: .15em; }
 .notebook-sticky-reader a:hover { color: var(--book-rose); }
-#notebook-panel .notebook-heading > .notebook-heading-actions > form { display: none; }
+
 
 @container notebook (max-width: 42rem) {
   .notebook-spread {
@@ -295,3 +295,20 @@
 
 .notebook-diagram-block { fill: #e9d8c7; stroke: #967787; stroke-width: 1.1; }
 .notebook-diagram-band { fill: #abbc9c4a; }
+
+/* The book is a stable reading surface; long lessons scroll inside its leaves. */
+.notebook-reader {
+  box-sizing: border-box;
+  height: min(48rem, calc(100dvh - 2.5rem));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.notebook-turn-stage { min-height: 0; }
+.notebook-spread { height: 100%; min-height: 0; overflow: hidden; }
+.notebook-leaf { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+#notebook-panel .notebook-reader { height: calc(100dvh - 13rem); min-height: 24rem; }
+@container notebook (max-width: 42rem) {
+  .notebook-spread { display: block; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .notebook-leaf { overflow: visible; }
+}

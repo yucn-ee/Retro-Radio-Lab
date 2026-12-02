@@ -3,7 +3,7 @@ import photograph from "./bobo-1978.webp";
 import { getElement } from "./dom";
 import { moonlightFrequencyKhz } from "./story";
 
-export function mountDeskNote(onRead: (side: "front" | "back") => void, additionalOpeners: readonly string[] = [], available = () => true) {
+export function mountDeskNote(onRead: (side: "front" | "back") => void, additionalOpeners: readonly string[] = [], available = () => true, photoAvailable = () => true) {
   const reader = getElement<HTMLDialogElement>("note-reader");
   const front = getElement("note-front");
   const photo = getElement("note-photo");
@@ -13,7 +13,8 @@ export function mountDeskNote(onRead: (side: "front" | "back") => void, addition
   getElement("note-frequency").textContent = `— ${moonlightFrequencyKhz} AM`;
 
   function showPhotograph(show: boolean) {
-    front.hidden = flip.hidden = show;
+    front.hidden = show;
+    flip.hidden = show || !photoAvailable();
     photo.hidden = !show;
     title.textContent = show ? "Granddad’s photograph" : "Granddad’s notebook";
     back.textContent = show ? "‹ Notebook" : "‹ Back";
@@ -35,6 +36,7 @@ export function mountDeskNote(onRead: (side: "front" | "back") => void, addition
   photo.prepend(image);
 
   flip.addEventListener("click", () => {
+    if (!photoAvailable()) return;
     showPhotograph(true);
     back.focus({ preventScroll: true });
     onRead("back");
@@ -42,7 +44,7 @@ export function mountDeskNote(onRead: (side: "front" | "back") => void, addition
   back.addEventListener("click", goBack);
   reader.addEventListener("cancel", (event) => {
     event.preventDefault();
-    goBack();
+    reader.close();
   });
 
   function open() {
@@ -55,5 +57,14 @@ export function mountDeskNote(onRead: (side: "front" | "back") => void, addition
   getElement("workshop-notebook").addEventListener("click", open);
   getElement("recall-note").addEventListener("click", open);
   for (const id of additionalOpeners) getElement(id).addEventListener("click", open);
-  onBackdropClick(reader, goBack);
+  onBackdropClick(reader, () => reader.close());
+
+  return {
+    refreshAvailability() {
+      flip.disabled = !photoAvailable();
+      flip.hidden = !photo.hidden || !photoAvailable();
+      if (!photoAvailable() && !photo.hidden) showPhotograph(false);
+      if (!available() && reader.open) reader.close();
+    },
+  };
 }

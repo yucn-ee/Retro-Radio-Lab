@@ -427,6 +427,7 @@ export async function playThrough(h: StoryHarness, stopAt?: "farewell" | "ending
   h.openObject("cassette-case", "back");
   h.closeObject("cassette-case");
   await resolveIllustration(h, "ill4");
+  press("storm", "Continue"); // start a fresh C epoch after the memory
   passTasks(h, { C: "PASS" });
   press("storm", "Continue");
 
@@ -453,5 +454,7 @@ export async function playThrough(h: StoryHarness, stopAt?: "farewell" | "ending
   if (stopAt === "farewell") return;
   const nov4 = h.lastCue("vo.nov4.signoff")!;
   h.send({ type: "cue.ended", cueId: "vo.nov4.signoff", runId: nov4.runId });
-  press("farewell", "Stay with Bobo");
+  h.tick(1800);
+  press("farewell", "Continue");
+  press("farewell", "Continue");
 }

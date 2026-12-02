@@ -29,7 +29,7 @@
  * - `farewell` unlocks only when B, C, D and E are latched, the companionship wait is complete and the
  *   calibration is valid. The Nov. 4 sign-off is the Task 16 pre-render of the live calibrated chain
  *   (never a file).
- * - Home (`ill6`) is shown only in `ending`, on power off or 20 s idle.
+ * - Home (`ill6`) is shown only in `ending`, after the player switches the radio off.
  */
 import type { TaskResult } from "./dataInterface";
 import {
@@ -93,8 +93,10 @@ export type StoryPresentation = {
   action?: StoryAction;
   transcript?: BroadcastCue;
   cassetteAvailable?: boolean;
-  /** New (story-progression-p0): the desk note and its photo may be opened (from `listener` on). */
+  /** Basic repair notes are available from Intro; the personal photo unlocks separately. */
   deskNoteAvailable?: boolean;
+  deskPhotoAvailable?: boolean;
+  stormStage?: "tape" | "aftermath" | "calibration";
   bobo?: { presence: BoboPresence; pose: BoboPose };
 };
 
@@ -143,12 +145,12 @@ export type NotebookPageId =
 
 /** When each page unlocks (gameplay-flow §7). "Started" means the player pressed Begin calibration. */
 export const NOTEBOOK_UNLOCKS: Readonly<Record<NotebookPageId, string>> = Object.freeze({
-  "receiver-architecture": "intro complete (radio on)",
+  "receiver-architecture": "prologue complete (radio may still be off)",
   "using-the-service-analyzer": "first time the analyzer view opens",
   "signal-and-noise": "static entered",
   "frequency-tuning": "static entered (Task B started)",
   "carrier-and-sidebands": "Task B confirmed PASS",
-  "rf-filtering": "storm entered (Task C started)",
+  "rf-filtering": "after The Morning After, player continues to Task C",
   "bandwidth-and-sound-quality": "Task C confirmed PASS",
   "envelope-detection": "Task D started",
   "rc-time-constant": "Task D started",
@@ -163,7 +165,7 @@ export const CUTSCENE_TRIGGERS: Readonly<Record<CutsceneId, string>> = Object.fr
   ill3: "storm: on Play the tape (stormRunId = tape run); storm-cut at the tape's cut marker",
   ill4: "storm: after the cassette case back is read",
   ill5: "wait: at about 9 s of the companionship wait (record click)",
-  ill6: "ending: on power off or 20 s idle (Home)",
+  ill6: "ending: on explicit power off (Home)",
 });
 
 const TITLES: Readonly<Record<StoryBeat, string>> = {
@@ -202,35 +204,36 @@ export const STORY_LINES = Object.freeze({
   listenerGreet2: { speaker: BOBO, text: "It blinks at you, slowly. In cat, that's a yes." },
   listenerPhoto: { speaker: YOU, text: "Same white patch over one eye. Same radio." },
   listenerLost: { speaker: BOBO, text: "The cat flickers. It only stays while the station plays." },
-  listenerNaming: { speaker: YOU, text: "...Bobo. Is that all right? That voice is on Granddad's tape. Let's hear the rest." },
-  stormRig: { text: "SELECTIVITY RIG. CH1: TAPE -> 1080. CH2: TONE -> 1090. If a set can't tell them apart, it isn't fixed." },
+  listenerNaming: { speaker: YOU, text: "Bobo. Every night, you waited for her to say good night. Granddad kept a tape from the night of the storm." },
+  stormRig: { text: "A cassette in Granddad’s handwriting: November 3. This is the night Bobo remembers." },
   stormCut: { speaker: YOU, text: "The storm took the station off the air. Right before the good night." },
-  stormAgain: { speaker: YOU, text: "Again. I missed the end." },
+  stormRepair: { speaker: YOU, text: "We can’t change that night. But perhaps we can help this radio carry her voice clearly again." },
   stormTaskC: { speaker: YOU, text: "The whistle is gone and she's still there." },
   stormCase: { speaker: YOU, text: "It never heard the end." },
-  waitEntry: { text: "SERVICE. Steady test tone in place of the tape. Set the detector by it, then trim the hiss." },
+  waitEntry: { text: "The whistle is under control. Now help the radio recover the shape and strength of her voice." },
   waitTaskD: { speaker: YOU, text: "That's the one. The shape holds and the level is good." },
   waitIntroE: { text: "The detector holds. Next, the hiss: trim it with the audio filter without dulling her voice." },
   waitTaskE: { speaker: YOU, text: "Clear enough. The tape should sound like this." },
   waitAway: { speaker: BOBO, text: "Bobo's ears turn toward the dial, then back to you." },
   wait5s: { speaker: YOU, text: "...You think there's more?" },
-  wait9s: { text: "Under the hiss, a click. The deck is recording again." },
+  wait9s: { text: "There is another recording. November fourth. Beside it, a few lines in Granddad’s handwriting." },
   calibrationChanged: { text: "The detector settings moved. Check them again on the analyzer before the tape goes on." },
   recheckIntro: { text: "SERVICE again. Bring the detector and the audio filter back into range." },
   farewellLoading: { text: "The deck rewinds to the second recording." },
   farewellPlaying: { speaker: HOST, text: "Good evening. Or good morning, depending on where you are. This is Moonlight Radio, ten-eighty." },
   farewellUnavailable: { text: "The recording will not play. Read the transcript to hear what she said." },
-  farewellDone: { speaker: YOU, text: "She was talking to everyone. Tonight it's just for you." },
-  endingEntry: { speaker: YOU, text: "You heard it. You can go, if you want." },
-  endingHome: { speaker: YOU, text: "Okay. You can stay. I'll leave the lamp on." },
+  farewellDone: { text: "Bobo’s ears relax. For the first time tonight, the little cat stops looking at the radio." },
+  farewellGoodnight: { speaker: YOU, text: "There it is, Bobo. The goodnight you’ve been waiting for." },
+  endingEntry: { text: "You rest your hand beside the power button. There is no need to keep searching tonight." },
+  endingHome: { speaker: YOU, text: "You can stay here, you know. I’ll leave the lamp on. Good night, Bobo." },
 } satisfies Record<string, Line>);
 
 const OBJECTIVES: Readonly<Record<StoryBeat, string>> = {
-  intro: "Switch the radio on.",
+  intro: "Check Granddad’s notebook, then switch the radio on.",
   static: "Turn the dial slowly and watch the needle.",
   listener: "Get to know your visitor.",
   storm: "Listen to Granddad's tape.",
-  wait: "Set the detector by the test tone.",
+  wait: "Adjust RC to recover a steady, strong voice.",
   farewell: "Listen.",
   ending: "Switch the radio off.",
 };
@@ -245,8 +248,9 @@ export const STATIC_HOLD_MS = 2000;
 export const COMPANIONSHIP_MS = 12000;
 export const COMPANIONSHIP_LINE_1_MS = 5000;
 export const COMPANIONSHIP_LINE_2_MS = 9000;
-/** `ending`: idle time that ends the story instead of a power off, ms. */
-export const ENDING_IDLE_MS = 20000;
+/** Legacy export. Ending now waits for explicit power-off; this value no longer advances Home. */
+export const ENDING_IDLE_MS = 20000; // retained public constant; Home now requires explicit power-off
+export const FAREWELL_SILENCE_MS = 1800;
 /** `storm`: when the Nov. 3 cue is unavailable, the cut is assumed after the sign-off length, ms. */
 export const NOV3_FALLBACK_CUT_MS = 20000;
 /** `farewell`: playback gain while the station is not tuned (voice ducked, not restarted). */
@@ -318,6 +322,8 @@ export interface StoryDirectorSnapshot {
   /** An illustration (not the storm dock) or a tracked reader is open. */
   readonly reading: boolean;
   readonly deskNoteAvailable: boolean;
+  readonly deskPhotoAvailable?: boolean;
+  readonly stormStage?: "tape" | "aftermath" | "calibration";
   readonly cassetteAvailable: boolean;
   /** Newest accepted task update (newer than the epoch floor), or `null`. */
   readonly latestTaskResults: LatestTaskResults | null;
@@ -439,7 +445,6 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
   let tapeRun: { runId: string; startedAt: number; unavailable: boolean; cut: boolean } | null = null;
   let tapeCount = 0;
   let cutReached = false;
-  let cutHeardWithC = false;
   let caseBackRead = false;
   // wait
   let waitPhase: WaitPhase | null = null;
@@ -455,6 +460,8 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
   let unsubscribePrerender: (() => void) | null = null;
   // ending
   let homeShown = false;
+  let farewellDoneAt = 0;
+  let farewellReadStep = 0;
 
   // --- derived state ------------------------------------------------------------------------
 
@@ -479,7 +486,7 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
   function activeTask(): MvpTaskId | null {
     if (recheck === "active" || recheck === "passed") return "E";
     if (beat === "static") return "B";
-    if (beat === "storm") return "C";
+    if (beat === "storm" && step !== null) return "C";
     if (beat === "wait" && (waitPhase === "D" || waitPhase === "E")) return waitPhase;
     return null;
   }
@@ -491,7 +498,9 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
       return { tasks: ["B"], story: power && tuned && heldMs >= STATIC_HOLD_MS };
     }
     if (beat === "listener") return named ? { tasks: [], story: true } : null;
-    if (beat === "storm" && step === "passed" && cutHeardWithC) return { tasks: ["C"], story: caseBackRead };
+    if (beat === "storm" && caseBackRead && step === null) return { tasks: [], story: cutReached };
+    if (beat === "storm" && step === "passed") return { tasks: ["C"], story: cutReached && caseBackRead };
+    if (beat === "farewell" && farewellPhase === "complete") return { tasks: [], story: now() - farewellDoneAt >= FAREWELL_SILENCE_MS };
     // `step === "active"` with the task already latched means a Tau or cutoff change moved the step back
     // from `passed` (see `judge`). Continue was on offer, so the hidden Continue keeps reporting its reason
     // (Req 2.7, 2.8) until a Valid PASS for the new settings returns the step to `passed`.
@@ -545,9 +554,10 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
     return { generation: latest.generation, matchesCurrentSettings: latestMatches(), confirmed };
   }
 
-  const deskNoteAvailable = (): boolean => BEAT_INDEX[beat] >= BEAT_INDEX.listener;
-  /** Only after the cut was heard with Task C latched (`cutHeardWithC` is set only then). */
-  const cassetteAvailable = (): boolean => cutHeardWithC;
+  const deskNoteAvailable = (): boolean => true;
+  const deskPhotoAvailable = (): boolean => BEAT_INDEX[beat] >= BEAT_INDEX.listener;
+  const cassetteAvailable = (): boolean => cutReached;
+  const stormStage = (): "tape" | "aftermath" | "calibration" => step !== null ? "calibration" : cutReached ? "aftermath" : "tape";
 
   const snapshot = (): StoryDirectorSnapshot => {
     const c = continueState();
@@ -572,6 +582,8 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
       calibrationValid: calibrationValid(),
       reading: reading(),
       deskNoteAvailable: deskNoteAvailable(),
+      deskPhotoAvailable: deskPhotoAvailable(),
+      ...(beat === "storm" ? { stormStage: stormStage() } : {}),
       cassetteAvailable: cassetteAvailable(),
       latestTaskResults: latestSummary(),
       controls: controlState(),
@@ -675,10 +687,14 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
     if (beat === "static" && step === "passed") {
       return c.available ? "Continue when you are ready." : "Keep the station tuned.";
     }
-    if (beat === "storm" && step === "passed" && cutHeardWithC) {
-      if (!caseBackRead) return "Read the cassette case.";
-      return c.available ? "Continue when you are ready." : holdObjective(c.reason);
+    if (beat === "storm") {
+      if (!cutReached) return tapeRun ? "Listen to the storm recording." : "Play Granddad’s November 3 tape.";
+      if (!caseBackRead) return "Read the back of the cassette case.";
+      if (step === null) return "Help Bobo hear the end. Continue to the analyzer.";
+      if (step === "passed") return c.available ? "The voice is clearer. Listen, then Continue." : holdObjective(c.reason);
+      return "Reduce the nearby whistle while keeping her voice clear.";
     }
+    if (beat === "farewell" && farewellPhase === "complete") return c.available ? "Take your time. Continue when you are ready." : "A quiet moment with Bobo.";
     if (beat === "wait") {
       if (waitPhase === "D") {
         if (step === "intro") return "Press Begin calibration to check the detector by the test tone.";
@@ -707,14 +723,14 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
     if (recheck === "active" || recheck === "passed") return c.available ? "Continue" : undefined;
     if (beat === "static" || beat === "listener") return c.available ? "Continue" : undefined;
     if (beat === "storm") {
-      if ((tapeRun === null || tapeRun.cut) && !cutHeardWithC) return "Play the tape";
+      if (tapeRun === null && !cutReached) return "Play the tape";
       return c.available ? "Continue" : undefined;
     }
     if (beat === "wait" && (waitPhase === "D" || waitPhase === "E")) {
       if (step === "intro") return "Begin calibration";
       return c.available ? "Continue" : undefined;
     }
-    if (beat === "farewell" && farewellPhase === "complete") return "Stay with Bobo";
+    if (beat === "farewell" && farewellPhase === "complete") return c.available ? "Continue" : undefined;
     if (beat === "ending" && homeShown) return "Play again";
     return undefined;
   }
@@ -734,6 +750,8 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
       transcript: beat === "farewell" || beat === "ending" ? "vo.nov4.signoff" : beat === "storm" ? "vo.nov3.signoff" : undefined,
       cassetteAvailable: cassetteAvailable(),
       deskNoteAvailable: deskNoteAvailable(),
+      deskPhotoAvailable: deskPhotoAvailable(),
+      ...(beat === "storm" ? { stormStage: stormStage() } : {}),
       bobo: bobo(),
     });
     if (c.available !== lastContinue) {
@@ -831,9 +849,15 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
   function enterStorm(): void {
     enter("storm");
     say(STORY_LINES.stormRig);
+    step = null; // Understand the tape and the kitten before any RF calibration.
+  }
+
+  function beginC(): void {
+    say(STORY_LINES.stormRepair);
     unlock("rf-filtering");
     engineering("C");
     setStep("C", "active");
+    port.goTo("analyzer");
   }
 
   function enterWait(): void {
@@ -913,12 +937,7 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
     tapeRun.cut = true;
     cutReached = true;
     cutscene({ id: "ill3", captionId: "cap.ill3.cut", mode: "storm-cut" }, runId);
-    if (tasks.C) {
-      cutHeardWithC = true;
-      say(STORY_LINES.stormCut);
-    } else {
-      say(STORY_LINES.stormAgain);
-    }
+    say(STORY_LINES.stormCut);
   }
 
   // --- farewell broadcast ---------------------------------------------------------------------
@@ -1011,6 +1030,9 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
     if (farewellPhase === "complete") return;
     farewellPhase = "complete";
     broadcastRun = null;
+    farewellDoneAt = now();
+    farewellReadStep = 0;
+    pendingLine = null;
     say(STORY_LINES.farewellDone);
   }
 
@@ -1145,7 +1167,14 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
     }
     if (beat === "static") enterListener();
     else if (beat === "listener") enterStorm();
-    else if (beat === "storm") enterWait();
+    else if (beat === "storm") {
+      if (step === null) beginC();
+      else enterWait();
+    }
+    else if (beat === "farewell" && farewellPhase === "complete") {
+      if (farewellReadStep++ === 0) say(STORY_LINES.farewellGoodnight);
+      else enterEnding();
+    }
     else if (beat === "wait" && waitPhase === "D") {
       waitPhase = "E";
       setStep("E", "intro");
@@ -1229,14 +1258,14 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
           say(STORY_LINES.listenerPhoto);
           cutscene({ id: "ill1", captionId: "cap.ill1" });
         }
-        if (event.id === "cassette-case" && event.side === "back" && beat === "storm" && cutHeardWithC && !caseBackRead) {
+        if (event.id === "cassette-case" && event.side === "back" && beat === "storm" && cutReached && !caseBackRead) {
           caseBackRead = true;
           say(STORY_LINES.stormCase);
           cutscene({ id: "ill4", captionId: "cap.ill4" });
         }
-        // An object that is not available yet (desk note before `listener`, cassette case before the
-        // cut with C latched) is ignored, so a stray open event can never pause the story.
-        if (trackReaders && (event.id !== "desk-note" || deskNoteAvailable()) && (event.id !== "cassette-case" || cassetteAvailable())) {
+        // Basic repair notes are always available. The cassette unlocks after its cut, independent
+        // of engineering; unavailable objects cannot pause the story.
+        if (trackReaders && (event.id !== "desk-note" || deskNoteAvailable() && (event.side !== "back" || deskPhotoAvailable())) && (event.id !== "cassette-case" || cassetteAvailable())) {
           readers.add(event.id);
         }
         break;
@@ -1247,8 +1276,8 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
         if (event.beat !== beat) break;
         if (event.action === "Continue") onContinue();
         else if (event.action === "Begin calibration") onBegin();
-        else if (beat === "storm" && event.action === "Play the tape" && (tapeRun === null || tapeRun.cut) && !cutHeardWithC) startTape();
-        else if (beat === "farewell" && event.action === "Stay with Bobo" && farewellPhase === "complete") enterEnding();
+        else if (beat === "storm" && event.action === "Play the tape" && (tapeRun === null || tapeRun.cut) && !cutReached) startTape();
+        else if (beat === "farewell" && event.action === "Stay with Bobo" && farewellPhase === "complete") onContinue();
         break;
       case "cue.marker":
         if (event.cueId === "vo.nov3.signoff" && event.marker === "cut" && beat === "storm") tapeCut(event.runId);
@@ -1274,7 +1303,7 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
         if (event.cueId === "vo.nov4.signoff" && beat === "farewell" && recheck === "none") farewellComplete();
         break;
       case "idle.tick":
-        if (beat === "ending" && event.idleMs >= ENDING_IDLE_MS) showHome();
+        // Important ending lines remain until the player continues and switches off.
         break;
       default:
         break;

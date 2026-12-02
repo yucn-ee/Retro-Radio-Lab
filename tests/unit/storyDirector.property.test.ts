@@ -151,11 +151,11 @@ const SCRIPT: Act[] = [
   cont,
   { k: "player", patch: { rfBandwidthSetting: "medium" } },
   { k: "action", beat: "current", action: "Play the tape" },
-  { k: "confirming", ids: ["C"] },
-  { k: "tasks", statuses: { C: "PASS" } },
   { k: "tapeCut" },
   { k: "caseBack" },
   { k: "close", id: "cassette-case" },
+  cont,
+  { k: "confirming", ids: ["C"] },
   { k: "tasks", statuses: { C: "PASS" } },
   cont,
   begin,
@@ -170,7 +170,8 @@ const SCRIPT: Act[] = [
   cont,
   ...Array.from({ length: 13 }, (): Act => ({ k: "tick", ms: 1000, idleMs: 0 })),
   { k: "nov4End" },
-  { k: "action", beat: "farewell", action: "Stay with Bobo" },
+  { k: "tick", ms: 1800, idleMs: 0 },
+  cont, cont,
   { k: "player", patch: { power: false } },
 ];
 
@@ -503,14 +504,16 @@ function property2() {
     h.player({ rfBandwidthSetting: "medium" });
     press("storm", "Play the tape");
     mustNotLatch("C", bads.C);
-    real("C", { C: "PASS" });
-    mustStayLatched("C", bads.after);
     await h.settle();
     const tape = h.lastCue("vo.nov3.signoff");
     if (tape) h.send({ type: "cue.marker", cueId: "vo.nov3.signoff", runId: tape.runId, marker: "cut" });
     h.openObject("cassette-case", "back");
     h.closeObject("cassette-case");
     await h.settle();
+    press("storm", "Continue");
+    mustNotLatch("C", bads.C);
+    real("C", { C: "PASS" });
+    mustStayLatched("C", bads.after);
     real("C", { C: "PASS" });
     press("storm", "Continue");
 
@@ -937,10 +940,10 @@ function property4(stats: { available: number }, mutant: "none" | "lyingReceiver
       let needs: MvpTaskId[] = [];
       if (s.recheck === "active" || s.recheck === "passed") needs = ["D", "E"];
       else if (s.beat === "static") needs = ["B"];
-      else if (s.beat === "storm") needs = ["C"];
+      else if (s.beat === "storm" && s.taskStep !== null) needs = ["C"];
       else if (s.beat === "wait" && s.waitPhase === "D") needs = ["D"];
       else if (s.beat === "wait" && s.waitPhase === "E") needs = ["D", "E"];
-      else if (s.beat !== "listener") throw new Error(`Continue available outside a Continue step (${at})`);
+      else if (s.beat !== "listener" && !(s.beat === "storm" && s.taskStep === null) && !(s.beat === "farewell" && s.farewellPhase === "complete")) throw new Error(`Continue available outside a Continue step (${at})`);
       if (needs.length > 0) {
         // The test-side model decides what a Valid PASS is; the director's own `matchesCurrentSettings` is not used.
         for (const id of needs) {
@@ -1039,6 +1042,7 @@ async function reachContinue(stage: Stage5): Promise<StoryHarness> {
     h.send({ type: "object.opened", id: "cassette-case", side: "back" });
     h.send({ type: "object.closed", id: "cassette-case" });
     await h.settle();
+    press("storm", "Continue");
     pass5(h, { C: "PASS" });
   }
   if (stage === "waitD" || stage === "waitE") {
@@ -1211,6 +1215,7 @@ async function playToCompanionship(h: StoryHarness): Promise<void> {
   h.openObject("cassette-case", "back");
   h.closeObject("cassette-case");
   await h.settle();
+  press("storm", "Continue");
   pass({ C: "PASS" });
   press("storm", "Continue");
   press("wait", "Begin calibration");
@@ -1428,6 +1433,7 @@ async function prefix7(h: StoryHarness, stage: Stage7): Promise<void> {
   h.openObject("cassette-case", "back");
   h.closeObject("cassette-case");
   await settleIfPending(h, "ill4");
+  press("storm", "Continue");
   pass7(h, { C: "PASS" });
   press("storm", "Continue");
   press("wait", "Begin calibration");
@@ -1572,9 +1578,9 @@ describe("Feature: story-progression-p0, Property 7: no hidden time while readin
 //
 // The intended story path with random noise between the steps (same acts as Property 22, readers
 // tracked). After every act: in `static` Bobo is visible only with Task B latched and the station tuned
-// (dial 1075-1084, power on); `deskNoteAvailable` is false in `intro` / `static`, and a photo event sent
+// (dial 1075-1084, power on); `deskPhotoAvailable` is false in `intro` / `static`, and a photo event sent
 // there changes nothing (no reader opens, snapshot unchanged); `cassetteAvailable` is true only after
-// the tape reached the cut with Task C latched; the tape cue starts only on the player's `Play the tape`,
+// the tape reached the historical cut; the tape cue starts only on the player's `Play the tape`,
 // never on `storm` entry.
 
 const SEED_11 = 20260411;
@@ -1591,7 +1597,7 @@ function property11() {
       const before = h.director.getSnapshot();
       const beforeJson = JSON.stringify(before);
       const tapesBefore = tapeCues();
-      const cutPossible = act.k === "tapeCut" && before.beat === "storm" && before.tasks.C && h.lastCue("vo.nov3.signoff") !== undefined;
+      const cutPossible = act.k === "tapeCut" && before.beat === "storm" && h.lastCue("vo.nov3.signoff") !== undefined;
       apply(h, act, seenPass);
       await Promise.resolve();
       const s = h.director.getSnapshot();
@@ -1603,11 +1609,11 @@ function property11() {
         const visible = h.lastPresentation()?.bobo?.presence === "visible";
         if (visible && !(s.tasks.B && tuned)) throw new Error(`Bobo visible in static without Task B and a tuned station (B=${s.tasks.B}, tuned=${tuned})`);
       }
-      if ((s.beat === "intro" || s.beat === "static") && s.deskNoteAvailable) throw new Error(`deskNoteAvailable in ${s.beat}`);
+      if ((s.beat === "intro" || s.beat === "static") && s.deskPhotoAvailable) throw new Error(`deskPhotoAvailable in ${s.beat}`);
       if (act.k === "photo" && (before.beat === "intro" || before.beat === "static") && (s.beat === before.beat)) {
         if (s.reading !== before.reading || JSON.stringify(s) !== beforeJson) throw new Error(`photo event before listener changed the story (${before.beat})`);
       }
-      if (s.cassetteAvailable && !cutWithC) throw new Error("cassetteAvailable before the tape reached the cut with Task C latched");
+      if (s.cassetteAvailable && !cutWithC) throw new Error("cassetteAvailable before the tape reached the historical cut");
       const isPlay = act.k === "action" && act.action === "Play the tape";
       if (tapeCues() > tapesBefore && !isPlay) throw new Error(`tape started by ${act.k} (beat ${before.beat} -> ${s.beat})`);
       if (before.beat !== "storm" && s.beat === "storm" && tapeCues() > tapesBefore) throw new Error("tape started on storm entry");

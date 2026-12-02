@@ -116,7 +116,7 @@ mountGameHost((port) => connectStoryDirector(port, {
 | `listener` | none | naming done (one `bobo.clicked{visible}` while tuned AND desk note back viewed), then `chapter.actionPressed{listener, "Play the tape"}` |
 | `storm` | `setEngineeringTask("C")`, `playCue vo.nov3.signoff` (runId `nov3-<n>`), `showCutscene(ill3, runId)` | Task C confirmed PASS AND a tape run reached its cut while C was latched AND the cassette case back was read |
 | `wait` | `setEngineeringTask("D")`, `goTo("analyzer")` | D confirmed -> `setEngineeringTask("E")`; E confirmed -> `setEngineeringTask("C")` (leaves Service Mode), `goTo("radio")`, pre-render starts; then 12000 ms accumulated tuned time |
-| `farewell` | `playCue vo.nov4.signoff` with `prepare(signal)` (Task 16 pre-render) | `cue.ended` of the current run, or `transcript.completed{vo.nov4.signoff}`; then `chapter.actionPressed{farewell, "Stay with Bobo"}` |
+| `farewell` | `playCue vo.nov4.signoff` with `prepare(signal)` (Task 16 pre-render) | Current-run end or accepted transcript, quiet pause, then two explicit Continue actions (§0g) |
 | `ending` | `stopCue("vo.nov4.signoff")` | `power.changed{off}` or `idle.tick{idleMs >= 20000}` -> Home (`ill6`), action "Play again" (the host restarts) |
 
    - **Task results.** A task is latched only from an `onTaskResults` update whose `confirmed[task].status` is `"PASS"`, and only while the beat waits for it (`static` B, `storm` C, `wait` D then E). A PASS of another task, `<task>.confirming`, `NOT_YET` or `null` never latches anything. Latched tasks are never un-latched. No PASS is ever synthesised. Task A does not exist.
@@ -154,7 +154,7 @@ Spec: `.kiro/specs/story-progression-p0/` (requirements, design). Source: `src/r
 1. `StoryAction` is widened: `"Play the tape" | "Stay with Bobo" | "Play again" | "Begin calibration" | "Continue"`. The last two are new. Both arrive as `chapter.actionPressed` with the `beat` they were presented in. The director ignores an action whose `beat` differs from the current beat. The host already shows `presentation.action` as a generic button label.
 2. New game event `{ type: "object.closed"; id: StoryObjectId }`, the counterpart of `object.opened`. `view.changed` clears all tracked readers.
 3. New director option `trackReaders?: boolean` (default `false`). When `true`, `object.opened` adds the object to the open readers and `object.closed` removes it. While a tracked reader is open, the static hold and the companionship time do not accumulate, Continue is hidden, and naming and the farewell wait. When not set, readers pause nothing, so a host that emits no close events cannot soft-lock the story.
-4. New optional port method `StoryPort.beginTaskEpoch?(): void`. The director calls it before `setEngineeringTask` whenever it starts an epoch (entry to `static` and `storm`, `Begin calibration`, leaving Service Mode after Task E, power off). Without it the director uses only its own epoch floor: updates at or below the floor are ignored, but the monitor's two-render history is not cleared, so a confirmed PASS can combine one pre-epoch and one post-epoch render. History isolation is guaranteed only when the host implements the method. A throwing method is caught.
+4. New optional port method `StoryPort.beginTaskEpoch?(): void`. The director calls it before `setEngineeringTask` whenever it starts an epoch (entry to `static`, starting C after the Storm memory, `Begin calibration`, leaving Service Mode after Task E, power off). Without it the director uses only its own epoch floor: updates at or below the floor are ignored, but the monitor's two-render history is not cleared, so a confirmed PASS can combine one pre-epoch and one post-epoch render. History isolation is guaranteed only when the host implements the method. A throwing method is caught.
 5. New export `beginTaskEpoch(): void` from `src/receiver/dataInterface.ts`, re-exported by `src/receiver/index.ts`. It calls `TaskMonitor.beginEpoch()`: clears the consecutive-PASS history and the recorded request contexts and raises the generation floor. Idempotent. It touches no receiver control and no story record. A render already in flight is dropped by the monitor but still completes for display.
 6. `TaskMonitorUpdate.state?: Readonly<ReceiverStateData>` is new: the snapshot the generation was requested with. Optional so older fakes compile. The director never counts an update without it. New `TaskMonitor.beginEpoch(): void`. The two-consecutive-valid-render rule, evaluators, thresholds and frequency mapping are unchanged.
 7. New types: `TaskStep = "intro" | "active" | "passed"`, `RecheckState = "none" | "needed" | "active" | "passed"`, `ContinueBlockedReason = "confirming" | "settings-changed" | "not-passed" | "reading" | "story"`, `ControlLockReason = "before-task-d" | "before-task-e" | "press-begin" | "calibration-complete"`, `ControlAvailability { enabled: boolean; reasonKey: ControlLockReason | null }`, `Calibration { detectorTauUs: number; audioLpfCutoffHz: number }`, `LatestTaskResults { generation: number; matchesCurrentSettings: boolean; confirmed: Record<MvpTaskId, { status; reasonKey }> }`.
@@ -170,8 +170,10 @@ Spec: `.kiro/specs/story-progression-p0/` (requirements, design). Source: `src/r
 | `calibration` | `Calibration \| null` | Tau and cutoff recorded on Continue after Task E (or after a recheck) |
 | `calibrationValid` | boolean | Live Tau and cutoff equal the record |
 | `reading` | boolean | An illustration other than `ill3` is on screen, or a tracked reader is open |
-| `deskNoteAvailable` | boolean | True from `listener`; photo events before `listener` are ignored |
-| `cassetteAvailable` | boolean | True only after the tape reached the cut with Task C passed |
+| `deskNoteAvailable` | boolean | Basic repair notes are available from Intro (§0g); independent of the private photo |
+| `deskPhotoAvailable` | boolean | True from Listener; earlier photo events are ignored |
+| `stormStage` | optional string | `tape`, `aftermath` or `calibration`, for UI/weather ownership (§0g) |
+| `cassetteAvailable` | boolean | True after the current historical tape reaches its cut; independent of Task C (§0g) |
 | `latestTaskResults` | `LatestTaskResults \| null` | Newest accepted update, reduced |
 | `controls` | `{ detectorTauUs, audioLpfCutoffHz }: ControlAvailability` | Lock state of the two analyzer knobs |
 
@@ -195,8 +197,9 @@ Spec: `.kiro/specs/story-progression-p0/` (requirements, design). Source: `src/r
 | Beat / phase | Step | Action shown | Continue needs | On Continue |
 |---|---|---|---|---|
 | `static` | active, passed | `Continue` | Valid PASS B, power, tuned, hold 2000 ms, not reading | `listener` |
-| `listener` | none | `Continue` | named, not reading | `storm` (epoch C) |
-| `storm` | active, passed | `Play the tape`, then `Continue` | Valid PASS C, cut heard with C latched, cassette case back read | `wait`, Task D `intro` |
+| `listener` | none | `Continue` | named, not reading | `storm`, historical tape |
+| `storm`, memory | none | `Play the tape`, then `Continue` | current tape cut, cassette back read, ill4 settled | fresh epoch C, analyzer |
+| `storm`, calibration | active, passed | `Continue` | Valid PASS C for current settings | `wait`, Task D `intro` |
 | `wait`, Task D | intro, active, passed | `Begin calibration`, `Continue` | Valid PASS D | Task E `intro` (analyzer stays on D) |
 | `wait`, Task E | intro, active, passed | `Begin calibration`, `Continue` | Valid PASS D and E | record calibration, epoch, leave Service Mode, `goTo("radio")`, companionship wait |
 | recheck | needed, active, passed | `Begin calibration`, `Continue` | Valid PASS D and E | record calibration, epoch, `goTo("radio")` |
@@ -285,6 +288,51 @@ All 17 supplied assets and recording-derived captions remain local/ignored pendi
 - Optional time-coded `assets/media-captions.json` replaces test subtitles/transcripts when supplied.
   Current local text/cut alignment is ASR-derived and awaits human review; it is not a licence grant
   or a human listening result. Missing media still offers the formal transcript/fallback lifecycle.
+
+## 0g. Final player experience revision — 2026-12-02
+
+Based on release candidate `0e3c6e7`, branch `codex/final-experience-overhaul`. This developer-
+authorized narrative revision supersedes historical C-before-tape, desk-note-lock and idle-ending
+rules in §0b/§0d/§7 below. DSP algorithms, monitor, numerical gates, frequency mapping and receiver
+state are unchanged. See [implementation/verification record](../ui/final-experience-overhaul.md).
+
+- Intro exposes the repair record/1080 clue. `deskPhotoAvailable` separately exposes the personal
+  photo from Listener. A locked photo event cannot mark it read or hold the reader lifecycle.
+- Listener queues ill1 then ill2. The formal host keeps ill2 Continue inactive while the actual
+  nightly DSP buffer is preparing/playing. Natural end enables reading on; explicit Skip remains.
+  Unavailable speech retains the supplied transcript fallback. This is player presentation, not a
+  new engineering gate.
+- Storm first tells the Nov.3 tape story. A valid current-run cut unlocks the cassette and ill4
+  without requiring C. Continue after ill4 starts a **fresh C epoch** and selects the analyzer.
+  Early C updates cannot latch this future task. C PASS plus Continue is still required for Wait;
+  true B/C/D/E, the calibration record and recheck rules still gate Farewell. No historical rewind
+  is required to repair today's receiver.
+- `stormStage` is `tape` / `aftermath` / `calibration`. Rain belongs only to the tape stage and is
+  faded out after the historical cut, not carried into C/D/E engineering.
+- Granddad's ill5 explanation has six manually advanced paragraphs, using the existing painting.
+  Nov.4 uses the same original master and public calibrated receiver path. Natural end or accepted
+  transcript completion starts `FAREWELL_SILENCE_MS=1800` on the existing visible clock. Continue
+  reads the player's goodnight; another Continue offers power-off. Only the player's power-off
+  opens Home. `ENDING_IDLE_MS` is retained as a legacy export but no longer advances Home.
+- Music belongs to the game session, not an illustration. It starts on the prologue's first valid
+  interaction, ducks under actual speech, remains silent through the final pause/reading, and
+  resumes the same track in Home. Restart/pagehide clear all owners. Radio power stops receiver,
+  spoken program and rain, preserving session BGM for Home. Idle measurement playback fades to
+  zero after 1400 ms and immediately on reading; measured arrays/noise remain untouched.
+- C/D/E listening is a **playback-only audition**, composed from existing published synthesis,
+  RF, detector and LPF stages using the same six-second supplied Station ID input. Fixed seeded
+  noise/interferer, shared factor 1.5 and unchanged player volume; no per-output normalization.
+  Before C/D = settings captured on task start, after = current settings; E = identical signal
+  immediately before/after LPF. These buffers never enter TaskMonitor or CRT data. Changing
+  settings cancels obsolete auditions. A genuine first PASS auditions the current result before
+  the host enables Continue; unavailable playback releases this presentation hold without PASS.
+- Player criteria use the matching current publication's existing evaluator metrics and thresholds.
+  Detector Broadcast Safety Check remains mandatory. Audio Spectrum defaults to measured pre/post
+  curves; COMPARE adds the labelled analytic response. No trace-fitting target or synthetic plot.
+- Notebook outer dimensions remain stable; content scrolls inside. Previous/Next/Contents/KaTeX,
+  photos and original page IDs remain. Backdrop, Escape, Back and mobile tab departure close the
+  reader once; moving a reader during responsive layout does not pretend it was closed.
+
 
 ## 1. Ownership
 

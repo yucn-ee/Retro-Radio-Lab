@@ -53,7 +53,6 @@ export function mountNotebookTurn(stage: HTMLElement, spread: HTMLElement, setTu
       incoming.setAttribute("aria-hidden", "true");
       incoming.classList.add("notebook-turn-measure");
       stage.append(incoming);
-      const endHeight = incoming.getBoundingClientRect().height;
       incoming.remove();
 
       const useFade = reduced.matches;
@@ -74,6 +73,7 @@ export function mountNotebookTurn(stage: HTMLElement, spread: HTMLElement, setTu
         const frontSide = direction === "forward" ? "right" : "left";
         const backSide = direction === "forward" ? "left" : "right";
         const oldFront = spread.querySelector<HTMLElement>(`.notebook-leaf--${frontSide}`)!.cloneNode(true) as HTMLElement;
+        const oldScroll = spread.querySelector<HTMLElement>(`.notebook-leaf--${frontSide}`)!.scrollTop;
         const newBack = incoming.querySelector<HTMLElement>(`.notebook-leaf--${backSide}`)!;
         const underlay = incoming.querySelector<HTMLElement>(`.notebook-leaf--${frontSide}`)!;
         removeIds(oldFront);
@@ -83,6 +83,8 @@ export function mountNotebookTurn(stage: HTMLElement, spread: HTMLElement, setTu
         sheet = layer("notebook-turn-sheet");
         sheet.append(oldFront, newBack);
         board.append(underlay, layer("notebook-turn-shadow"), sheet);
+        // Preserve the visible outgoing page when the player has scrolled it.
+        oldFront.dataset.turnScroll = String(oldScroll);
       } else {
         incoming.classList.remove("notebook-turn-measure");
         incoming.classList.add("notebook-turn-incoming");
@@ -97,6 +99,7 @@ export function mountNotebookTurn(stage: HTMLElement, spread: HTMLElement, setTu
       stage.dataset.turnDirection = direction;
       spread.inert = true;
       stage.append(board);
+      for (const page of board.querySelectorAll<HTMLElement>("[data-turn-scroll]")) page.scrollTop = Number(page.dataset.turnScroll);
       // Both faces are populated before requesting the first animated frame.
       const motion = sheet.getAnimations()[0];
       if (motion) turn.animations.push(motion);
@@ -104,9 +107,6 @@ export function mountNotebookTurn(stage: HTMLElement, spread: HTMLElement, setTu
       if (outgoing) turn.animations.push(outgoing);
       const shadow = board.querySelector(".notebook-turn-shadow")?.getAnimations()[0];
       if (shadow) turn.animations.push(shadow);
-      if (Math.abs(height - endHeight) > .5) {
-        turn.animations.push(stage.animate({ height: [`${height}px`, `${endHeight}px`] }, { ...transition, fill: "both" }));
-      }
       void Promise.all(turn.animations.map((animation) => animation.finished)).then(
         () => { if (active === turn) settle(stage.getClientRects().length > 0); },
         () => { if (active === turn) settle(false); },

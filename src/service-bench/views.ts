@@ -1,3 +1,4 @@
+import { onBackdropClick } from "../game-preview/backdrop-click";
 import { getElement } from "../game-preview/dom";
 import { applyAssetLayout } from "./asset-layout";
 import { mountNotebook } from "./notebook";
@@ -29,9 +30,32 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
   const compactFace = window.matchMedia("(max-width: 680px)");
   let active: ViewName = "radio";
   let switchingNotebook = false;
+  let reading = false;
+  function closeReading() {
+    if (!reading) return;
+    reading = false;
+    notebook.cancelTurn();
+    options?.closedNotebook?.();
+  }
+  function visit() { reading = true; notebook.visit(); }
+  function closeNotebook() {
+    notebook.closeSticky();
+    if (dialog.open) dialog.close();
+    if (compact.matches && active === "notebook") selectTab("radio", true);
+    closeReading();
+  }
+  onBackdropClick(dialog, closeNotebook);
+  notebook.reader.querySelector<HTMLFormElement>(".notebook-heading form")!.addEventListener("submit", (event) => {
+    event.preventDefault(); closeNotebook();
+  });
+  notebook.reader.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && compact.matches && !notebook.reader.querySelector("dialog[open]")) {
+      event.preventDefault(); event.stopPropagation(); closeNotebook();
+    }
+  });
 
   function selectTab(name: ViewName, focusTab = false) {
-    if (active === "notebook" && name !== "notebook") { notebook.cancelTurn(); options?.closedNotebook?.(); }
+    if (active === "notebook" && name !== "notebook") closeReading();
     active = name;
     viewNames.forEach((view, index) => {
       const selected = active === view;
@@ -45,7 +69,7 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
   function pickTab(name: ViewName, focus = false) {
     const openingNotebook = active !== "notebook" && name === "notebook";
     selectTab(name, focus);
-    if (openingNotebook) notebook.visit();
+    if (openingNotebook) visit();
     options?.selectedTab(name);
   }
 
@@ -85,7 +109,7 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
       if (wasNotebookOpen) notebook.heading.focus();
       else if (previousFocus === noteShortcut) tabs[viewNames.indexOf("notebook")].focus();
     } else {
-      const readingNotebook = notebookPanel.contains(previousFocus);
+      const readingNotebook = reading || notebookPanel.contains(previousFocus);
       dialog.append(notebook.reader);
       notebookButton.setAttribute("aria-haspopup", "dialog");
       notebookButton.setAttribute("aria-controls", dialog.id);
@@ -122,7 +146,7 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
     if (compact.matches) selectTab("notebook");
     else dialog.showModal();
     notebook.heading.focus();
-    notebook.visit();
+    visit();
   }
 
   notebookButton.addEventListener("click", openNotebook);
@@ -132,7 +156,7 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
     noteShortcut.click();
   });
   dialog.addEventListener("close", () => {
-    if (!dialog.open) { notebook.cancelTurn(); options?.closedNotebook?.(); }
+    if (!dialog.open && !(compact.matches && active === "notebook")) closeReading();
     if (switchingNotebook) {
       switchingNotebook = false;
     } else if (!compact.matches && !caseNote.open) {
@@ -154,10 +178,12 @@ export function mountBenchViews(onLayoutChange: (compactFace: boolean) => void, 
     closeReaders() {
       notebook.closeSticky(); dialog.close();
       if (active === "notebook") selectTab("analyzer");
+      closeReading();
     },
     selectTab(name: ViewName) { if (compact.matches) selectTab(name); },
     reset() {
       dialog.close();
+      closeReading();
       notebook.reset();
       active = "radio";
       layout();

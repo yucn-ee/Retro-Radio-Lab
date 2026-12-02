@@ -87,11 +87,17 @@ async function toWait(h: StoryHarness): Promise<void> {
   h.closeObject("cassette-case");
   await h.settle();
   press(h, "storm", "Continue");
+  pass(h, "C");
+  press(h, "storm", "Continue");
   expect(h.director.getSnapshot().beat).toBe("wait");
 }
 
 /** Wait: Begin calibration and Continue for Task D, then for Task E. Ends in the companionship wait. */
 function calibrate(h: StoryHarness): void {
+  if (h.director.getSnapshot().beat === "storm") {
+    pass(h, "C");
+    press(h, "storm", "Continue");
+  }
   press(h, "wait", "Begin calibration");
   h.player({ detectorTauUs: 200 });
   pass(h, "D");
@@ -132,7 +138,7 @@ describe("full story path (happy path)", () => {
 
     // Engineering contexts in order (one per task start, plus the return to station reception).
     expect(h.calls.filter((c) => c.method === "setEngineeringTask").map((c) => c.arg)).toEqual(["B", "C", "D", "E", "C"]);
-    expect(h.calls.filter((c) => c.method === "goTo").map((c) => c.arg)).toEqual(["analyzer", "radio"]);
+    expect(h.calls.filter((c) => c.method === "goTo").map((c) => c.arg)).toEqual(["analyzer", "analyzer", "radio"]);
     // Calibration kept: the farewell rendered with the player's settings.
     expect(h.receiver.get()).toMatchObject({ tuningKhz: 1080, rfBandwidthSetting: "medium", detectorTauUs: 200, audioLpfCutoffHz: 2000 });
     expect(h.director.getSnapshot().calibration).toEqual({ detectorTauUs: 200, audioLpfCutoffHz: 2000 });
@@ -140,6 +146,29 @@ describe("full story path (happy path)", () => {
     expect(h.calls).toContainEqual({ method: "stopCue", arg: "vo.nov4.signoff" });
     // No Task A anywhere.
     expect(JSON.stringify(h.events)).not.toContain('"task":"A"');
+  });
+
+  it("holds the farewell lines for explicit reading, with a quiet pause and no idle auto-ending", async () => {
+    const h = createStoryHarness();
+    await playThrough(h, "farewell");
+    const run = h.lastCue("vo.nov4.signoff")!;
+    h.send({ type: "cue.ended", cueId: run.cueId as "vo.nov4.signoff", runId: run.runId });
+    expect(h.lastPresentation()!.line).toBe(STORY_LINES.farewellDone.text);
+    expect(h.director.getSnapshot().continueAvailable).toBe(false);
+    h.tick(1799);
+    press(h, "farewell", "Continue");
+    expect(h.lastPresentation()!.line).toBe(STORY_LINES.farewellDone.text);
+    h.tick(1);
+    press(h, "farewell", "Continue");
+    expect(h.lastPresentation()!.line).toBe(STORY_LINES.farewellGoodnight.text);
+    h.tick(30000, 30000);
+    expect(h.director.getSnapshot().beat).toBe("farewell");
+    expect(h.lastPresentation()!.line).toBe(STORY_LINES.farewellGoodnight.text);
+    press(h, "farewell", "Continue");
+    h.tick(30000, 30000);
+    expect(h.director.getSnapshot()).toMatchObject({ beat: "ending", homeShown: false });
+    h.player({ power: false });
+    expect(h.director.getSnapshot().homeShown).toBe(true);
   });
 
   it("the companionship wait shows no countdown, number or progress", async () => {
@@ -197,36 +226,30 @@ describe("gates", () => {
     expect(h.director.getSnapshot().beat).toBe("listener");
   });
 
-  it("storm: a cut before Task C passes asks for a rewind; the cassette back before the cut with C is ignored", async () => {
+  it("storm: the historical cut unlocks the case before C; only a fresh C PASS after the memory permits Wait", async () => {
     const h = createStoryHarness();
     await toStorm(h);
-    expect(h.director.getSnapshot().beat).toBe("storm");
     press(h, "storm", "Play the tape");
-    h.send({ type: "object.opened", id: "cassette-case", side: "back" }); // not available yet
-    h.send({ type: "cue.marker", cueId: "vo.nov3.signoff", runId: "nov3-1", marker: "cut" });
-    expect(h.lastPresentation()!.line).toBe("Again. I missed the end.");
-    expect(h.lastPresentation()!.action).toBe("Play the tape");
-    expect(h.lastPresentation()!.cassetteAvailable).toBe(false);
-    h.send({ type: "object.opened", id: "cassette-case", side: "back" });
-    await h.settle();
-    expect(h.director.getSnapshot().beat).toBe("storm"); // C not passed, cut not heard with C
-    expect(h.director.getSnapshot().continueAvailable).toBe(false);
-    h.tasks({ B: "PASS", C: "PASS" });
-    expect(h.director.getSnapshot().tasks.C).toBe(true);
-    expect(h.director.getSnapshot().beat).toBe("storm"); // the PASS alone does not advance
-    press(h, "storm", "Play the tape");
-    expect(h.lastCue("vo.nov3.signoff")!.runId).toBe("nov3-2");
-    h.send({ type: "cue.marker", cueId: "vo.nov3.signoff", runId: "nov3-1", marker: "cut" }); // old run: ignored
-    expect(h.director.getSnapshot().cassetteAvailable).toBe(false);
-    h.send({ type: "cue.marker", cueId: "vo.nov3.signoff", runId: "nov3-2", marker: "cut" });
-    expect(h.director.getSnapshot().beat).toBe("storm"); // the cut alone does not advance
-    expect(h.director.getSnapshot().cassetteAvailable).toBe(true);
     h.openObject("cassette-case", "back");
+    expect(h.director.getSnapshot().cassetteAvailable).toBe(false);
+    pass(h, "C"); // out-of-context results cannot pass the later task
+    expect(h.director.getSnapshot().tasks.C).toBe(false);
+    h.send({ type: "cue.marker", cueId: "vo.nov3.signoff", runId: "old-run", marker: "cut" });
+    expect(h.director.getSnapshot().cassetteAvailable).toBe(false);
+    h.send({ type: "cue.marker", cueId: "vo.nov3.signoff", runId: "nov3-1", marker: "cut" });
+    expect(h.lastPresentation()!.line).toBe(STORY_LINES.stormCut.text);
+    expect(h.director.getSnapshot().cassetteAvailable).toBe(true);
+    h.openObject("cassette-case", "back"); h.closeObject("cassette-case");
     await h.settle();
     expect(h.director.getSnapshot().continueAvailable).toBe(true);
     press(h, "storm", "Continue");
+    expect(h.director.getSnapshot()).toMatchObject({ beat: "storm", taskStep: "active", activeTask: "C", tasks: { C: false } });
+    press(h, "storm", "Continue");
+    expect(h.director.getSnapshot().beat).toBe("storm");
+    pass(h, "C");
+    press(h, "storm", "Continue");
     expect(h.director.getSnapshot().beat).toBe("wait");
-    await h.settle();
+    expect(h.cues.filter((c) => c.cueId === "vo.nov3.signoff")).toHaveLength(1);
   });
 
   it("storm: an unavailable Nov. 3 cue falls back to the caption length", async () => {
@@ -328,7 +351,8 @@ describe("farewell broadcast", () => {
     expect(h.lastPresentation()!.transcript).toBe("vo.nov4.signoff");
     h.send({ type: "transcript.completed", cueId: "vo.nov4.signoff" });
     expect(h.director.getSnapshot().farewellPhase).toBe("complete");
-    expect(h.lastPresentation()!.action).toBe("Stay with Bobo");
+    h.tick(1800);
+    expect(h.lastPresentation()!.action).toBe("Continue");
   });
 
   it("a receive-chain change after the warm pre-render makes it stale; playback uses a fresh render", async () => {
@@ -416,14 +440,14 @@ describe("task intros, steps and controls (wait beat)", () => {
     expect(s.taskStep).toBe("intro");
     expect(s.continueAvailable).toBe(false);
     expect(engineeringCalls(h)).toEqual(["B", "C"]);
-    expect(goToCalls(h)).toEqual([]);
+    expect(goToCalls(h)).toEqual(["analyzer"]);
     expect(h.receiver.get().serviceMode).toBe(false);
     const epochs = h.epochCalls;
 
     press(h, "wait", "Begin calibration");
     expect(h.director.getSnapshot().taskStep).toBe("active");
     expect(engineeringCalls(h)).toEqual(["B", "C", "D"]);
-    expect(goToCalls(h)).toEqual(["analyzer"]);
+    expect(goToCalls(h)).toEqual(["analyzer", "analyzer"]);
     expect(h.receiver.get().serviceMode).toBe(true);
     expect(h.epochCalls).toBe(epochs + 1);
   });
@@ -444,7 +468,7 @@ describe("task intros, steps and controls (wait beat)", () => {
     expect(s.taskStep).toBe("intro");
     expect(s.continueAvailable).toBe(false);
     expect(engineeringCalls(h)).toEqual(["B", "C", "D"]); // E not selected yet
-    expect(goToCalls(h)).toEqual(["analyzer"]); // still the analyzer, no return to the radio
+    expect(goToCalls(h)).toEqual(["analyzer", "analyzer"]); // still the analyzer, no return to the radio
     expect(h.receiver.get().serviceMode).toBe(true);
 
     const epochs = h.epochCalls;
@@ -481,7 +505,7 @@ describe("task intros, steps and controls (wait beat)", () => {
     expect(s.tasks).toEqual({ B: true, C: true, D: true, E: true });
     expect(h.receiver.get().serviceMode).toBe(false);
     expect(engineeringCalls(h).slice(-1)).toEqual(["C"]);
-    expect(goToCalls(h)).toEqual(["analyzer", "radio"]);
+    expect(goToCalls(h)).toEqual(["analyzer", "analyzer", "radio"]);
     await h.settle();
   });
 
@@ -791,11 +815,12 @@ describe("narrative pacing", () => {
     expect(s.continueAvailable).toBe(true);
   });
 
-  it("the desk note and photo are unavailable before listener; early photo events are ignored", async () => {
+  it("basic notes are available from intro; private photo events are ignored until listener", async () => {
     const h = createStoryHarness({ director: { trackReaders: true } });
     toStaticReady(h);
-    expect(h.director.getSnapshot().deskNoteAvailable).toBe(false);
-    expect(h.lastPresentation()!.deskNoteAvailable).toBe(false);
+    expect(h.director.getSnapshot().deskNoteAvailable).toBe(true);
+    expect(h.director.getSnapshot().deskPhotoAvailable).toBe(false);
+    expect(h.lastPresentation()!.deskPhotoAvailable).toBe(false);
     h.openObject("desk-note", "back");
     await h.settle();
     expect(h.cutscenes.some((c) => c.request.id === "ill1")).toBe(false);
@@ -816,15 +841,15 @@ describe("narrative pacing", () => {
     expect(h.cutscenes.map((c) => c.request.id)).toEqual(["ill1", "ill2"]);
   });
 
-  it("the cassette case is unavailable until the cut is heard with Task C latched, and the cut line introduces it", async () => {
+  it("the cassette case is unavailable until the historical cut is heard, and the cut line introduces it", async () => {
     const h = createStoryHarness();
     await toStorm(h);
     expect(h.director.getSnapshot().cassetteAvailable).toBe(false);
     expect(h.lastPresentation()!.cassetteAvailable).toBe(false);
 
-    // C latched before the tape runs: still unavailable.
+    // Out-of-context C results cannot latch before the memory.
     pass(h, "C");
-    expect(h.director.getSnapshot().tasks.C).toBe(true);
+    expect(h.director.getSnapshot().tasks.C).toBe(false);
     expect(h.director.getSnapshot().cassetteAvailable).toBe(false);
     h.openObject("cassette-case", "back"); // early: ignored
     await h.settle();
@@ -975,6 +1000,9 @@ describe("reading, illustrations and lines", () => {
       s = h.director.getSnapshot();
       expect(s.reading).toBe(false);
       expect(s.continueAvailable).toBe(true);
+      press(h, "storm", "Continue");
+      expect(h.director.getSnapshot()).toMatchObject({ beat: "storm", activeTask: "C", taskStep: "active" });
+      pass(h, "C");
       press(h, "storm", "Continue");
       expect(h.director.getSnapshot().beat).toBe("wait");
     });
@@ -1371,7 +1399,7 @@ describe("snapshot and event surface", () => {
     expect(s.calibration).toBeNull();
     expect(s.calibrationValid).toBe(false);
     expect(s.reading).toBe(false);
-    expect(s.deskNoteAvailable).toBe(false);
+    expect(s.deskPhotoAvailable).toBe(false);
     expect(s.cassetteAvailable).toBe(false);
     expect(s.latestTaskResults).toBeNull();
     expect(s.controls.detectorTauUs).toEqual({ enabled: false, reasonKey: "before-task-d" });
@@ -1566,6 +1594,9 @@ describe("stabilization: illustrations and audio failures", () => {
       pass(h, "C");
       expect(h.director.getSnapshot().continueAvailable).toBe(true);
       press(h, "storm", "Continue");
+      expect(h.director.getSnapshot().activeTask).toBe("C");
+      pass(h, "C");
+      press(h, "storm", "Continue");
       expect(h.director.getSnapshot().beat).toBe("wait");
       calibrate(h);
       for (let i = 0; i < 9; i++) h.tick(1000);
@@ -1654,8 +1685,10 @@ describe("stabilization: illustrations and audio failures", () => {
       expect(h.cues.filter((c) => c.cueId === "vo.nov4.signoff").every((c) => typeof c.prepare === "function")).toBe(true);
       h.send({ type: "transcript.completed", cueId: "vo.nov4.signoff" });
       expect(h.director.getSnapshot().farewellPhase).toBe("complete");
-      expect(h.lastPresentation()!.action).toBe("Stay with Bobo");
-      h.send({ type: "chapter.actionPressed", beat: "farewell", action: "Stay with Bobo" });
+      h.tick(1800);
+    expect(h.lastPresentation()!.action).toBe("Continue");
+      press(h, "farewell", "Continue");
+      press(h, "farewell", "Continue");
       expect(h.director.getSnapshot().beat).toBe("ending");
     });
   });

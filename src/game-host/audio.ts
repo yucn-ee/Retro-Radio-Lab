@@ -4,19 +4,20 @@ import type { CueId, CueRequest, CueStart, GameEvent } from "./contracts";
 import type { RecordedProgram } from "./media-library";
 
 export const MEDIA_MIX = {
-  music: .18, rain: .45, program: 1, tape: .85,
+  music: .14, rain: .18, program: 1, tape: 1,
   thunder: .30, "page-turn": .65, "bobo-meow": .25, "bobo-appear": .35, button: .50,
-  musicDuck: .25, ambienceDuck: .45, effectDuck: .55, rainFadeMs: 1000,
+  musicDuck: .18, ambienceDuck: .16, effectDuck: .35, rainFadeMs: 1000,
+  receiverActive: .16, receiverIdle: 0, receiverIdleDelayMs: 1400,
 } as const;
 export type Effect = "thunder" | "page-turn" | "bobo-meow" | "bobo-appear" | "button";
-export type ProgramState = { id: RecordedProgram; runId: string; phase: "playing" | "ended" | "stopped"; seconds: number };
+export type ProgramState = { id: RecordedProgram; runId: string; phase: "preparing" | "playing" | "ended" | "stopped" | "unavailable"; seconds: number };
 type AudioId = CueId | RecordedProgram | `sfx.${Effect}`;
 type Slot = "program" | "music" | "rain" | `effect:${string}`;
 type Run = {
   id: AudioId; runId: string; abort: AbortController; gain: number;
   media?: HTMLAudioElement; starting?: Promise<CueStart>;
   playing?: boolean; finished?: boolean; mix?: number; fade?: number; tick?: number;
-  elapsed?: number; loop?: boolean;
+  elapsed?: number; loop?: boolean; fadingOut?: boolean;
 };
 type Prepare = (signal: AbortSignal) => Promise<AudioBuffer>;
 const isProgram = (id: AudioId): id is RecordedProgram => id === "rx.station.id" || id.startsWith("vo.");
@@ -32,8 +33,19 @@ export function createGameAudio(emit: (...events: GameEvent[]) => void, onProgra
   const cooldown = new Map<Effect, number>();
   let receiver: AudioBuffer | null = null;
   let volume = .5;
+  let reading = false;
+  let quietEnding = false;
+  let receiverActivity = false;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
-  function resumeReceiver() { return !receiver || slots.has("program") || output.play(receiver, volume); }
+  function quietReceiver() {
+    clearTimeout(idleTimer);
+    receiverActivity = false;
+    if (!slots.has("program")) output.setVolume(0);
+  }
+  function receiverLevel() { return volume * (!reading && receiverActivity ? MEDIA_MIX.receiverActive : MEDIA_MIX.receiverIdle); }
+
+  function resumeReceiver() { return !receiver || slots.has("program") || output.play(receiver, receiverLevel()); }
   function notify(run: Run, phase: ProgramState["phase"]) {
     if (isProgram(run.id)) onProgram?.({ id: run.id, runId: run.runId, phase, seconds: run.elapsed ?? 0 });
   }
@@ -51,13 +63,13 @@ export function createGameAudio(emit: (...events: GameEvent[]) => void, onProgra
     slots.delete(slot);
     run.abort.abort();
     clearMedia(run);
-    if (slot === "program") { output.stop(); notify(run, "stopped"); remix(); }
+    if (slot === "program") { output.stop(); if (!run.finished) notify(run, "stopped"); remix(); }
   }
   function applyGain(run: Run) {
     const program = slots.get("program");
     const duck = program?.playing && !program.finished;
     const slot = slotOf(run.id);
-    const mix = slot === "music" ? duck ? MEDIA_MIX.musicDuck : 1
+    const mix = slot === "music" ? quietEnding ? 0 : duck ? MEDIA_MIX.musicDuck : 1
       : slot === "rain" ? duck ? MEDIA_MIX.ambienceDuck : 1
       : slot.startsWith("effect:") ? duck ? MEDIA_MIX.effectDuck : 1 : volume;
     const level = Math.max(0, Math.min(1, run.gain * (run.mix ?? 1) * mix));
@@ -114,6 +126,7 @@ export function createGameAudio(emit: (...events: GameEvent[]) => void, onProgra
     media.addEventListener("ended", () => { if (!run.abort.signal.aborted) ended(run); });
     media.addEventListener("error", () => {
       if (slots.get(slotOf(run.id)) !== run || !run.playing) return;
+      notify(run, "unavailable");
       remove(slotOf(run.id)); resumeReceiver();
       if (isStoryProgram(run.id)) emit({ type: "cue.unavailable", cueId: run.id, runId: run.runId });
     }, { once: true });
@@ -146,7 +159,7 @@ export function createGameAudio(emit: (...events: GameEvent[]) => void, onProgra
     } catch {
       if (signal.aborted) return "interrupted";
     } finally { signal.removeEventListener("abort", cancel); }
-    remove("program"); resumeReceiver();
+    if (slots.get("program") === run) { notify(run, "unavailable"); remove("program"); resumeReceiver(); }
     return "unavailable";
   }
   function start(id: AudioId, runId: string, gain: number, prepare?: Prepare, loop = false) {
@@ -161,20 +174,39 @@ export function createGameAudio(emit: (...events: GameEvent[]) => void, onProgra
     if (slot === "program") output.stop();
     const run: Run = { id, runId, abort: new AbortController(), gain, loop };
     slots.set(slot, run);
+    if (slot === "program") { quietReceiver(); notify(run, "preparing"); }
     return run.starting = prepare ? playPrepared(run, prepare) : playAsset(run, url!, loop);
   }
 
   return {
     receiver: {
       unlock: output.unlock,
-      play(buffer: AudioBuffer, level: number) { receiver = buffer; volume = level; return resumeReceiver(); },
+      play(buffer: AudioBuffer, level: number) {
+        receiver = buffer; volume = level;
+        receiverActivity = true; clearTimeout(idleTimer);
+        idleTimer = setTimeout(quietReceiver, MEDIA_MIX.receiverIdleDelayMs);
+        return resumeReceiver();
+      },
       stop() { receiver = null; if (!slots.has("program")) output.stop(); },
       setVolume(level: number) {
         volume = level;
         const program = slots.get("program");
-        if (program) applyGain(program); else output.setVolume(level);
+        if (program) applyGain(program); else output.setVolume(receiverLevel());
       },
     },
+    startSession(runId: string) {
+      return start("music.storybook", runId, MEDIA_MIX.music, undefined, true);
+    },
+    setReading(active: boolean) { reading = active; if (active) quietReceiver(); },
+    quietReceiver,
+    setQuietEnding(active: boolean) { if (active !== quietEnding) { quietEnding = active; remix(); } },
+    setWeather(active: boolean, runId: string) {
+      if (active) return start("amb.rain.loop", runId, MEDIA_MIX.rain, undefined, true);
+      const run = slots.get("rain");
+      if (run?.media && !run.fadingOut) { run.fadingOut = true; fade(run, 0, MEDIA_MIX.rainFadeMs, () => { if (slots.get("rain") === run) remove("rain"); }); }
+      return Promise.resolve<CueStart>("interrupted");
+    },
+    playAudition(runId: string, prepare: Prepare) { return start("rx.station.id", runId, MEDIA_MIX.program, prepare); },
     playCue(request: CueRequest): Promise<CueStart> {
       return start(request.cueId, request.runId, request.cueId === "music.storybook" ? MEDIA_MIX.music
         : request.cueId === "amb.rain.loop" ? MEDIA_MIX.rain : request.cueId === "vo.nov3.signoff" ? MEDIA_MIX.tape : MEDIA_MIX.program,
@@ -196,7 +228,7 @@ export function createGameAudio(emit: (...events: GameEvent[]) => void, onProgra
       const slot = slotOf(id);
       const run = slots.get(slot);
       if (!run || run.id !== id) return;
-      if ((slot === "rain" || slot === "music") && run.media) fade(run, 0, MEDIA_MIX.rainFadeMs, () => remove(slot));
+      if ((slot === "rain" || slot === "music") && run.media) fade(run, 0, MEDIA_MIX.rainFadeMs, () => { if (slots.get(slot) === run) remove(slot); });
       else { remove(slot); if (slot === "program") resumeReceiver(); }
     },
     setGain(id: CueId, gainDb: number) {
@@ -205,8 +237,12 @@ export function createGameAudio(emit: (...events: GameEvent[]) => void, onProgra
       run.gain = Math.min(1, 10 ** (gainDb / 20));
       applyGain(run);
     },
+    stopReceiver() {
+      receiver = null; quietReceiver(); remove("program"); remove("rain"); output.stop();
+      // Music belongs to the game session, not the radio power switch.
+    },
     clear() {
-      receiver = null;
+      receiver = null; quietEnding = false; quietReceiver();
       for (const slot of slots.keys()) remove(slot);
       cooldown.clear(); output.stop();
     },
