@@ -4,7 +4,7 @@ export default defineConfig(({ mode }) => {
   const pages = mode === "pages";
 
   return {
-    base: pages ? "/rrl/" : "/",
+    base: pages ? "/retro-radio-lab/" : "/",
     build: {
       rolldownOptions: {
         // Pages: the mode menu (copied to index.html by the workflow), the formal game and Free Mode.
