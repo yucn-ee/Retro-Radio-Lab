@@ -41,7 +41,7 @@ import {
 } from "./receiver";
 import { defaultStations, renderSynthesis, type StationConfig } from "./synthesis";
 
-/** Vite serves `public/` at the base URL (`/` locally, `/rrl/` on GitHub Pages). */
+/** Vite serves `public/` at the base URL (`/` locally, `/retro-radio-lab/` on GitHub Pages). */
 export const SPEECH_CLIP_URL = `${import.meta.env.BASE_URL}test-audio/speech-test.wav`;
 /** Silence before the speech (covers the 100 ms settling/fade region). */
 export const SPEECH_LEAD_S = 0.1;

@@ -26,7 +26,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - name: Build the game at the Pages project URL (/rrl/)
+      - name: Build the game at the Pages project URL (/retro-radio-lab/)
         run: |
           npm run build -- --mode pages
           cp dist/game-preview.html dist/index.html

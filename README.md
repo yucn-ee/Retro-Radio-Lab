@@ -6,7 +6,7 @@ Retro Radio Lab is a narrative browser game about restoring a vintage AM radio a
 
 Created for **Kiroween 2026 — Resurrection**. The project brings an old technology, manual AM reception, back to life as a playable software receiver.
 
-**Planned game URL:** https://yucn-ee.github.io/rrl/ (not deployed yet).
+**Planned game URL:** https://yucn-ee.github.io/retro-radio-lab/ (not deployed yet).
 
 ## Two ways to play
 
@@ -62,8 +62,8 @@ The final November 4 recording is an input to the AM chain. It is rendered with 
 Requirements: Git, npm and Node.js 24 LTS (or a compatible release). Use a recent desktop Chrome or Edge with audio enabled; headphones or speakers are recommended.
 
 ```sh
-git clone https://github.com/yucn-ee/rrl.git
-cd rrl
+git clone https://github.com/yucn-ee/retro-radio-lab.git
+cd retro-radio-lab
 npm ci
 npm run dev
 ```

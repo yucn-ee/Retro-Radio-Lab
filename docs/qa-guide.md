@@ -22,7 +22,7 @@ Start Chrome with `--remote-debugging-port=9235 --autoplay-policy=no-user-gestur
 
 | Script | Build | What it proves |
 | --- | --- | --- |
-| `scripts/qa/pages-smoke.mjs` | Pages build at `/rrl/` (`RRL_RELEASE=1` for full media) | Menu, Story/Free entries, fonts, images, media served under `/rrl/`, Broadcast Check, no 404 or JS error |
+| `scripts/qa/pages-smoke.mjs` | Pages build at `/retro-radio-lab/` (`RRL_RELEASE=1` for full media) | Menu, Story/Free entries, fonts, images, media served under `/retro-radio-lab/`, Broadcast Check, no 404 or JS error |
 | `scripts/qa/final-experience.mjs` | Full formal media (variants: missing / pending media) | Complete Story Mode walk with real B–E gates, audio ownership, gains |
 | `scripts/qa/final-media.mjs`, `final-gameplay.mjs` | Full formal media | Media lifecycle and gameplay walk |
 | `scripts/qa/tuning-boundaries.mjs`, `player-experience-polish.mjs` | Any current build | Dial limits, knob precision, analyzer mode behaviour |
