@@ -56,32 +56,16 @@ export function mountRadio({ onChange, onCommit, readTuning, volumeDescription =
   }
 
   // UI sensitivity only: receiver values and the artwork remain on the full 1 kHz dial.
-  let fine = false;
+  // The separate Fine / −1 / +1 bar was removed; the knob keeps Shift-drag precision, the
+  // 1 kHz arrows and wheel, and Shift + arrows / Page Up / Down for 10 kHz.
   let wheelTimer: ReturnType<typeof setTimeout> | undefined;
   let wheelDelta = 0;
   let wheelChanged = false;
-  const assist = document.createElement("div");
-  assist.className = "tuning-assist";
-  assist.setAttribute("role", "group");
-  assist.setAttribute("aria-label", "Precision tuning");
-  assist.innerHTML = `<button type="button" class="ui-button" data-fine aria-label="Fine tuning sensitivity" aria-pressed="false" title="Lower drag sensitivity. Shift also enables fine tuning.">Fine</button>
-    <button type="button" class="ui-button" data-step="-1" aria-label="Tune down by 1 kHz">−1</button>
-    <output aria-label="Selected frequency"></output>
-    <button type="button" class="ui-button" data-step="1" aria-label="Tune up by 1 kHz">+1</button>`;
-  panel.append(assist);
-  const fineButton = assist.querySelector<HTMLButtonElement>("[data-fine]")!;
-  fineButton.addEventListener("click", () => {
-    fine = !fine;
-    fineButton.setAttribute("aria-pressed", String(fine));
-  });
-  for (const button of assist.querySelectorAll<HTMLButtonElement>("[data-step]")) {
-    button.addEventListener("click", () => tuneDirectly(input.valueAsNumber + Number(button.dataset.step)));
-  }
   const help = document.getElementById("rotary-help");
-  if (help) help.textContent = "Drag around the knob to tune. Fine or Shift lowers sensitivity. Arrows and wheel: 1 kHz. Shift + arrows or Page Up / Down: 10 kHz. The scale sets a coarse frequency.";
-  getElement("dial").title = "Drag to tune · Fine / Shift for precision · Wheel 1 kHz";
+  if (help) help.textContent = "Drag around the knob to tune. Hold Shift while dragging for fine tuning. Arrows and wheel: 1 kHz. Shift + arrows or Page Up / Down: 10 kHz. The scale sets a coarse frequency.";
+  getElement("dial").title = "Drag to tune · Shift for precision · Arrows / wheel 1 kHz";
 
-  const tuning = mountRotaryControl(getElement("dial"), input, setFrequency, () => onCommit("tuning"), paintTuning, undefined, undefined, (event) => fine || event.shiftKey ? .03 : .3);
+  const tuning = mountRotaryControl(getElement("dial"), input, setFrequency, () => onCommit("tuning"), paintTuning, undefined, undefined, (event) => event.shiftKey ? .03 : .3);
   const paintVolume = (gain: number) => artwork.volume(gain * 100);
   const volumeDial = mountRotaryControl(getElement("volume-dial"), volume, setVolume, undefined, paintVolume, volumeStop);
   const filter = mountBandwidthControl((bandwidth) => {
@@ -162,11 +146,6 @@ export function mountRadio({ onChange, onCommit, readTuning, volumeDescription =
     focusDial() { input.focus({ preventScroll: true }); },
     render(settings: RadioSettings, powered: boolean) {
       panel.dataset.powered = String(powered);
-      assist.querySelector("output")!.value = `${settings.frequencyKhz} kHz`;
-      for (const button of assist.querySelectorAll<HTMLButtonElement>("button")) {
-        const step = Number(button.dataset.step ?? 0);
-        button.disabled = !powered || (step < 0 && settings.frequencyKhz <= dial.min) || (step > 0 && settings.frequencyKhz >= dial.max);
-      }
       power.textContent = powered ? "On" : "Standby";
       powerSwitch.setAttribute("aria-pressed", String(powered));
       input.disabled = volume.disabled = scaleControl.disabled = down.disabled = up.disabled = !powered;

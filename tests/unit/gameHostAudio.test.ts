@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createGameAudio, MEDIA_MIX } from "../../src/game-host/audio";
+import { createGameAudio, MEDIA_MIX, programLevel } from "../../src/game-host/audio";
 import { createReceiverState } from "../../src/receiver";
 import { sameReceiverSettings } from "../../src/service-bench/bench-state";
 
@@ -26,7 +26,9 @@ describe("game host audio ownership", () => {
     expect(audio.playCue(request)).toBe(start);
     await expect(start).resolves.toBe("playing");
     expect(prepare).toHaveBeenCalledTimes(1);
-    expect(device.play).toHaveBeenNthCalledWith(2, signoffRender, .5, { loop: false, ended: expect.any(Function) });
+    // Program slot level = programLevel(volume .5, cue gain 1) = min(.94, 2 × .5) × 1 = .94.
+    expect(device.play).toHaveBeenNthCalledWith(2, signoffRender, programLevel(.5, MEDIA_MIX.program), { loop: false, ended: expect.any(Function) });
+    expect(programLevel(.5, MEDIA_MIX.program)).toBeCloseTo(.94, 10);
 
     const options = (device.play.mock.calls as unknown[][])[1][2] as { ended: () => void };
     options.ended();

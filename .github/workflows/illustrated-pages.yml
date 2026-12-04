@@ -1,20 +1,21 @@
-name: Deploy Illustrated UI to GitHub Pages
+name: Deploy Retro Radio Lab to GitHub Pages
 
 on:
   push:
     branches:
-      - codex/illustrated-ui
+      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: illustrated-ui-pages
+  group: pages
   cancel-in-progress: false
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/codex/illustrated-ui'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -25,16 +26,32 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - name: Build the game at the Pages project URL
+      - name: Build the game at the Pages project URL (/rrl/)
         run: |
           npm run build -- --mode pages
           cp dist/game-preview.html dist/index.html
+      - name: Ship licence and credit notices with the game
+        run: |
+          mkdir -p dist/licenses
+          cp LICENSE ASSET_CREDITS.md dist/
+          cp licenses/*.txt dist/licenses/
+          # KaTeX (MIT) JavaScript is bundled; ship its notice from the installed package.
+          cp node_modules/katex/LICENSE dist/licenses/KaTeX-LICENSE.txt
+      - name: Check the entry pages and refuse private material
+        run: |
+          for page in index.html game-preview.html game.html service-bench.html; do
+            test -f "dist/$page" || { echo "missing dist/$page"; exit 1; }
+          done
+          if find dist \( -iname '*.env*' -o -iname '*receipt*' -o -iname 'SOURCE.csv' \
+              -o -iname 'local-*' -o -iname '*manifest*.json' -o -iname '*.zip' \) | grep .; then
+            echo "Private or provenance file found in dist"; exit 1
+          fi
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
 
   deploy:
-    if: github.ref == 'refs/heads/codex/illustrated-ui'
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:

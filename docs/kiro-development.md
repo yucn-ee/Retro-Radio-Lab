@@ -1,4 +1,4 @@
-# Kiro Development Record
+docs/kiro-development.md# Kiro Development Record
 
 Record of the Kiro features used on Retro Radio Lab, for Kiroween 2026 review.
 Rule for this file: an item is marked **Verified** only after it was actually run and its result observed. Created or configured but never run is marked **Configured, not yet run**. Planned items are marked **Planned**.
@@ -93,7 +93,7 @@ Not yet observed: whether the agent panel preloads the `resources` files, and wh
 Status: **evaluation only. Nothing installed, no `mcp.json` written.** Checked on this machine on 2026-12-01:
 - Node.js v26.13.1, npm/npx 11.20.0 (the MCP server needs a Node LTS).
 - Google Chrome 158.0.8127.37 at `C:\Program Files\Google\Chrome\Application\chrome.exe` (the server officially supports Chrome stable and Chrome for Testing).
-- No workspace or user `mcp.json` exists. No Powers directory was found (`C:\Users\yujin\.kiro\powers` returned nothing), so no Power appears to be installed.
+- No workspace or user `mcp.json` exists. No Powers directory was found (`%USERPROFILE%\.kiro\powers` returned nothing), so no Power appears to be installed.
 - The kiro.dev Powers listing has no Chrome DevTools Power (`/powers/chrome-devtools/` returns 404). Listed browser-related Powers are BrowserStack (real device and browser cloud, may need an account) and Kane CLI (natural-language Chrome automation). Neither is needed. Not recommended: they add an external service for no gain over the free local option.
 
 Candidate: `chrome-devtools-mcp` (official ChromeDevTools project, free, runs locally, no account). It starts its own Chrome when the first tool that needs a browser is called.

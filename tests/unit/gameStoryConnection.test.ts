@@ -5,10 +5,13 @@ const core = vi.hoisted(() => ({
   create: vi.fn(), connect: vi.fn(), cancel: vi.fn(), dispose: vi.fn(),
   beat: "wait", factory: undefined as undefined | ((get: () => unknown) => unknown),
 }));
-vi.mock("../../src/receiver", () => ({
+// Partial mock: real constants (e.g. FINAL_BROADCAST_LOW_NOISE_RECEPTION) and other exports stay intact.
+vi.mock("../../src/receiver", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/receiver")>()),
   createFinalBroadcastPrerender: core.create,
   connectStoryDirector: core.connect,
 }));
+import { FINAL_BROADCAST_LOW_NOISE_RECEPTION } from "../../src/receiver";
 import { connectGameStory } from "../../src/game-host/story-connection";
 
 beforeEach(() => {
@@ -28,6 +31,8 @@ it("uses the public prerender cache and cancels ready as well as loading data on
   const get = vi.fn();
   core.factory!(get);
   expect(core.create).toHaveBeenCalledWith(get, expect.any(Object));
+  // The farewell prerender receives the documented low-noise reception condition.
+  expect(core.create.mock.calls[0][1]).toMatchObject({ reception: FINAL_BROADCAST_LOW_NOISE_RECEPTION });
   connection.onEvent({ type: "power.changed", on: false });
   expect(core.cancel).toHaveBeenCalledOnce();
   abort.abort();

@@ -205,7 +205,7 @@ export const STORY_LINES = Object.freeze({
   listenerPhoto: { speaker: YOU, text: "Same white patch over one eye. Same radio." },
   listenerLost: { speaker: BOBO, text: "The cat flickers. It only stays while the station plays." },
   listenerNaming: { speaker: YOU, text: "Bobo. Every night, you waited for her to say good night. Granddad kept a tape from the night of the storm." },
-  stormRig: { text: "A cassette in Granddad’s handwriting: November 3. This is the night Bobo remembers." },
+  stormRig: { text: "Granddad left a recording dated November 3, 1978. It was the night of the storm. Perhaps this is the voice Bobo has been waiting for." },
   stormCut: { speaker: YOU, text: "The storm took the station off the air. Right before the good night." },
   stormRepair: { speaker: YOU, text: "We can’t change that night. But perhaps we can help this radio carry her voice clearly again." },
   stormTaskC: { speaker: YOU, text: "The whistle is gone and she's still there." },
@@ -688,7 +688,7 @@ export function connectStoryDirector(port: StoryPort, options: StoryDirectorOpti
       return c.available ? "Continue when you are ready." : "Keep the station tuned.";
     }
     if (beat === "storm") {
-      if (!cutReached) return tapeRun ? "Listen to the storm recording." : "Play Granddad’s November 3 tape.";
+      if (!cutReached) return tapeRun ? "Listen to the storm recording." : "Play the recording Granddad made on November 3, 1978.";
       if (!caseBackRead) return "Read the back of the cassette case.";
       if (step === null) return "Help Bobo hear the end. Continue to the analyzer.";
       if (step === "passed") return c.available ? "The voice is clearer. Listen, then Continue." : holdObjective(c.reason);

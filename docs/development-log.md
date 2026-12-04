@@ -1645,3 +1645,183 @@ Only source, tests and documentation are eligible for commit/push. Formal assets
 records, builds and screenshots stay private/ignored; no deployment or main merge. Human listening
 still must judge speech intelligibility, noise comfort, bandwidth differences and the emotional
 pause/Home pacing; physical Windows/mobile browsers remain developer acceptance work.
+
+## 2026-12-02 — Kiro final polish (`kiro/final-polish`, from `56c92eb`)
+
+Kiro took over after Codex. Uncommitted on the local Windows private review copy; push URL left
+disabled. No new spec, dependency, generated art/voice/caption, task or story beat.
+
+### Round 1: broadcasts, meters, notebook, Listener
+
+- Measured (Node, shipped `renderFinalBroadcast` chain, 1080 / medium / RC 200 µs / LPF 2000 Hz,
+  ffmpeg `ebur128`): Station ID −19.4 LUFS, nightly −20.6 LUFS, Nov.4 −19.6 LUFS, all peaks
+  −3.0 to −3.4 dBFS (renders are peak-normalised). Inter-word floor (10th-percentile 50 ms RMS)
+  about −31 dB from the RF Noise_Source plus Hiss_Source.
+- `FINAL_BROADCAST_LOW_NOISE_RECEPTION` (Nov.4 only): Noise_Source sigma ×0.3, hiss ×0.3. Floor
+  −31 → −41.8 dB. Full AM chain and the player's live RF/RC/LPF still run; the clean master is never
+  played. Engineering task renders do not pass it.
+- `src/game-host/program-mix.ts`: playback gain Station ID +2 dB, nightly +2 dB, Nov.4 +0.5 dB, peak
+  ≤ −1 dBFS. Playback mix only.
+- Analyzer pass-zone meters (`calibration-meters.ts`) from `TASK_C/D/E`, CALIBRATED badge on PASS.
+- Notebook: Teaching example / Analytic / Illustrative tags; signal-and-noise, RF bandwidth and RC
+  comparison charts computed with shipped DSP from a fixed input (`notebook-teaching-data.ts`).
+- Listener: story text first, nightly sign-off on Listen. Nov.3 wording and "Play the recording" label.
+
+### Round 2: final minor adjustments (third playtest)
+
+1. Analyzer MODE SELECT: hidden in the game (kept on `service-bench.html` and with `?dev=1`).
+   `setEngineeringTask` picks the mode: B/C RF Spectrum (`rf-filter`), D Detector Output,
+   E Audio Output. COMPARE, HOLD, POWER and the RC/LPF knobs are unchanged. The analyzer art,
+   other controls and the instrument size are unchanged. The painted area behind the old picker
+   needs a visual check.
+2. Removed the Fine / −1 / kHz / +1 bar (`radio.ts`) and its CSS (including the 3.5rem panel padding
+   reserved for it below 1200 px). The knob keeps drag, Shift-drag fine tuning, 1 kHz arrows/wheel,
+   Shift+arrows / Page Up/Down 10 kHz, the scale click and the range input's ARIA value.
+3. Audition gain: `AUDITION_PLAYBACK_GAIN` 1.5 → 3.5 (+7.4 dB), one gain per Before/Current pair,
+   shared −1 dBFS ceiling guard (lowers both together; no per-output normalisation). Node measurement
+   of the same chain on the Station ID excerpt, gain 1: loudest peak 0.202 (WIDE, whistle) across
+   C ideal WIDE/MED/NARROW, RC 20/60/200/600/2000 µs, E before-LPF and LPF 1200/2000/3000/6000 Hz.
+   At 3.5 that is −3.0 dBFS. MED/RC 200 µs speech (90th-percentile 50 ms RMS) −23.7 → −16.3 dBFS.
+   Story programs, BGM, rain and effects are unchanged.
+4. Task E meters. The data path was already correct: every fresh render's Task Monitor update
+   carries that render's metrics, including while confirming. The display hid the changes:
+   - voice loss sat at 0.2–16% of a [0, 9] dB bar
+   - broadcast tracking error shows as "0.011" at 3 digits
+   - each re-measure swapped the meters for a text line
+
+   Changes:
+   - hiss bar 0–50 dB
+   - voice-loss bar 0–6 dB on a labelled square-root display scale (the zone edge uses the same scale)
+   - voice loss shown to 3 digits, broadcast tracking error to 4
+   - while checking, the rows stay in place but values, markers and verdicts are hidden
+
+   Thresholds, evaluator and freshness rules are unchanged. Measured with the shipped service render
+   (Node harness, RC 200 µs, Broadcast Safety Check incl. LPF):
+
+   | Cutoff Hz | Hiss red. dB | Worst voice loss dB | Bcast TE | Bcast ratio | Result | Hiss bar % | Voice bar % |
+   | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |
+   | 1500 | 38.30 | 9.303 | 0.00981 | 0.73657 | too dull | 76.6 | 100 |
+   | 1700 | 33.50 | 3.010 | 0.01114 | 0.73657 | too dull | 67.0 | 70.8 |
+   | 1800 | 31.32 | 1.454 | 0.01134 | 0.73657 | PASS | 62.6 | 49.2 |
+   | 1900 | 29.25 | 0.667 | 0.01143 | 0.73657 | PASS | 58.5 | 33.3 |
+   | 2000 | 27.28 | 0.304 | 0.01147 | 0.73657 | PASS | 54.6 | 22.5 |
+   | 2200 | 23.70 | 0.067 | 0.01149 | 0.73657 | PASS | 47.4 | 10.5 |
+   | 2400 | 20.68 | 0.016 | 0.01150 | 0.73657 | PASS | 41.4 | 5.2 |
+   | 2600 | 18.11 | 0.004 | 0.01150 | 0.73657 | too much hiss | 36.2 | 2.7 |
+   | 3000 | 14.03 | 0.000 | 0.01150 | 0.73657 | too much hiss | 28.1 | 0.8 |
+
+   The broadcast level ratio does not depend on the Audio LPF (true of the DSP, not a display limit).
+   The voice pass edge (3 dB) is at 70.7% on the square-root bar.
+5. Workshop background: `src/game-preview/assets/v2/workshop_bg3.png`, a byte-identical copy of the
+   supplied `workshop_bg3.png` from the developer's local art folder (SHA-256 C02DC78E…8A76, 1670×942). No `.webp` was
+   found, and nothing was converted. Desktop and mobile both use it (same canvas and hotspot table
+   as before). The notebook / repair-note hotspot moved to the open book, [251, 750, 428, 135] →
+   [59, 747, 426, 141], and the glow/hover outline follows the new book. Radio, analyzer, Bobo, HUD,
+   prompts, illustrations and the separate Service Bench room (`service-bench-bg.png`) are unchanged.
+
+QA scripts:
+- `final-*` scripts assert E opens Audio Output, then switch to Audio Spectrum through the retained
+  `#mode-select` element to keep their spectrum assertions.
+- `player-experience-polish`: knob keys replace the removed −1/+1 buttons; the removed Fine-button
+  drag check is dropped.
+- `tuning-boundaries`: knob keys replace the removed buttons.
+
+Focused checks: `tsc --noEmit` exit 0; `tests/unit/finalPolish.test.ts` and
+`tests/unit/gameStoryConnection.test.ts` 12 passed. The full suite, build and browser playthrough
+are left to the developer.
+
+### Round 3: replacement host recordings (private, not committed)
+
+Package `RRL_voice_replacement` (README + VOICE_MANIFEST.json): four new ElevenLabs masters,
+a new Nov.3 tape cut and retimed captions. Installed by a local script that first checks every
+package SHA-256 against the manifest, then copies the six current files to a backup folder outside
+the repository (`<private backup folder>/voice-freeplan-<timestamp>`), then overwrites
+only those six files. No recording was regenerated or edited.
+
+| Cue | Old s | New s |
+| --- | ---: | ---: |
+| Station ID | 8.516 | 8.829 |
+| Nightly | 17.711 | 18.207 |
+| Nov.3 master / tape cut | 17.162 / 16.14 | 16.274 / 15.18 |
+| Nov.4 master | 22.361 | 23.171 |
+
+- Captions: nightly, Nov.3 and Nov.4 are retimed drafts. `rx.station.id` is intentionally absent
+  until its text is confirmed; `programCaptions` is optional, so Station ID plays without subtitles.
+- Local private records `assets/source/manifest.json` and `local-runtime-SHA256SUMS.txt` now list
+  the new hashes, sizes and durations; the manifest is stored as
+  `assets/source/voice-replacement-manifest.json`.
+- Hard-coded duration check (read: `audio.ts`, `host.ts`, `media-library.ts`, `media-reception.ts`,
+  `finalBroadcast.ts`, `storyDirector.ts`, `scripts/qa/final-experience.mjs`): playback ends on the
+  real buffer/media end, and subtitles come from the captions file. A repository-wide text search was
+  not possible in this session (terminal output unavailable). QA duration guards
+  (nightly buffer 17–19 s, Nov.4 buffer > 22 s) still hold. `NOV3_FALLBACK_CUT_MS = 20000` is the
+  missing-audio caption fallback, not a recording length; left unchanged (story timing).
+- Unchanged: low-noise final reception, per-program gains, audition gain 3.5, story, tasks, UI, SFX.
+- Rights: the package is not evidence of clearance. Old free-plan recordings stay in the private
+  backup only.
+
+### Round 4: Free Mode entry restored (UI and entry only)
+
+The Game Host integration dropped the prototype's Free Mode. The existing pieces cover it:
+
+- `game-preview.html` (copied to `index.html` by the Pages workflow) keeps its mode menu art.
+  `src/game-preview/main.ts`: Story Mode goes to `./game.html`, Free Mode goes to
+  `./service-bench.html?mode=free`. The old prototype workshop is still reachable with `?preview=1`.
+- `src/service-bench/bench.ts` with `?mode=free`:
+  - receiver created with `detectorMode: "rc"` so Detector RC and Audio LPF act on the real render
+  - objective HUD, Debug task preview, story progress and Bobo narration hidden
+  - task-specific hint text hidden
+  - Workshop link relabelled "‹ Modes", pointing back to the menu
+  - manual Mode Select, COMPARE, HOLD, POWER, tuning, RF, RC, LPF, measured audio and the full
+    notebook stay as on the standalone bench; there is no Story Director, so there is no gating
+- `vite.config.ts` `pages` input now builds `game-preview.html`, `game.html` and `service-bench.html`.
+  Links are relative, so they work under the `/rrl/` base.
+
+Unchanged: Story Director, story flow, final broadcast, DSP, evaluators, thresholds, game.html.
+The deployment workflow still triggers only on `codex/illustrated-ui`; nothing was deployed.
+
+### Round 5: notebook accuracy and readability
+
+Notebook-only files: `notebook-diagrams.ts`, `notebook-carrier.ts`, `notebook-teaching-data.ts`,
+`notebook-pages.ts`, `notebook.css`, plus one line in `notebook.ts`. No DSP, state, evaluator,
+threshold, audio, story or other UI change. Checked against the code:
+
+- RC-mode chain (`renderPipeline.ts`, `audioStage.ts`): RF input (A + B + seeded noise) → RF filter
+  → `rcDetect` → Detector_Chain (4th-order 2500 Hz LPF, 2nd-order 20 Hz HPF) → seeded 3–10 kHz hiss
+  (on-band) → `normalizeDetectorOutput` (−3 dBFS peak after 100 ms) → Audio LPF (8th order) → buffer
+  → playback gain. Ideal mode: RF filter → |x| → same fixed filters → normalize; no hiss or LPF.
+- Paths: Story B/C use ideal; D/E use RC with the service tone only; Nov.4 uses RC with speech and
+  low-noise reception; Free Mode uses RC on stations.
+- Taps (`measurements.ts`): RF Spectrum = RF out + analytic response, COMPARE adds RF in; AM Waveform =
+  RF out, adds the model envelope; Detector Output = raw + post-chain, adds the aligned reference;
+  Audio Output = LPF out, adds LPF in; Audio Spectrum = LPF in + out, COMPARE adds the LPF response.
+- HOLD (`bench-state.ts`, `bench.ts`): the CRT draws only the held publication; renders continue but
+  are not drawn; releasing clears it.
+- RC example: fc 8 kHz, m 0.8, fm 500 Hz, amplitude 1, raw `rcDetect`. τ ≤ √(1−m²)/(2π fm m) ≈ 238.7 µs.
+- Knob: τ(u) = 20·100^u µs, matches `detectorScale`. Dial 600–1600, windows 1075–1084 / 1086–1095 at
+  0.4 scaled kHz per dial kHz, guard 1085.
+- FFT: Hann, 20·log10(2|X|/Σw), so 0 dBFS = full-scale sine.
+
+Free Mode now hides the recording-photo button (every page is unlocked there).
+
+### Round 6: loudness and Free Mode analyzer
+
+Cause of the low level: no gain was applied twice. The default fractions were simply small.
+- Live radio played at volume × 0.16, which is 0.08 at the default 0.5.
+- Programs and auditions played at volume alone (0.5), though every buffer is already peak-limited
+  to −1 dBFS.
+
+`src/game-host/audio.ts`:
+- Live radio: receiverActive .16 → .32.
+- Effects: button .5 → 1, page turn .65 → 1, meow .25 → .5, Bobo appear .35 → .7, thunder .3 → .45.
+- Ambience: rain .18 → .27, BGM .14 → .22. Duck ratios unchanged.
+- Program slot: `programLevel(volume, cueGain) = min(.94, 2 × volume) × cueGain`, used for both the
+  first play and every later update. setGain ducks stay exactly −18 dB. volume 0 → 0;
+  0.5 → .94 (was .5); 1.0 → .94 (was 1.0, so above 0.5 the knob no longer raises programs).
+
+`src/game-host/media-reception.ts`: `AUDITION_PLAYBACK_GAIN` 3.5 → 7, with the existing shared −1 dBFS
+pair ceiling.
+
+Free Mode analyzer: `[data-free]` applies the Story host's analyzer rules (hidden text heading,
+CRT legend placement, locked-knob style). Art, layout and controls were already shared. Free Mode
+playback gain was not changed.

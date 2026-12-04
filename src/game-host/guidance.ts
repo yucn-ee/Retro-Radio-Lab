@@ -8,7 +8,7 @@ export function storyClue(story: StoryPresentation, snapshot?: StoryDirectorSnap
     case "static": return "Turn the dial and watch the Tuned light. Service Bench shows the carrier; Notebook → Frequency Tuning explains the two scales.";
     case "listener": return "Greet the little cat while the station plays. Open Granddad’s notebook and turn the photograph over.";
     case "storm":
-      if (snapshot?.stormStage === "tape") return "Play Granddad’s November 3 tape. You can return to the desk while it plays.";
+      if (snapshot?.stormStage === "tape") return "Choose Play the recording to hear Granddad’s November 3, 1978 recording from the night of the storm. You can return to the desk while it plays.";
       if (snapshot?.stormStage === "aftermath") return "Open the notebook, then read the back of the cassette case. When you are ready, Continue to help Bobo hear the end.";
       return "Compare the bandwidth buttons and listen to the same voice each time. Keep the voice clear while reducing the nearby whistle. Fresh measurements tell you when to Continue.";
     case "wait":

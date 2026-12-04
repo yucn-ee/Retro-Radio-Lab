@@ -142,7 +142,9 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     mediaSubtitle = { id: state.id, text };
     paintDialogue();
   }
-  const player = mountStorybook({ stormDock: layout.stormDock });
+  // ill2 owner's Listen action; cleared when that cutscene settles.
+  let nightlyListen: (() => void) | undefined;
+  const player = mountStorybook({ stormDock: layout.stormDock, onRadioListen: () => nightlyListen?.() });
   let memoryMusic = 0;
   const memories = createCutsceneQueue(async (request) => {
     objects.close();
@@ -152,16 +154,23 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     const owner = ++memoryMusic;
     syncReading();
     const reading = player.showCutscene(request);
-    if (request.id === "ill2") player.setRadioState("ill2", "preparing");
     const master = voiceMasterUrl("vo-nightly-signoff");
     if (request.id === "ill2" && master && receiver.get().power) {
-      const settings = receiver.get();
-      void audio.playProgram("vo.nightly.signoff", `nightly-${sessionNumber}-${owner}`, (signal) => renderRecordedReception(master, settings, signal));
+      // Story text first; the nightly sign-off starts only on the player's Listen.
+      nightlyListen = () => {
+        nightlyListen = undefined;
+        if (memoryMusic !== owner) return;
+        if (!receiver.get().power) { player.setRadioState("ill2", "unavailable"); return; }
+        const settings = receiver.get();
+        void audio.playProgram("vo.nightly.signoff", `nightly-${sessionNumber}-${owner}`, (signal) => renderRecordedReception(master, settings, signal, "nightly"));
+      };
+      player.setRadioState("ill2", "ready");
     }
     else if (request.id === "ill2") player.setRadioState("ill2", "unavailable");
     try { return await reading; }
     finally {
       if (memoryMusic === owner) {
+        nightlyListen = undefined;
         memoryScene = undefined;
         syncReading();
         audio.stopProgram("vo.nightly.signoff");
@@ -169,6 +178,7 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     }
   }, () => {
     memoryMusic++;
+    nightlyListen = undefined;
     memoryScene = undefined;
     audio.stopProgram();
     syncReading();
@@ -326,7 +336,8 @@ export function mountGameHost(connectDirector?: ConnectDirector) {
     bench.present(next);
     bench.setStoryClue(storyClue(next, snapshot));
     paintDialogue();
-    actionLabel.textContent = next.action ?? "";
+    // "Play the tape" stays the Director's action id; players see the plainer instruction.
+    actionLabel.textContent = next.action === "Play the tape" ? "Play the recording" : next.action ?? "";
     action.hidden = !next.action;
     objects.present(next.cassetteAvailable ?? false, next.transcript);
     renderProgress();

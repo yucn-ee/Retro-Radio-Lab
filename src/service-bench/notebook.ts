@@ -18,6 +18,7 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage, playPage
   openedNotebookPage?: (page: string) => void;
   playPageTurnSound?: (direction: PageTurnDirection) => void;
 } = {}) {
+  const freeMode = !openRecordingPhoto && new URLSearchParams(location.search).get("mode") === "free";
   const reader = document.querySelector<HTMLElement>("#notebook-reader")!;
   const select = document.querySelector<HTMLSelectElement>("#notebook-topic")!;
   const topics = document.querySelector<HTMLElement>("#notebook-topics")!;
@@ -108,7 +109,8 @@ export function mountNotebook({ openRecordingPhoto, openedNotebookPage, playPage
     content("notebook-handwritten-note").textContent = page.note;
     if (page.id === "carrier-and-sidebands") mountCarrierLesson(content("notebook-waveform"), content("notebook-spectrum"));
     else paintNotebookDiagrams(page.id, content("notebook-waveform"), content("notebook-spectrum"));
-    destination.querySelector<HTMLElement>(".notebook-recording-photo")!.hidden = page.id !== "engineers-reference";
+    // Free Mode unlocks every page, so the story photograph stays hidden there (no ending spoiler).
+    destination.querySelector<HTMLElement>(".notebook-recording-photo")!.hidden = page.id !== "engineers-reference" || freeMode;
   }
 
   function paintSticky(page: NotebookLesson) {

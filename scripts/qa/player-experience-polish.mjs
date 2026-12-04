@@ -47,22 +47,24 @@ try{
  await b.send('Page.navigate',{url:previewUrl+'/game.html'});await b.until(()=>b.read(`document.readyState==='complete'&&document.querySelector('#prologue-start')&&!document.querySelector('#story-prologue').hidden`),'start',15000);
  await click('#prologue-start');await click('#inspect-radio');await click('#receiver-power');
  await video('tuning',async()=>{
-  const coarse=await drag(60);await click('[data-fine]');const fine=await drag(60);
-  assert.equal(coarse.ended-coarse.before,60);assert.equal(fine.ended-fine.before,6);report.checks.push({coarse,fine});
+  // The separate Fine / -1 / +1 bar was removed; precision stays on the knob (arrows, wheel, Shift).
+  const coarse=await drag(60);assert.equal(await b.read(`!document.querySelector('.tuning-assist')`),true,'no fine bar');
+  assert.equal(coarse.ended-coarse.before,60);report.checks.push({coarse});
   await focus();const n=await freq();await b.key('ArrowRight',39);assert.equal(await freq(),n+1);await b.key('PageUp',33);assert.equal(await freq(),n+11);
   await b.key('PageDown',34);assert.equal(await freq(),n+1);
   if(!touch){const point=await b.point('#dial');await b.send('Input.dispatchMouseEvent',{type:'mouseWheel',...point,deltaY:-40,deltaX:0});await wait(300);assert.equal(await freq(),n+2);}
-  await click('[data-step="-1"]');await click('[data-step="1"]');
-  await tune(1079);await click('[data-step="1"]');assert.equal(await freq(),1080);await wait(900);
+  await focus();await b.key('ArrowLeft',37);await b.key('ArrowRight',39);
+  await tune(1079);await focus();await b.key('ArrowRight',39);assert.equal(await freq(),1080);await wait(900);
  });
  await b.until(()=>b.read(`document.querySelector('#workshop').dataset.chapter==='listener'`),'real task B',15000);
  // Receiver artwork transform uses the very same selected value during and after tuning.
- assert.equal(await b.el('.tuning-assist output','.value'),'1080 kHz');
+ assert.equal(await b.el('#frequency','.getAttribute("aria-valuetext")'),'1080 kHz');
  await click('#open-service-bench');if(touch)await click('#tab-analyzer');
- await b.read(`document.querySelector('#mode-select').focus()`);await b.key('Home',36);await b.key('Enter',13);
+ assert.equal(await b.el('.mode-control','.hidden'),true,'story mode hides the picker');
+ await b.read(`(()=>{const s=document.querySelector('#mode-select');s.value='rf-spectrum';s.dispatchEvent(new Event('change'));return true})()`);
  const searchBefore=await b.el('#crt-canvas','.toDataURL()');
- await click(touch?'#tune-up':'[data-step="1"]');assert.equal(await b.el('#crt-metrics','.textContent'),'1081 kHz');assert.notEqual(await b.el('#crt-canvas','.toDataURL()'),searchBefore);
- await click(touch?'#tune-down':'[data-step="-1"]');assert.equal(await b.el('#crt-metrics','.textContent'),'1080 kHz');await shot('station-search');
+ if(touch)await click('#tune-up');else{await focus();await b.key('ArrowRight',39)}assert.equal(await b.el('#crt-metrics','.textContent'),'1081 kHz');assert.notEqual(await b.el('#crt-canvas','.toDataURL()'),searchBefore);
+ if(touch)await click('#tune-down');else{await focus();await b.key('ArrowLeft',37)}assert.equal(await b.el('#crt-metrics','.textContent'),'1080 kHz');await shot('station-search');
  assert.ok((await b.el('#crt-canvas',`.getAttribute('aria-label')`)).includes('not FFT'));
  assert.equal(await b.el('#engineering-status','.hidden'),true);await shot('player-mode');
  await click('#back-from-bench');await click('#inspect-radio');await click('#bobo-closeup');await click('#return-workshop');

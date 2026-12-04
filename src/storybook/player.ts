@@ -6,7 +6,11 @@ import "./player.css";
 
 type Cutscene = ReturnType<typeof resolveCutscene>;
 
-export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?: boolean; stormDock?: HTMLElement } = {}) {
+export function mountStorybook({ assetAudio = false, stormDock, onRadioListen }: {
+  assetAudio?: boolean; stormDock?: HTMLElement;
+  /** ill2: the player chose Listen. The owner starts the program and reports its phases via setRadioState. */
+  onRadioListen?: () => void;
+} = {}) {
   const dialog = document.createElement("dialog");
   dialog.className = "storybook-player";
   dialog.innerHTML = `
@@ -79,7 +83,8 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
   const audioStatus = soundControl.querySelector<HTMLElement>("[data-sound-status]")!;
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let active: (Cutscene & { photo: boolean }) | null = null;
-  let radioState: "preparing" | "playing" | "ended" | "stopped" | "unavailable" | undefined;
+  // "ready": the story text is shown and the recording waits for the player's Listen.
+  let radioState: "ready" | "preparing" | "playing" | "ended" | "stopped" | "unavailable" | undefined;
   let radioCaption: { scene: "ill2" | "ill3"; text: string } | undefined;
   let pending: { promise: Promise<CutsceneOutcome>; resolve: (outcome: CutsceneOutcome) => void } | null = null;
 
@@ -135,8 +140,9 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
     panel.hidden = photo;
     skip.hidden = photo;
     returnBench.hidden = !isStorm();
+    const awaitingListen = scene.id === "ill2" && radioState === "ready" && !photo;
     next.disabled = listening;
-    next.textContent = listening ? (radioState === "preparing" ? "Preparing recording…" : "Listening…") : photo ? "Back to notebook" : index === scene.panels.length - 1 ? "Finish scene" : "Continue";
+    next.textContent = awaitingListen ? "Listen" : listening ? (radioState === "preparing" ? "Preparing recording…" : "Listening…") : photo ? "Back to notebook" : index === scene.panels.length - 1 ? "Finish scene" : "Continue";
     soundControl.hidden = photo || sound === null;
     if (photo) sound?.stop();
     else sound?.show(effects);
@@ -159,6 +165,12 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
 
   function advance() {
     if (!active || next.disabled) return;
+    if (!active.photo && active.scene.id === "ill2" && radioState === "ready") {
+      radioState = "preparing";
+      paint(false);
+      onRadioListen?.();
+      return;
+    }
     // Reading may finish early; only the audio owner's real end can emit a tape cut.
     if (active.photo || radioCaption?.scene === active.scene.id || active.index === active.scene.panels.length - 1) finish("finished");
     else {
@@ -212,7 +224,8 @@ export function mountStorybook({ assetAudio = false, stormDock }: { assetAudio?:
     return promise;
   }
 
-  art.addEventListener("click", () => { if (!active?.photo) advance(); });
+  // Clicking the art pages forward, but never starts the recording: Listen is an explicit choice.
+  art.addEventListener("click", () => { if (!active?.photo && !(active?.scene.id === "ill2" && radioState === "ready")) advance(); });
   next.addEventListener("click", advance);
   skip.addEventListener("click", () => finish("skipped"));
   dialog.addEventListener("cancel", (event) => {

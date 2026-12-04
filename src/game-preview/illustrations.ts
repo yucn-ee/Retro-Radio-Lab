@@ -6,8 +6,9 @@ import signalNeedleUrl from "./assets/v2/signal_meter_needle.png";
 import tunedOnUrl from "./assets/v2/tuned_on.png";
 import tuningMarkerUrl from "./assets/v2/tuning_knob_marker.png";
 import volumeMarkerUrl from "./assets/v2/volume_knob_marker.png";
-import workshopMobileUrl from "./assets/v2/workshop_bg.png";
-import workshopDesktopUrl from "./assets/v2/workshop_bg2.png";
+// Final workshop background (supplied workshop_bg3, used unmodified). The earlier desktop/mobile pair
+// shared one composition and one hotspot table; both layouts now use the same supplied image.
+import workshopUrl from "./assets/v2/workshop_bg3.png";
 import { maxDialAngle } from "./dial-gesture";
 import { getElement } from "./dom";
 import { dial, type RadioSettings } from "./radio-settings";
@@ -52,6 +53,13 @@ function sprite(parent: SVGElement, href: string, size: Size, crop: Box, destina
   return viewport;
 }
 
+/** Open-book bounds and outline (fractions of the box) in workshop_bg3; cover, pages and bookmark excluded. */
+const notebookBox: Box = [59, 747, 426, 141];
+const notebookOutline: readonly (readonly [number, number])[] = [
+  [0.0047, 0.9433], [0.1784, 0.1277], [0.2864, 0.0284], [0.4437, 0.0213], [0.5751, 0.1489], [0.669, 0.0567],
+  [0.8169, 0.0426], [0.9695, 0.1489], [0.9953, 0.2908], [0.9131, 0.9433], [0.4953, 0.9858], [0.0047, 0.9787],
+];
+
 function setHotspot(id: string, [x, y, width, height]: Box, onReceiver = true) {
   const style = getElement(id).style;
   const scale = onReceiver ? fit : 1;
@@ -69,14 +77,12 @@ function rotate(element: SVGGElement, degrees: number, [x, y]: readonly [number,
 export function mountWorkshopArtwork({ imageId = "workshop-art", notebookId = "workshop-notebook", boboId = "bobo" } = {}) {
   const workshopArt = document.querySelector<SVGImageElement>(`#${imageId}`);
   if (!workshopArt) throw new Error("Game preview is missing #workshop-art");
-  const mobileWorkshop = window.matchMedia("(max-width: 620px)");
-  const updateWorkshopBackground = () => {
-    workshopArt.setAttribute("href", mobileWorkshop.matches ? workshopMobileUrl : workshopDesktopUrl);
-  };
-  updateWorkshopBackground();
-  mobileWorkshop.addEventListener("change", updateWorkshopBackground);
+  workshopArt.setAttribute("href", workshopUrl);
   setHotspot("inspect-radio", [552, 429, 576, 302], false);
-  setHotspot(notebookId, [251, 750, 428, 135], false);
+  // The open book at the lower left of workshop_bg3 (measured on the 1670 x 942 image).
+  setHotspot(notebookId, notebookBox, false);
+  const glow = document.querySelector<HTMLElement>(`#${notebookId} .notebook-hit`);
+  if (glow) glow.style.clipPath = `polygon(${notebookOutline.map(([x, y]) => `${100 * x}% ${100 * y}%`).join(", ")})`;
   setHotspot(boboId, [326, 547, 226, 200], false);
 }
 

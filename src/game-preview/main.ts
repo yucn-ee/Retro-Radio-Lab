@@ -129,7 +129,14 @@ function renderGuidance() {
   scheduleClue();
 }
 
+// The mode menu is the public entry (index.html on GitHub Pages). Story Mode opens the formal game;
+// Free Mode opens the real-DSP Service Bench without story gating. Relative URLs keep the Pages base.
+// `?preview=1` keeps the original prototype workshop for reference.
+const prototype = new URLSearchParams(location.search).has("preview");
+const modeTargets: Record<Mode, string> = { story: "./game.html", free: "./service-bench.html?mode=free" };
+
 function enterMode(mode: Mode | undefined) {
+  if (mode && !prototype) { location.assign(modeTargets[mode]); return; }
   resetGuidance();
   workshopView.reset();
   const initial = { radio: defaultRadioSettings, noteRead: false } as const;

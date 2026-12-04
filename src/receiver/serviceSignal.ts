@@ -8,9 +8,9 @@
  * (`renderSpeechPrefilter`, 1700 Hz limit, peak 1). Source label: `pre-recorded audio` input
  * through the AM pipeline.
  *
- * STAND-IN: the Final_Broadcast speech (the Nov. 4 sign-off) has not been produced yet. Until it
- * exists the clip is built from the M1 speech test clip `public/test-audio/speech-test.wav`. It is
- * NOT the final broadcast and must be replaced when the final audio exists.
+ * The clip is built from the M1 speech test clip `public/test-audio/speech-test.wav` (Piper TTS,
+ * see its SOURCE.md). It is a fixed check signal for Task D/E, not the Nov. 4 broadcast, and is
+ * loaded from Vite's base URL (`SPEECH_CLIP_URL`) so it also works under the GitHub Pages sub-path.
  *
  * Pure (Node-testable): config, `buildBroadcastCheckClipFromMessage`. Browser-only:
  * `buildBroadcastCheckClip` (decodes the WAV through the existing speech path).

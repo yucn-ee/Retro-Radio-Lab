@@ -439,6 +439,15 @@
   display: block;
   padding-inline: .27rem;
 }
+/* Story mode removes the picker; the analyzer art and other controls keep their positions. */
+.mode-control[hidden] { display: none !important; }
+
+/* Free Mode uses the same analyzer presentation as the Story Mode host (src/game-host/styles.css):
+   the painted face without the extra text heading, and the legend kept inside the CRT opening. */
+.bench[data-free] #analyzer-title { visibility: hidden; }
+.bench[data-free] #crt[data-many-traces] #crt-canvas { height: 65.5% !important; }
+.bench[data-free] #crt[data-many-traces] #crt-legend { top: 78.5% !important; height: 20.5% !important; font-size: .68rem; }
+.bench[data-free] .rotary-inline[data-locked="true"] .knob { opacity: .65; }
 .analyzer-face[data-illustrated] .mode-control span {
   position: absolute;
   bottom: 100%;

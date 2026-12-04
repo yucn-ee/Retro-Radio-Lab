@@ -6,7 +6,8 @@ import { mountIllustrations } from "../game-preview/illustrations";
 import { mountObjectiveHud } from "../game-preview/objective-hud";
 import { mountRadio } from "../game-preview/radio";
 import { getElement } from "../game-preview/dom";
-import { TASK_C, TASK_D, TASK_E, beginTaskEpoch, calibrationHint, carrierLossResolution, GAME_DIAL, RF_FILTER_TABLE, createReceiverState, type StoryDirectorSnapshot, type MvpTaskId, type ReceiverState, type RfBandwidthSetting } from "../receiver";
+import { markCalibrationChecking, paintCalibrationMeters } from "./calibration-meters";
+import { beginTaskEpoch, calibrationHint, carrierLossResolution, GAME_DIAL, RF_FILTER_TABLE, createReceiverState, type StoryDirectorSnapshot, type MvpTaskId, type ReceiverState, type RfBandwidthSetting } from "../receiver";
 import { sameReceiverSettings, toggleHold } from "./bench-state";
 import { mountAnalyzerArt } from "./analyzer-art";
 import { mountBenchRotaries } from "./controls";
@@ -35,7 +36,11 @@ type BenchHost = {
 };
 
 export function mountServiceBench(host?: BenchHost) {
-  const receiver = host?.receiver ?? createReceiverState();
+  // Free Mode: the standalone bench opened from the mode menu (service-bench.html?mode=free).
+  // Same receiver, DSP, measurements and audio; no story progress, task gating or task hints.
+  // The RC detector is selected so the Detector RC and Audio LPF knobs act on the real render.
+  const free = !host && new URLSearchParams(location.search).get("mode") === "free";
+  const receiver = host?.receiver ?? createReceiverState(free ? { detectorMode: "rc" } : undefined);
   let story: StoryPresentation | undefined;
   let storySnapshot: StoryDirectorSnapshot | undefined;
   const emit = (event: GameEvent) => host?.onEvent(event);
@@ -61,6 +66,9 @@ export function mountServiceBench(host?: BenchHost) {
   const radioPower = getElement<HTMLButtonElement>("receiver-power");
   const analyzerPower = getElement<HTMLButtonElement>("analyzer-power");
   const modeSelect = getElement<HTMLSelectElement>("mode-select");
+  // The game host chooses the analyzer mode from the active task. The standalone bench page and
+  // the game's developer mode (?dev=1) keep the manual picker for engineering checks.
+  modeSelect.closest<HTMLElement>(".mode-control")!.hidden = !!host && new URLSearchParams(location.search).get("dev") !== "1";
   const compareButton = getElement<HTMLButtonElement>("compare");
   const holdButton = getElement<HTMLButtonElement>("hold");
   const shortcutBandwidth = getElement<HTMLSelectElement>("shortcut-bandwidth");
@@ -86,8 +94,9 @@ export function mountServiceBench(host?: BenchHost) {
   feedback.className = "calibration-feedback";
   feedback.hidden = true;
   feedback.setAttribute("aria-label", "Receiver calibration");
-  const checks = document.createElement("p");
+  const checks = document.createElement("div");
   checks.id = "calibration-checks";
+  checks.setAttribute("aria-live", "polite");
   const listenControls = document.createElement("div");
   listenControls.className = "audition-controls";
   for (const side of ["before", "after"] as const) {
@@ -190,6 +199,7 @@ export function mountServiceBench(host?: BenchHost) {
   const highlighted = [...document.querySelectorAll<HTMLElement>("[data-control]")];
 
   function renderObjective() {
+    if (free) { objective.render(undefined); return; }
     if (host) {
       objective.render(story?.objective ? {
         objective: story.objective, target: "note", clue: storyClue, canReveal: false,
@@ -287,21 +297,17 @@ export function mountServiceBench(host?: BenchHost) {
     feedback.hidden = !activeCalibration;
     for (const button of listenControls.querySelectorAll("button")) button.disabled = !settings.power || storySnapshot?.taskStep === "intro";
     const metrics = taskResult?.confirmed[active]?.metrics;
-    const resultLabel = taskResult?.confirmed[active]?.status === "PASS" ? "Ready" : taskResult?.confirmed[active]?.reasonKey.endsWith(".confirming") ? "Confirming" : "Adjusting";
-    const item = (label: string, value: number | undefined, ok: boolean, unit = "") => `${label}: ${!Number.isFinite(value) ? "unavailable" : `${ok ? "OK" : "needs care"} (${value!.toFixed(2)}${unit})`}`;
-    checks.textContent = !live || !metrics ? "Updating — wait for a fresh measurement." : `${resultLabel} · ` + (active === "C" ? [
-      item("Adjacent interference", metrics.dirDb, metrics.dirDb >= TASK_C.dirMinDb, " dB rejection"),
-      item("Voice preservation", metrics.fidelity1700Db, metrics.fidelity1700Db >= TASK_C.fidelity1700MinDb, " dB"),
-    ] : active === "D" ? [
-      item("Envelope tracking", metrics.trackingErrorPost, metrics.trackingErrorPost <= TASK_D.serviceTeMax),
-      item("Recovered signal level", metrics.efficiency, metrics.efficiency >= TASK_D.etaMin),
-      `Broadcast Safety Check: ${!Number.isFinite(metrics.broadcastTrackingErrorPost) ? "unavailable" : metrics.broadcastTrackingErrorPost <= TASK_D.broadcastTeMax && metrics.broadcastEfficiency >= TASK_D.etaMin ? "OK" : "needs care"}`,
-    ] : [
-      item("Hiss reduction", metrics.hissReductionDb, metrics.hissReductionDb >= TASK_E.hissReductionMinDb, " dB"),
-      item("Voice preservation", Math.max(metrics.voiceLossDb1000, metrics.voiceLossDb1700), Math.max(metrics.voiceLossDb1000, metrics.voiceLossDb1700) <= TASK_E.voiceLossMaxDb, " dB loss"),
-      `Broadcast Safety Check: ${!Number.isFinite(metrics.broadcastTrackingErrorPost) ? "unavailable" : metrics.broadcastTrackingErrorPost <= TASK_E.broadcastTeMax && metrics.broadcastEfficiency >= TASK_E.etaMin ? "OK" : "needs care"}`,
-    ]).join(" · ");
-    if (active === "E") help.textContent += " Compare measured input and output. The optional dashed filter response describes attenuation; it is not a trace-matching target.";
+    const confirmed = taskResult?.confirmed[active];
+    // Same freshness rule as the help text: meters only for a publication whose generation matches the task result.
+    const fresh = !!live && taskResult?.generation === live.renderGeneration;
+    const meterTask = active === "B" ? null : active as "C" | "D" | "E";
+    if (!meterTask || !activeCalibration) checks.textContent = "";
+    else if (!fresh || !metrics || Object.keys(metrics).length === 0) {
+      // A new reading is on its way: hide old values/markers rather than keep showing them.
+      if (!settings.power || !markCalibrationChecking(checks, meterTask)) checks.textContent = settings.power ? "Checking — wait for a fresh measurement." : "Switch the receiver on to take a reading.";
+    } else paintCalibrationMeters(checks, active as "C" | "D" | "E",
+      confirmed?.status === "PASS" ? "calibrated" : confirmed?.reasonKey.endsWith(".confirming") ? "confirming" : "adjusting", metrics);
+    if (active === "E" && mode === "audio-spectrum") help.textContent += " Compare measured input and output. The optional dashed filter response describes attenuation; it is not a trace-matching target.";
     const detector = publication?.result.detectorMetrics;
     const audioFilter = publication?.result.audioFilter;
     if (publication && !isSearch) {
@@ -466,7 +472,21 @@ export function mountServiceBench(host?: BenchHost) {
     }
   });
 
-  if (!host) renderTask();
+  if (free) {
+    // Hide story-only parts; every control stays available (no Story Director gating here).
+    for (const selector of ["#objective-hud", "#bench-debug", "#repair", ".bench-footer .narration"]) {
+      document.querySelector<HTMLElement>(selector)!.hidden = true;
+    }
+    help.hidden = true; // task-specific hints do not apply
+    // Shares the Story Mode analyzer presentation (styles.css `[data-free]` rules).
+    document.querySelector("#service-bench")!.toggleAttribute("data-free", true);
+    chapter.textContent = "Free Mode";
+    const back = document.querySelector<HTMLAnchorElement>(".bench-header .workshop-link")!;
+    back.href = "./game-preview.html"; // the mode menu (index.html on GitHub Pages)
+    back.innerHTML = `<span aria-hidden="true">‹</span> Modes`;
+    back.setAttribute("aria-label", "Back to mode selection");
+    document.title = "Free Mode · Retro Radio Lab";
+  } else if (!host) renderTask();
   else {
     repair.hidden = true;
     progress.hidden = true;
@@ -502,7 +522,9 @@ export function mountServiceBench(host?: BenchHost) {
       if (task === "E") compare = false;
       feed.invalidate();
       receiver.set({ serviceMode: task === "D" || task === "E", detectorMode: task === "D" || task === "E" ? "rc" : receiver.get().detectorMode });
-      mode = task === "D" ? "detector-output" : task === "E" ? "audio-spectrum" : "rf-filter";
+      // Story mode has no manual mode picker: B/C RF Spectrum, D Detector Output, E Audio Output.
+      mode = task === "D" ? "detector-output" : task === "E" ? "audio-output" : "rf-filter";
+      held = null;
       if (receiver.get().power) commitMeasurement();
       render();
     },

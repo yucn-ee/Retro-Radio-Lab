@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "review": "Draft: three long cues retimed by acoustic alignment to previous ASR captions. Station ID text must be confirmed separately; no independent transcription was available. Nov.3 cut needs listening confirmation.",
+  "cues": {
+    "vo.nightly.signoff": {
+      "durationS": 18.207313,
+      "subtitles": [
+        {
+          "start": 0.0,
+          "end": 4.98,
+          "text": "Well, it's getting late, and I suppose it's time we called it a night."
+        },
+        {
+          "start": 4.98,
+          "end": 7.62,
+          "text": "Thank you for keeping me company."
+        },
+        {
+          "start": 7.62,
+          "end": 9.96,
+          "text": "I hope I've kept you company too."
+        },
+        {
+          "start": 9.96,
+          "end": 11.72,
+          "text": "I'll be right here tomorrow."
+        },
+        {
+          "start": 11.72,
+          "end": 13.98,
+          "text": "Same time, same place."
+        },
+        {
+          "start": 13.98,
+          "end": 16.26,
+          "text": "Near or far, whoever you are."
+        },
+        {
+          "start": 16.26,
+          "end": 18.207313,
+          "text": "Good night, sweetheart."
+        }
+      ]
+    },
+    "vo.nov3.signoff": {
+      "durationS": 15.18,
+      "subtitles": [
+        {
+          "start": 0.0,
+          "end": 3.38,
+          "text": "It's quite a storm we're having tonight, isn't it?"
+        },
+        {
+          "start": 3.38,
+          "end": 8.4,
+          "text": "If you're still out there in the rain, I hope you find somewhere warm and dry."
+        },
+        {
+          "start": 8.4,
+          "end": 10.42,
+          "text": "Do take care of yourselves, won't you?"
+        },
+        {
+          "start": 10.42,
+          "end": 14.82,
+          "text": "And as always, near or far, whoever you are."
+        },
+        {
+          "start": 14.82,
+          "end": 15.18,
+          "text": "Good n—"
+        }
+      ]
+    },
+    "vo.nov4.signoff": {
+      "durationS": 23.170563,
+      "subtitles": [
+        {
+          "start": 0.0,
+          "end": 4.04,
+          "text": "Well, my friends, it's almost time to say good night."
+        },
+        {
+          "start": 4.04,
+          "end": 9.36,
+          "text": "If you lost us during last night's storm, I'm glad we can be together again."
+        },
+        {
+          "start": 9.36,
+          "end": 14.78,
+          "text": "And wherever you happen to be tonight, I hope you're warm, I hope you're safe,"
+        },
+        {
+          "start": 14.78,
+          "end": 17.44,
+          "text": "and I hope you know you're not alone."
+        },
+        {
+          "start": 17.44,
+          "end": 21.9,
+          "text": "Until tomorrow, near or far, whoever you are."
+        },
+        {
+          "start": 21.9,
+          "end": 23.170563,
+          "text": "Good night, sweetheart."
+        }
+      ]
+    }
+  }
+}

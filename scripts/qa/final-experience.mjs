@@ -61,7 +61,7 @@ async function scene(title,name,skip=false){
  await until(()=>b.read(`document.querySelector('.storybook-player[open] h2')?.textContent===${JSON.stringify(title)}`),'scene '+title);
  await until(()=>b.el('.storybook-player[open] img','.naturalWidth===1536'),'formal illustration loaded');
  await shot(name);
- if(title==='The Listener'&&!variant){await until(()=>b.read('qaMedia.buffers.some(b=>b.duration>17&&b.duration<19&&b.endedAt&&!b.stoppedAt)'),'complete nightly DSP voice',24000);await shot('06-memory-2-last-caption');}
+ if(title==='The Listener'&&!variant){await until(()=>b.el('.storybook-player[open] [data-continue]','.textContent').then(t=>t==='Listen'),'Listen offered');await click('.storybook-player[open] [data-continue]');await until(()=>b.read('qaMedia.buffers.some(b=>b.duration>17&&b.duration<19&&b.endedAt&&!b.stoppedAt)'),'complete nightly DSP voice',24000);await shot('06-memory-2-last-caption');}
  if(skip)await click('.storybook-player[open] [data-skip]');
  else{
   while(await b.read(`document.querySelector('.storybook-player[open] h2')?.textContent===${JSON.stringify(title)}`)){
@@ -161,7 +161,7 @@ try{
   await until(()=>b.read('qaAudioElements.some(m=>!m.paused&&m.currentSrc.includes("amb-rain-loop"))'),'rain restored after power on');
   run.stormPowerRecovery=true;
  }
- await action('Play the tape');
+ await action('Play the recording');
  await until(()=>b.el('.storybook-player[open] h2','.textContent').then(s=>s==='The Storm'),'Storm');await shot('07-storm');
  await click('.storybook-player[open] [data-return-bench]');
  assert.equal(await b.el('.storybook-player','.open'),false);
@@ -209,7 +209,8 @@ try{
  if(width===1366&&!variant) await listenBefore('E');
  await keyboardRange('#knob-audioLpfCutoffHz',2000);
  await until(async()=> !!(await read()).tasks.latched.E,'E confirmed');
- await b.read(`document.querySelector('#mode-select').focus()`);await b.key('End',35);await b.key('Enter',13);
+ assert.equal(await b.el('#crt-mode','.textContent'),'Audio Output','E opens Audio Output automatically');
+ await b.read(`(()=>{const s=document.querySelector('#mode-select');s.value='audio-spectrum';s.dispatchEvent(new Event('change'));return true})()`);
  await shot('audio-spectrum');assert.ok(!await b.el('#crt-legend',`.textContent.includes('LPF response')`),'response is optional');
  assert.ok(await b.el('#crt-legend',`.textContent.includes('LPF in')`),'measured before visible');
  await click('#compare');
@@ -259,7 +260,7 @@ try{
    await click('#receiver-power');await until(async()=> (await read()).farewell==='playing','new power-cycle broadcast',20000);
    const before=await b.read('qaMedia.buffers.filter(b=>!b.loop&&b.duration>22).length');
    await tune(1085);await wait(200);
-   assert.ok(await b.read('qaMedia.gains.some(g=>g.ramps.some(r=>Math.abs(r.level-.5*10**(-18/20))<.00001))'),'real output detuning gain');
+   assert.ok(await b.read('qaMedia.gains.some(g=>g.ramps.some(r=>Math.abs(r.level-Math.min(.94,2*.5)*10**(-18/20))<.00001))'),'real output detuning gain'); // programLevel(volume .5, −18 dB duck)
    await tune(1080);await wait(200);
    assert.equal(await b.read('qaMedia.buffers.filter(b=>!b.loop&&b.duration>22).length'),before,'detuning does not rerender the broadcast');
    await shot('broadcast-retuned');
@@ -290,7 +291,7 @@ try{
   assert.ok(!assets.some(a=>a.url.endsWith('.mp3')),'no clean MP3 master in HTMLAudio playback');
  }
  assert.equal(await b.read('qaAudioElements.filter(m=>!m.paused&&m.currentSrc).length'),0,'no asset audio after replay');
- assert.ok(variant || run.media.auditions?.every(a=>a.normalizedPerOutput===false&&a.sharedGain===1.5),'fixed common gain');
+ assert.ok(variant || run.media.auditions?.every(a=>a.normalizedPerOutput===false&&Number.isFinite(a.sharedGain)&&a.sharedGain>=1.5&&a.sharedGain<=7),'one common gain per pair: 7, or lower only by the shared −1 dBFS ceiling');
  run.completed=true;
  console.log('COMPLETE',width,JSON.stringify(run.tasks));
 }finally{

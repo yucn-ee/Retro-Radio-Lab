@@ -1,8 +1,9 @@
 import {
-  connectStoryDirector, createFinalBroadcastPrerender,
+  connectStoryDirector, createFinalBroadcastPrerender, FINAL_BROADCAST_LOW_NOISE_RECEPTION,
   type FinalBroadcastPrerender, type StoryDirectorAdapter, type StoryPort,
 } from "../receiver";
 import { finalMessageOptions } from "./final-message";
+import { applyProgramGain } from "./program-mix";
 
 /** Own cache lifetime at the host boundary, including an already-ready result on power off. */
 export function connectGameStory(port: StoryPort & { now?: () => number }): StoryDirectorAdapter {
@@ -14,7 +15,7 @@ export function connectGameStory(port: StoryPort & { now?: () => number }): Stor
     trackReaders: true,
     now: port.now,
     createPrerender(getState) {
-      const pre = createFinalBroadcastPrerender(getState, finalMessageOptions);
+      const pre = createFinalBroadcastPrerender(getState, { ...finalMessageOptions, reception: FINAL_BROADCAST_LOW_NOISE_RECEPTION });
       broadcasts.add(pre);
       return {
         ...pre,
@@ -23,11 +24,14 @@ export function connectGameStory(port: StoryPort & { now?: () => number }): Stor
           const result = await pre.ready();
           // A cancelled ready() must reject, not yield null: the Director retries null.
           if (epoch !== cacheEpoch) throw new Error("Broadcast preparation cancelled");
-          if (result && typeof document !== "undefined") document.dispatchEvent(new CustomEvent("rrl:media-render", { detail: {
+          if (!result) return result;
+          const mixed = applyProgramGain(result.samples, "nov4");
+          if (typeof document !== "undefined") document.dispatchEvent(new CustomEvent("rrl:media-render", { detail: {
             source: result.label, messageSource: result.messageSource, durationS: result.durationS,
-            renderMs: result.renderMs, settings: result.params,
+            renderMs: result.renderMs, settings: result.params, playbackGainDb: mixed.gainDb,
+            reception: FINAL_BROADCAST_LOW_NOISE_RECEPTION,
           } }));
-          return result;
+          return { ...result, samples: mixed.samples };
         },
       };
     },

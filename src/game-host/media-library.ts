@@ -1,4 +1,9 @@
-/** Optional local media: the sources and recording-derived captions are not licence-cleared. */
+/**
+ * Optional local media (git-ignored). The installed files are the ElevenLabs replacement recordings
+ * (assets/source/voice-replacement-manifest.json). Their public redistribution rights and the draft,
+ * recording-derived captions are still awaiting developer confirmation (ASSET_CREDITS.md). Absent files
+ * fall back to transcripts.
+ */
 const voices = import.meta.glob<string>("./assets/voice/*.mp3", { eager: true, query: "?url", import: "default" });
 const captions = import.meta.glob<MediaCaptions>("./assets/media-captions.json", { eager: true, import: "default" });
 

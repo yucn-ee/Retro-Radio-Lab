@@ -1,3 +1,4 @@
+import { applyProgramGain } from "./program-mix";
 import { loadSpeechClip, renderSpeechPrefilter } from "../audio/speech";
 import { defaultStations, renderSynthesis } from "../audio/synthesis";
 import { normalizeDetectorOutput, renderReceiver } from "../audio/receiver";
@@ -7,7 +8,7 @@ import {
 } from "../receiver";
 
 /** Playback-only adapter: compose published stages; never publish these as task/CRT measurements. */
-export async function renderRecordedReception(url: string, state: Readonly<ReceiverStateData>, signal: AbortSignal) {
+export async function renderRecordedReception(url: string, state: Readonly<ReceiverStateData>, signal: AbortSignal, program: "stationId" | "nightly" = "stationId") {
   const check = () => { if (signal.aborted) throw new DOMException("Reception cancelled", "AbortError"); };
   check();
   if (!state.power || state.serviceMode) throw new Error("Reception unavailable in standby or service mode");
@@ -35,9 +36,10 @@ export async function renderRecordedReception(url: string, state: Readonly<Recei
     samples = normalizeDetectorOutput(taps.hpf, taps.sampleRate);
   }
   check();
-  const buffer = toAudioBuffer(samples);
+  const mixed = applyProgramGain(samples, program);
+  const buffer = toAudioBuffer(mixed.samples);
   document.dispatchEvent(new CustomEvent("rrl:media-render", { detail: {
-    source: "AM pipeline render", url, durationS: buffer.duration,
+    source: "AM pipeline render", url, durationS: buffer.duration, playbackGainDb: mixed.gainDb,
     inputDurationS: pre.clipDurationS, renderMs: performance.now() - started,
     settings: { ...state },
   } }));
@@ -45,6 +47,17 @@ export async function renderRecordedReception(url: string, state: Readonly<Recei
 }
 
 export type CalibrationTask = "C" | "D" | "E";
+
+/**
+ * Shared playback multiplier of every C/D/E audition (1.5 → 3.5 → 7). The −1 dBFS ceiling below
+ * lowers it for the whole Before/Current pair when the pair's louder render needs it, so the two
+ * outputs always share one gain. Node measurement of the same chain on the Station ID excerpt
+ * (raw peaks at gain 1): C ideal 0.104–0.112, D/E RC 0.060–0.158 (MED), E before-LPF up to 0.202
+ * (WIDE). So C plays at the full 7; D/E pairs are typically held near 5.7–6.5 by the ceiling.
+ */
+export const AUDITION_PLAYBACK_GAIN = 7;
+/** -1 dBFS. If a Before/Current pair would exceed it, both share one lower gain (never per output). */
+export const AUDITION_PEAK_CEILING = 10 ** (-1 / 20);
 export interface CalibrationAudition {
   before: AudioBuffer;
   after: AudioBuffer;
@@ -83,7 +96,6 @@ export async function renderCalibrationAudition(
   assertRfPeakBelowLimit(data);
   const ref = Float32Array.from(pre.modulator.getChannelData(0).subarray(0, length), (v) => stations[0].carrierAmplitude * (1 + stations[0].modIndex * v));
   const hiss = generateHissForReference(ref, HISS_SEED, 4800, length);
-  const gain = 1.5;
   async function render(state: Readonly<ReceiverStateData>) {
     check();
     const plan = planRender({ ...state, power: true }, MVP_ANTENNA_POLICY);
@@ -97,15 +109,22 @@ export async function renderCalibrationAudition(
   }
   const after = await render(current);
   const before = task === "E" ? after.mixed : (await render(baseline)).filtered;
+  // Shared brief edge fades avoid clicks. They do not normalize the speech.
+  const edge = (i: number) => Math.max(0, Math.min(1, i / 4800, (length - 1 - i) / 240));
+  function peakOf(samples: Float32Array) {
+    let peak = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const v = samples[i] * edge(i);
+      if (!Number.isFinite(v)) throw new Error("Audition render is not finite");
+      peak = Math.max(peak, Math.abs(v));
+    }
+    return peak;
+  }
+  // One gain for the pair. The ceiling guard can only lower Before and Current together.
+  const pairPeak = Math.max(peakOf(before), peakOf(after.filtered));
+  const gain = pairPeak > 0 ? Math.min(AUDITION_PLAYBACK_GAIN, AUDITION_PEAK_CEILING / pairPeak) : AUDITION_PLAYBACK_GAIN;
   function playback(samples: Float32Array) {
-    const out = Float32Array.from(samples, (v, i) => {
-      // Shared brief edge fades avoid clicks. They do not normalize the speech.
-      const edge = Math.min(1, i / 4800, (length - 1 - i) / 240);
-      const sample = v * gain * Math.max(0, edge);
-      if (!Number.isFinite(sample) || Math.abs(sample) >= 1) throw new Error("Audition exceeds safe output headroom");
-      return sample;
-    });
-    return toAudioBuffer(out);
+    return toAudioBuffer(Float32Array.from(samples, (v, i) => v * gain * edge(i)));
   }
   check();
   const result = { before: playback(before), after: playback(after.filtered), gain };

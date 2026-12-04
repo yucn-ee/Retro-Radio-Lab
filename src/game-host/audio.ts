@@ -3,12 +3,30 @@ import { audioUrl } from "../storybook/media";
 import type { CueId, CueRequest, CueStart, GameEvent } from "./contracts";
 import type { RecordedProgram } from "./media-library";
 
+/**
+ * Final loudness pass (was: music .14, rain .18, thunder .30, page-turn .65, meow .25, appear .35,
+ * button .50, receiverActive .16; programs at `volume`). Duck ratios, fades and cancellation unchanged.
+ *
+ * Program slot (Station ID, nightly, Nov.3 tape, Nov.4, C/D/E auditions): level =
+ * min(programCap, programBoost × volume × cue gain). Every program buffer is already peak-limited to
+ * −1 dBFS (program-mix.ts, audition ceiling), so the cap keeps the GainNode at or below unity and the
+ * output peak at about −1.5 dBFS, leaving room for the ducked BGM under speech. Volume 0 stays silent.
+ */
 export const MEDIA_MIX = {
-  music: .14, rain: .18, program: 1, tape: 1,
-  thunder: .30, "page-turn": .65, "bobo-meow": .25, "bobo-appear": .35, button: .50,
+  music: .22, rain: .27, program: 1, tape: 1,
+  thunder: .45, "page-turn": 1, "bobo-meow": .5, "bobo-appear": .7, button: 1,
   musicDuck: .18, ambienceDuck: .16, effectDuck: .35, rainFadeMs: 1000,
-  receiverActive: .16, receiverIdle: 0, receiverIdleDelayMs: 1400,
+  receiverActive: .32, receiverIdle: 0, receiverIdleDelayMs: 1400,
+  programBoost: 2, programCap: .94,
 } as const;
+/**
+ * Program-slot output level. The cap applies to the boosted player volume first; the cue gain
+ * (`setGain`, e.g. −18 dB while detuned) multiplies afterwards, so a ducked voice keeps its exact
+ * ratio at any volume. volume 0 → 0; 0.5 → 0.94 (−18 dB duck → 0.118); 1.0 → 0.94 (→ 0.118).
+ */
+export function programLevel(volume: number, cueGain: number) {
+  return Math.max(0, Math.min(MEDIA_MIX.programCap, MEDIA_MIX.programBoost * volume)) * Math.max(0, Math.min(1, cueGain));
+}
 export type Effect = "thunder" | "page-turn" | "bobo-meow" | "bobo-appear" | "button";
 export type ProgramState = { id: RecordedProgram; runId: string; phase: "preparing" | "playing" | "ended" | "stopped" | "unavailable"; seconds: number };
 type AudioId = CueId | RecordedProgram | `sfx.${Effect}`;
@@ -72,7 +90,9 @@ export function createGameAudio(emit: (...events: GameEvent[]) => void, onProgra
     const mix = slot === "music" ? quietEnding ? 0 : duck ? MEDIA_MIX.musicDuck : 1
       : slot === "rain" ? duck ? MEDIA_MIX.ambienceDuck : 1
       : slot.startsWith("effect:") ? duck ? MEDIA_MIX.effectDuck : 1 : volume;
-    const level = Math.max(0, Math.min(1, run.gain * (run.mix ?? 1) * mix));
+    const level = slot === "program"
+      ? programLevel(mix, run.gain) * (run.mix ?? 1)
+      : Math.max(0, Math.min(1, run.gain * (run.mix ?? 1) * mix));
     if (run.media) run.media.volume = level;
     else if (slot === "program") output.setVolume(level);
   }
@@ -151,7 +171,7 @@ export function createGameAudio(emit: (...events: GameEvent[]) => void, onProgra
       signal.addEventListener("abort", cancel, { once: true });
       const buffer = await Promise.race([interrupted, prepare(signal)]);
       if (!buffer || signal.aborted) return "interrupted";
-      if (output.play(buffer, volume * run.gain, { loop: run.loop ?? false, ended: () => ended(run) })) {
+      if (output.play(buffer, programLevel(volume, run.gain), { loop: run.loop ?? false, ended: () => ended(run) })) {
         run.playing = true;
         remix(); watch(run);
         return "playing";

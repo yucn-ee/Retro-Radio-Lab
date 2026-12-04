@@ -113,7 +113,7 @@ try{
  await filter('medium');
  await until(async()=> !!(await read()).tasks.latched.C,'C confirmed');
  run.tasks.C=(await read()).tasks.latched.C;
- await action('Play the tape');
+ await action('Play the recording');
  await until(()=>b.el('.storybook-player[open] h2','.textContent').then(s=>s==='The Storm'),'Storm');await shot('07-storm');
  await click('.storybook-player[open] [data-return-bench]');
  assert.equal(await b.el('.storybook-player','.open'),false);
@@ -145,7 +145,8 @@ try{
  run.tasks.D=(await read()).tasks.latched.D;assert.equal(run.tasks.D.status,'PASS');await shot('11-detector-pass');
  await keyboardRange('#knob-audioLpfCutoffHz',2000);
  await until(async()=> !!(await read()).tasks.latched.E,'E confirmed');
- await b.read(`document.querySelector('#mode-select').focus()`);await b.key('End',35);await b.key('Enter',13);
+ assert.equal(await b.el('#crt-mode','.textContent'),'Audio Output','E opens Audio Output automatically');
+ await b.read(`(()=>{const s=document.querySelector('#mode-select');s.value='audio-spectrum';s.dispatchEvent(new Event('change'));return true})()`);
  await shot('audio-spectrum');assert.ok(await b.el('#crt-legend',`.textContent.includes('analytic')`));
  assert.ok(await b.el('#crt-legend',`.textContent.includes('LPF response')`));
  if(variant){
