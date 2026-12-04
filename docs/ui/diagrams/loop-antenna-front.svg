@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="708" viewBox="0 0 1140 708" role="img" aria-labelledby="title description">
+<title id="title">AM loop antenna</title>
+<desc id="description">Native face 207 × 262 px   •   Orthographic front   •   Final A workbench Front wireframe with an upper-left origin, native pixel dimension schedule, and marked rotation pivots.</desc>
+<style>
+          text{font-family:system-ui,sans-serif;fill:#24384a;dominant-baseline:middle}
+          .title{font-size:25px;font-weight:700}.caption{font-size:13px}.note{font-size:12px}
+          .part,.extent,.screen,.sub,.rotor{stroke:#38546f;stroke-width:1.4;vector-effect:non-scaling-stroke}
+          .extent{fill:#f8fafc;stroke-width:2}.part{fill:#edf2f8}.screen{fill:#dbeafa;stroke-width:2}
+          .sub{fill:none;stroke-dasharray:4 3}.rotor{fill:none;stroke-width:2}
+          .part-label{font-size:16px;font-weight:700}.loop-label{font-size:8px;font-weight:700}
+          .pivot{stroke:#a03933;stroke-width:1.5;fill:none;vector-effect:non-scaling-stroke}
+          .dimension{stroke:#5c7489;stroke-width:1;fill:none}
+          .columns{font-size:13px;font-weight:700}.table{font-size:13px}.coords{font:13px ui-monospace,monospace}
+          .rule{stroke:#cfdae3;stroke-width:1}
+        </style>
+<rect fill="#fff" x="0" y="0" width="1140" height="708" rx="0"/>
+<text class="title" x="50" y="38" text-anchor="start">AM loop antenna</text>
+<text class="caption" x="50" y="67" text-anchor="start">Native face 207 × 262 px   •   Orthographic front   •   Final A workbench</text>
+<path class="dimension" d="M173.53 103H576.47M173.53 98v10M576.47 98v10M158.53 120V630M153.53 120h10M153.53 630h10"/>
+<text class="note" x="375" y="92" text-anchor="middle">207 px</text>
+<text class="note" transform="translate(144.53 375) rotate(-90)" text-anchor="middle">262 px</text>
+<g transform="translate(173.53 120) scale(1.946565)">
+<rect class="extent" x="0" y="0" width="207" height="262" rx="0"/>
+<rect class="part" x="10.35" y="136.24" width="184.23" height="125.76" rx="4"/>
+<rect class="sub" x="0" y="0" width="207" height="157.2" rx="4"/>
+<g transform="translate(0.0 0.11249999999999716) scale(0.8625)">
+<path class="rotor" d="M120 103v45m-16-2h32l14 16H90z"/>
+<ellipse class="rotor" cx="120" cy="81" rx="58" ry="29"/>
+<ellipse class="rotor" cx="120" cy="81" rx="49" ry="21"/>
+<path class="rotor" d="M120 81V35m-5 7 5-7 5 7"/>
+</g>
+<path class="pivot" d="M94.5 69.97h18m-9 -9v18"/>
+<circle class="pivot" cx="103.5" cy="69.97" r="4.09"/>
+<rect class="sub" x="22.77" y="163.75" width="165.6" height="43.23" rx="4"/>
+<path class="pivot" d="M48.55 185.37h18m-9 -9v18"/>
+<circle class="pivot" cx="57.55" cy="185.37" r="4.09"/>
+<text class="loop-label" x="82.55" y="185.37" text-anchor="start">ANGLE</text>
+<rect class="sub" x="13.46" y="224.01" width="180.09" height="35.37" rx="4"/>
+<text class="loop-label" x="103.5" y="241.69" text-anchor="middle">SIGNAL STRENGTH  /  SNR</text>
+</g>
+<text class="note" x="173.53" y="115" text-anchor="end">(0, 0)</text>
+<text class="columns" x="735" y="127" text-anchor="start">PART</text>
+<text class="columns" x="1110" y="127" text-anchor="end">NATIVE x · y · w · h / PIVOT x · y</text>
+<path class="rule" d="M735 140h375"/>
+<text class="table" x="735" y="154" text-anchor="start">Loop drag region</text>
+<text class="coords" x="1110" y="154" text-anchor="end">0 · 0 · 207 · 157.2</text>
+<path class="rule" d="M735 173h375"/>
+<text class="table" x="735" y="187" text-anchor="start">Cabinet base</text>
+<text class="coords" x="1110" y="187" text-anchor="end">10.35 · 136.24 · 184.23 · 125.76</text>
+<path class="rule" d="M735 206h375"/>
+<text class="table" x="735" y="220" text-anchor="start">Angle control</text>
+<text class="coords" x="1110" y="220" text-anchor="end">22.77 · 163.75 · 165.6 · 43.23</text>
+<path class="rule" d="M735 239h375"/>
+<text class="table" x="735" y="253" text-anchor="start">Readout row</text>
+<text class="coords" x="1110" y="253" text-anchor="end">13.46 · 224.01 · 180.09 · 35.37</text>
+<path class="rule" d="M735 272h375"/>
+<text class="table" x="735" y="286" text-anchor="start">Rotor pivot on face</text>
+<text class="coords" x="1110" y="286" text-anchor="end">103.5 · 69.97</text>
+<path class="rule" d="M735 305h375"/>
+<text class="table" x="735" y="319" text-anchor="start">Rotor pivot in 240 × 182 source</text>
+<text class="coords" x="1110" y="319" text-anchor="end">120 · 81</text>
+<path class="rule" d="M735 338h375"/>
+<text class="table" x="735" y="352" text-anchor="start">Angle knob pivot</text>
+<text class="coords" x="1110" y="352" text-anchor="end">57.55 · 185.37</text>
+<text class="note" x="50" y="681" text-anchor="start">Red crosses mark ±150° rotation centers. The loop graphic and the angle knob share the same input.</text>
+</svg>

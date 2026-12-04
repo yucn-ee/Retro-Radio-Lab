@@ -1,3 +1,55 @@
 node_modules/
 dist/
 .tmp-logs/
+
+# Secrets and local configuration (never published).
+.env
+.env.*
+*.pem
+*.key
+
+# Private packages, backups and local release records (never published).
+RRL_voice_replacement/
+RRL_release_docs/
+*.zip
+
+# ---------------------------------------------------------------------------------------------
+# Runtime media allow-list. Media is ignored by default; a file is un-ignored only after its
+# licence is recorded as confirmed in ASSET_CREDITS.md. Never use `git add -f` for media.
+# ---------------------------------------------------------------------------------------------
+
+# Story illustrations: ChatGPT-generated, provenance confirmed by the developer (ASSET_CREDITS.md).
+# Kept trackable. Do not add new artwork here without a provenance record.
+src/storybook/assets/art/*
+!src/storybook/assets/art/story-ill-1-yard-kitten.jpg
+!src/storybook/assets/art/story-ill-2-stars-listening.jpg
+!src/storybook/assets/art/story-ill-3-storm-waiting.jpg
+!src/storybook/assets/art/story-ill-4-morning-ghost.jpg
+!src/storybook/assets/art/story-ill-5-workbench.jpg
+!src/storybook/assets/art/story-ill-6-home.jpg
+
+# Storybook audio: only files with a confirmed source and licence (ASSET_CREDITS.md).
+#   music-storybook.ogg  Forget Me Not, Kistol, CC0 (SHA-256 identical to the original)
+#   sfx-bobo-meow.ogg    Cat Meowing, lextrack, Freesound 333916, CC0 (edited derivative)
+#   vo-nov3-signoff.ogg  ElevenLabs Eleven v4, paid plan, Voice Design fictional voice (confirmed)
+src/storybook/assets/audio/*
+!src/storybook/assets/audio/vo-nov3-signoff.ogg
+!src/storybook/assets/audio/music-storybook.ogg
+!src/storybook/assets/audio/amb-rain-loop.ogg
+!src/storybook/assets/audio/sfx-thunder.ogg
+!src/storybook/assets/audio/sfx-page-turn.ogg
+!src/storybook/assets/audio/sfx-bobo-appear.ogg
+!src/storybook/assets/audio/sfx-bobo-meow.ogg
+!src/storybook/assets/audio/sfx-button.ogg
+
+# Host voices and captions: the confirmed ElevenLabs runtime files only (ASSET_CREDITS.md).
+# Everything else here stays private: source/ (receipts, local reports, original masters such as
+# the Nov. 3 master, private manifests) and any other file.
+src/game-host/assets/*
+!src/game-host/assets/media-captions.json
+!src/game-host/assets/voice/
+src/game-host/assets/voice/*
+!src/game-host/assets/voice/vo-station-id.mp3
+!src/game-host/assets/voice/vo-nightly-signoff.mp3
+!src/game-host/assets/voice/vo-nov4-signoff-master.mp3
+src/receiver/assets/

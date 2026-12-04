@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Release Readiness",
+      "trigger": "PostTaskExec",
+      "description": "Review-only agent hook. Fires after a spec task finishes. Checks acceptance results, pending verification items and handoff documents. Runs no terminal commands and writes no files.",
+      "action": {
+        "type": "agent",
+        "prompt": "[Hook: Release Readiness] A spec task just finished. Do a read-only readiness check of that task. Do NOT run terminal commands, tests, typecheck or builds. Do NOT edit, create or delete any file; list needed edits for the developer instead. Report in chat in Traditional Chinese (Taiwan), keeping identifiers and paths in English. Keep it under about 25 lines.\n\nChecks:\n1. Acceptance: open the finished task in its tasks.md and its linked requirements. For each acceptance criterion, state whether there is concrete evidence (a test name, a recorded command result with exit code, a reference JSON from a real run, or a measurement in docs/receiver-mvp-technical-review.md). Mark each VERIFIED, UNVERIFIED or CONTRADICTED. A task must not be marked complete ([x]) when any criterion is UNVERIFIED; browser-only checks (Chrome measurements) that were not actually run stay '[~]' or pending.\n2. Pending items: list everything the task leaves open (manual browser checks, skipped tests with pending messages, missing SciPy or Python reference runs, Codex follow-ups, developer decisions).\n3. Documents: check that docs/development-log.md has an entry for this task with the real commands and results, that docs/handoff.md and docs/game-design/integration-contract.md (section 5a/5b change notes) reflect any public API or behaviour change, that docs/game-design/audio-cue-sheet.md status text is still accurate, and that nothing claims more than was verified (steering DSP rules 5 to 9).\n4. Scope: confirm the task did not add a beat, stage, task, ending, package or src/game-preview change without developer approval.\n5. Never state that typecheck, tests or build passed unless the log shows the actual run. If they were not run, list 'developer must run: npm.cmd run typecheck, npm.cmd run test, npm.cmd run build'.\n\nOutput: a short table (criterion, status, evidence) followed by 'Pending', 'Docs to update' and one verdict line: 'Release Readiness: READY', 'READY with pending items' or 'NOT READY'."
+      }
+    }
+  ]
+}

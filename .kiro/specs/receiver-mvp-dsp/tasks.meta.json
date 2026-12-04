@@ -1,0 +1,704 @@
+{
+  "pbtResults": {
+    "3.2 Write property test for Receiver_State validation and round trip": {
+      "status": "failed",
+      "failingExample": "seed 461103817, Counterexample: [{},{},{\"volume\":-0},{}] (shrunk 18 times). Test-generator bug: outsideRange(0,1) uses fc.double({max:0,maxExcluded:true}), which can emit -0; -0 >= 0 is a valid volume, so no RangeError is correct. Generator fixed with a filter; re-run pending (shell unavailable).",
+      "lastRunTimestamp": 1795662151907
+    },
+    "12.6 Write property test for noise power versus bandwidth": {
+      "status": "passed",
+      "lastRunTimestamp": 1795699350501
+    }
+  },
+  "executionHistory": {
+    "1. [P0] Install fast-check as a devDependency": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795660744256
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795660972230
+      }
+    ],
+    "2. [P0] Documentation update before implementation (Requirement 19)": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795660978420
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795661099768
+      }
+    ],
+    "3.1 Create `src/receiver/state.ts`, `src/receiver/dataInterface.ts` (types only: `DataTag`, `TaggedSeries`, `RenderResult`, `DetectorMetrics`, `TaskResult`, `STATION_SEARCH_VIEW` tagged `illustrative`) and `src/receiver/index.ts`": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795661106160
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795661384982
+      }
+    ],
+    "3. [P0] Receiver_Core types and shared Receiver_State extension": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795661385094
+      }
+    ],
+    "3.2 Write property test for Receiver_State validation and round trip": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795661394694
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795661740402
+      }
+    ],
+    "4.1 Create `src/receiver/tuningMapper.ts`": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795661746297
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795662662577
+      }
+    ],
+    "4. [P0] Tuning_Mapper (1 kHz step, two windows, guard 1085)": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795662662658
+      }
+    ],
+    "4.2 Write property test for tuning mapper linearity and anchors": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795662668104
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795662955732
+      }
+    ],
+    "5.1 Create `src/receiver/rfFilter.ts`": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795662961354
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795663549725
+      }
+    ],
+    "5. [P0] RF filter set with boundary policy": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795663549823
+      }
+    ],
+    "5.2 Write property test for legal filter parameters at all 1001 dial positions x 3 settings": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795663555348
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795663774103
+      }
+    ],
+    "5.3 Write property test and regression for target retention": [
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795663779635
+      },
+      {
+        "executionId": "d4c3546a-3542-48c4-a891-ec1abe4b466a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795664113751
+      }
+    ],
+    "6.1 Create `src/receiver/renderScheduler.ts`": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795665807054
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795665940511
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795695050734
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795695447629
+      }
+    ],
+    "6. [P0] Render scheduler with debounce and renderGeneration stale guard": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795665940604
+      }
+    ],
+    "6.2 Write property test for the stale-result guard": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795665946666
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795666149974
+      }
+    ],
+    "7.1 Create `src/receiver/renderPipeline.ts`": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795666156447
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795666441171
+      }
+    ],
+    "7.2 Create `src/receiver/cues.ts` for station cues using `createPlayer`": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795666447612
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795666794067
+      }
+    ],
+    "7. [P0] Receive-chain render reusing Milestone 1 (ideal detector mode)": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795666794157
+      }
+    ],
+    "7.3 Write unit tests for the receive chain": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795666800556
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795667075109
+      }
+    ],
+    "8.1 Create `src/receiver/spectra.ts` and complete `publishRenderResult` in `dataInterface.ts`": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795667080801
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795667468483
+      }
+    ],
+    "8.2 Write property test for FFT frequency-axis correctness": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795667474659
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795667735142
+      }
+    ],
+    "8.3 Write property test for Data_Tag faithfulness": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795667741597
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795667938855
+      }
+    ],
+    "8.4 Extend the Milestone 1 test page (`index.html` and its script under `src/`) with a Receiver_Core section": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795667946273
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795668255988
+      }
+    ],
+    "8. [P0] Measured spectra, filter response, Data_Tag and published result": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795668256062
+      }
+    ],
+    "9. [P0] Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795668261749
+      },
+      {
+        "executionId": "b9a05d3c-51f5-4c02-b1da-a134cedd18c7",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795668422775
+      }
+    ],
+    "10.1 Create `scripts/reference/` Python scripts and the Node comparison test for the RF band-pass": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795695453811
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795695858635
+      }
+    ],
+    "10.2 Add a browser check page section comparing `IIRFilterNode.getFrequencyResponse` with analytic `sosResponse`": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795695859431
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795696224709
+      }
+    ],
+    "10.3 Add a browser short-block render latency measurement to the test page": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795696225383
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795696390650
+      }
+    ],
+    "11.1 Sync `docs/game-design/integration-contract.md` with the implemented `src/receiver/` exports": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795696391260
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795696517192
+      }
+    ],
+    "11.2 Update `.kiro/steering/project-rules.md` DSP rule 6 and `docs/game-design/audio-cue-sheet.md`": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795696517972
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795696585335
+      }
+    ],
+    "11.3 Write the P0 entry in `docs/development-log.md`": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795696584475
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795696600217
+      }
+    ],
+    "11. [P0] Documentation sync after the P0 batch": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795696600315
+      }
+    ],
+    "12.1 Create `src/receiver/antennaModel.ts`": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795696731673
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795696867218
+      }
+    ],
+    "12.2 Complete `src/receiver/noiseSource.ts` and add `src/receiver/snr.ts`": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795696867852
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795697142651
+      }
+    ],
+    "12.3 Wire antenna gain per station and SNR into `renderPipeline.ts`": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795697143379
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795697875532
+      }
+    ],
+    "12. [P1] Antenna model, noise source and measured SNR (Task A)": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795697875619
+      }
+    ],
+    "12.4 Write property test for antenna gain bounds, symmetry and noise independence": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795697875745
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795698070404
+      }
+    ],
+    "12.5 Write property test for SNR superposition linearity": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795698071023
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795698279630
+      }
+    ],
+    "12.6 Write property test for noise power versus bandwidth": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795698279103
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795699425025
+      }
+    ],
+    "13.1 Create `src/receiver/rcDetector.ts`": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795699425592
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795699661944
+      }
+    ],
+    "13.2 Create `src/receiver/detectorMetrics.ts`": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795699661223
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795700894150
+      }
+    ],
+    "13.3 Create `src/receiver/serviceSignal.ts` and the Broadcast_Check_Clip helper": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795700893202
+      },
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795701075862
+      },
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758024258
+      },
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758032107
+      },
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758098366
+      }
+    ],
+    "13.4 Add `detectorMode = \"rc\"` to `renderPipeline.ts`": [
+      {
+        "executionId": "eb52bd34-d7b7-4f55-a05a-0b903c7792f1",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795701075038
+      },
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758024103
+      },
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758024313
+      },
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758103751
+      },
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758388491
+      }
+    ],
+    "10.4 Add a browser 35 s Final_Broadcast render time and peak memory measurement to the test page": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758024180
+      }
+    ],
+    "14.1 Create `src/receiver/hissSource.ts`": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758024368
+      },
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758103852
+      },
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758388718
+      }
+    ],
+    "14.2 Create `src/receiver/audioLpf.ts`": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758024423
+      },
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758103928
+      },
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758388817
+      }
+    ],
+    "14.3 Add hiss injection and Audio_LPF to `renderPipeline.ts`": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758024503
+      },
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758393857
+      },
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795761745106
+      }
+    ],
+    "15.1 Create `src/receiver/taskEvaluators.ts`": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758024554
+      },
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795761752667
+      }
+    ],
+    "15.2 Add `withConsecutivePass` to `taskEvaluators.ts`": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758024608
+      }
+    ],
+    "16.1 Create `src/receiver/finalBroadcast.ts`": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758024659
+      },
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795761752776
+      }
+    ],
+    "17. [P1] Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758024715
+      }
+    ],
+    "18.1 Sync `docs/game-design/integration-contract.md` with P1 exports": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758024769
+      }
+    ],
+    "18.2 Write the P1 entry in `docs/development-log.md`": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758024836
+      }
+    ],
+    "18.3 Extend `scripts/reference/` and the Node comparison tests for the RC recurrence, Audio_LPF and loop gain": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758024915
+      }
+    ],
+    "19.1 Create `src/receiver/storyDirector.ts`": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758024977
+      }
+    ],
+    "20.1 Create `src/receiver/cutscenes.ts` with typed data for at most six illustrations": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758025036
+      }
+    ],
+    "21.1 Create `src/receiver/notebook.ts` with the twelve pages as data": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758025095
+      }
+    ],
+    "22. [P2] Documentation sync after the P2 batch": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758025152
+      }
+    ],
+    "23. [P2] Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758025209
+      }
+    ],
+    "25. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758025270
+      }
+    ],
+    "13. [P1] RC detector and Service_Mode test signal (Task D)": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795758388615
+      }
+    ],
+    "14. [P1] Hiss source and Audio_LPF (Task E)": [
+      {
+        "executionId": "24bb87a1-b754-4688-9c26-b5ffbb3357f7",
+        "chatSessionId": "sess_c9336622-1e09-4dc6-bba9-322c1c547a7f",
+        "timestamp": 1795761745184
+      }
+    ]
+  }
+}

@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#393647" />
+    <title>Service Bench · Retro Radio Lab</title>
+  </head>
+  <body>
+    <main class="bench workshop" id="service-bench">
+      <svg class="art-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <symbol id="receiver-artwork" viewBox="0 0 1670 942"></symbol>
+          <clipPath id="signal-window"><rect x="341" y="550" width="244" height="126" /></clipPath>
+        </defs>
+      </svg>
+      <h1 class="visually-hidden">Service Bench</h1>
+
+      <header class="scene-header bench-header">
+        <section class="objective-hud" id="objective-hud" aria-label="Story objective" hidden>
+          <div class="objective-card">
+            <div class="objective-copy" id="objective-copy">
+              <span class="objective-mark" aria-hidden="true">◎</span>
+              <div>
+                <p class="objective-label" id="task-chapter"></p>
+                <p id="objective-text" role="status" aria-atomic="true"></p>
+              </div>
+            </div>
+            <button class="objective-action" id="objective-clues-toggle" type="button" aria-label="Task details"
+              title="Task details" aria-expanded="false" aria-controls="objective-detail" hidden>?</button>
+            <button class="objective-action" id="objective-toggle" type="button" aria-label="Collapse current objective"
+              aria-expanded="true" aria-controls="objective-copy">
+              <span id="objective-toggle-label" aria-hidden="true">−</span>
+            </button>
+          </div>
+          <div class="objective-detail" id="objective-detail" hidden>
+            <p id="task-objective-full" hidden></p>
+            <p class="story-clue" id="story-clue" role="status" tabindex="-1"></p>
+            <button id="show-clue" type="button" hidden>Show a clue</button>
+          </div>
+          <p class="visually-hidden" id="chapter-announcement"></p>
+        </section>
+        <nav class="scene-actions" aria-label="Scene navigation">
+          <a class="workshop-link ui-button" href="./game-preview.html"><span aria-hidden="true">‹</span> Workshop</a>
+          <button class="ui-button" id="recall-note" type="button" data-control="notebook" aria-haspopup="dialog"
+            aria-label="Read Granddad’s notebook">Notebook</button>
+          <details class="scene-menu" id="bench-debug">
+            <summary class="ui-button" aria-controls="bench-debug-content">Debug</summary>
+            <div class="bench-debug-content" id="bench-debug-content">
+              <label for="task-select">Task preview</label>
+              <select id="task-select" aria-describedby="task-help"></select>
+              <p id="task-help">Previews a story moment with the current receiver settings.</p>
+            </div>
+          </details>
+        </nav>
+      </header>
+
+      <div class="bench-tabs" role="tablist" aria-label="Bench equipment" hidden>
+        <button class="ui-button" id="tab-radio" type="button" role="tab" aria-controls="radio-panel">Radio</button>
+        <button class="ui-button" id="tab-analyzer" type="button" role="tab" aria-controls="analyzer-panel">Analyzer</button>
+        <button class="ui-button" id="tab-notebook" type="button" role="tab" aria-controls="notebook-panel">Notebook</button>
+      </div>
+
+      <div class="bench-desk">
+        <svg class="scene-art bench-room" viewBox="0 0 1670 942" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <image id="workshop-art" width="1670" height="942" />
+        </svg>
+
+        <div id="radio-panel">
+          <section class="bench-receiver" id="radio" data-scene-part="receiver" aria-labelledby="radio-title">
+            <h2 class="visually-hidden" id="radio-title">AM receiver</h2>
+            <svg class="radio-art" viewBox="0 0 1672 941" role="img" aria-label="Illustrated AM receiver">
+              <use href="#receiver-artwork" width="1672" height="941" />
+            </svg>
+            <button class="art-control round-control" id="receiver-power" data-control="radio-power" type="button" aria-label="Receiver power" aria-pressed="false"></button>
+            <button class="art-control" id="tune-scale" type="button" aria-label="Set frequency on the scale" tabindex="-1"></button>
+            <div class="art-control round-control rotary" id="dial" data-control="tuning">
+              <input id="frequency" type="range" aria-label="Tuning frequency" aria-describedby="rotary-help" />
+            </div>
+            <fieldset class="illustrated-filter" id="bandwidths" data-control="bandwidth">
+              <legend class="visually-hidden">Filter bandwidth</legend>
+              <label class="art-control filter-key" id="filter-key-wide" title="Nominal bandwidth 14 kHz"><input id="filter-wide" type="radio" name="bandwidth" value="wide" aria-label="Wide, nominal 14 kHz" /></label>
+              <label class="art-control filter-key" id="filter-key-medium" title="Nominal bandwidth 5 kHz"><input id="filter-medium" type="radio" name="bandwidth" value="medium" aria-label="Med, nominal 5 kHz" /></label>
+              <label class="art-control filter-key" id="filter-key-narrow" title="Nominal bandwidth 3 kHz"><input id="filter-narrow" type="radio" name="bandwidth" value="narrow" aria-label="Narrow, nominal 3 kHz" /></label>
+            </fieldset>
+            <div class="art-control round-control rotary" id="volume-dial">
+              <input id="volume" type="range" min="0" max="1" step="0.01" aria-label="Preview volume gain" aria-describedby="rotary-help" />
+            </div>
+            <span class="visually-hidden" id="power-status"></span>
+            <output class="visually-hidden" id="frequency-value" aria-live="off"></output>
+            <output class="visually-hidden" id="volume-value" aria-live="off"></output>
+            <meter class="visually-hidden" id="signal-meter" min="0" max="100" value="0" aria-label="Mock signal strength"></meter>
+            <span class="visually-hidden" id="signal-value"></span>
+            <span class="visually-hidden" id="tuned-label">Tuned</span>
+            <span class="visually-hidden" id="tuning-status" role="status"></span>
+            <p class="visually-hidden" id="rotary-help">Drag to turn. Use the arrow keys for fine adjustments.</p>
+          </section>
+          <div class="bench-filter-shortcuts" role="group" aria-label="Filter shortcuts">
+            <label class="ui-button" for="filter-wide">Wide</label>
+            <label class="ui-button" for="filter-medium">Med</label>
+            <label class="ui-button" for="filter-narrow">Narrow</label>
+          </div>
+        </div>
+
+        <div id="analyzer-panel">
+          <section class="face analyzer-face" data-scene-part="analyzer" data-asset-panel="analyzer" aria-labelledby="analyzer-title">
+            <h2 class="analyzer-name" id="analyzer-title" data-asset-part="name">Vintage Service Analyzer</h2>
+            <section class="crt" id="crt" data-asset-part="crt" aria-labelledby="crt-mode">
+              <div class="crt-header" data-asset-part="header">
+                <h3 id="crt-mode"></h3>
+                <div class="crt-reading">
+                  <span id="crt-state" role="status"></span>
+                  <span id="crt-metrics"></span>
+                </div>
+              </div>
+              <canvas id="crt-canvas" data-asset-part="canvas" role="img" aria-label="Analyzer plot"></canvas>
+              <p class="crt-message" id="crt-message" hidden></p>
+              <div class="crt-legend" id="crt-legend" data-asset-part="legend" aria-label="Trace legend"></div>
+            </section>
+            <button class="instrument-button" id="analyzer-power" type="button" data-asset-part="power" aria-pressed="false" aria-label="Analyzer power"><span class="power-lamp" aria-hidden="true"></span>Power</button>
+            <button class="instrument-button" id="compare" type="button" data-asset-part="compare" data-control="compare" aria-pressed="false">Compare</button>
+            <button class="instrument-button" id="hold" type="button" data-asset-part="hold" data-control="hold" aria-pressed="false">Hold</button>
+            <label class="mode-control" data-asset-part="mode">
+              <span>Mode select</span>
+              <select id="mode-select"></select>
+            </label>
+            <section class="service-strip" data-asset-part="service" aria-label="Receiver service controls">
+              <h3>Service controls</h3>
+              <div class="rotary rotary-inline" data-asset-part="detector-rc" data-rotary="detectorTauUs" data-control="detector-rc"></div>
+              <div class="rotary rotary-inline" data-asset-part="audio-lpf" data-rotary="audioLpfCutoffHz" data-control="audio-lpf"></div>
+            </section>
+          </section>
+
+          <section class="tuning-shortcuts" aria-label="Receiver shortcuts" hidden>
+            <div class="step-tuning" data-control="tuning">
+              <button class="ui-button ui-icon" id="tune-down" type="button" aria-label="Tune down by 1 kHz">−</button>
+              <output id="shortcut-frequency" aria-label="Receiver frequency"></output>
+              <button class="ui-button ui-icon" id="tune-up" type="button" aria-label="Tune up by 1 kHz">+</button>
+            </div>
+            <label data-control="bandwidth">
+              <span class="visually-hidden">Receiver bandwidth</span>
+              <select id="shortcut-bandwidth"></select>
+            </label>
+          </section>
+        </div>
+
+        <section class="notebook-panel" id="notebook-panel" hidden></section>
+        <button class="art-control workshop-object" id="workshop-notebook" data-scene-part="notebook" type="button" data-control="notebook"
+          aria-haspopup="dialog" aria-label="Read Granddad’s notebook">
+          <span class="notebook-hit" aria-hidden="true"></span>
+          <span class="workshop-label" aria-hidden="true">Read Granddad’s notebook</span>
+        </button>
+        <button class="bobo-character" id="bobo" data-scene-part="bobo" aria-label="Greet Bobo" type="button" hidden>
+          <span class="bench-bobo-hit" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <footer class="bench-footer">
+        <aside class="narration" data-reading aria-label="At the workbench">
+          <div class="dialogue-sheet">
+            <div class="line">
+              <span class="speaker-name" id="bench-speaker">Inner voice</span>
+              <p id="bobo-reaction" role="status"></p>
+            </div>
+          </div>
+        </aside>
+        <p class="visually-hidden" id="operation-feedback"></p>
+        <div class="bench-status">
+          <span class="mock-label" id="bench-audio-status" role="status">P0 · Receiver standby</span>
+          <div class="repair" id="repair">
+            <progress id="repair-progress" value="0" max="8" aria-label="Story preview position"></progress>
+          </div>
+        </div>
+      </footer>
+
+      <dialog class="note-reader" id="note-reader" aria-labelledby="note-title">
+        <div class="note-paper">
+          <h2 id="note-title">Granddad’s notebook</h2>
+          <div id="note-front">
+            <p class="note-ink">Moonlight Radio <span id="note-frequency"></span></p>
+            <p class="eyebrow">1978</p>
+          </div>
+          <figure id="note-photo" hidden><figcaption>The yard · 1978</figcaption></figure>
+        </div>
+        <div class="note-actions">
+          <button class="ui-button" id="notebook-open" type="button">Engineering notes</button>
+          <button class="ui-button" id="flip-note" type="button" hidden>View photograph</button>
+          <button class="ui-button" id="dismiss-note" type="button" autofocus>‹ Back</button>
+        </div>
+      </dialog>
+
+      <dialog class="notebook-dialog" id="notebook-dialog" aria-labelledby="notebook-dialog-label">
+        <div class="notebook-reader" id="notebook-reader">
+          <header class="notebook-heading">
+            <h2 id="notebook-dialog-label">Granddad’s Notebook</h2>
+            <div class="notebook-heading-actions">
+              <details class="notebook-index">
+                <summary class="ui-button">Contents</summary>
+                <nav class="notebook-topics" id="notebook-topics" aria-label="Notebook topics"></nav>
+              </details>
+              <label class="notebook-topic-picker">
+                <span class="visually-hidden">Notebook topic</span>
+                <select id="notebook-topic"></select>
+              </label>
+              <button class="ui-button" id="case-note-open" type="button" aria-haspopup="dialog">Granddad’s note</button>
+              <form method="dialog"><button class="ui-button" type="submit">‹ Back</button></form>
+            </div>
+          </header>
+          <div class="notebook-turn-stage">
+            <div class="notebook-spread">
+              <section class="notebook-leaf notebook-leaf--left" aria-labelledby="notebook-title">
+                <h2 id="notebook-title" tabindex="-1"></h2>
+                <p class="notebook-principle" id="notebook-principle"></p>
+                <div id="notebook-waveform" hidden></div>
+              </section>
+              <div class="notebook-leaf notebook-leaf--right">
+                <div id="notebook-spectrum" hidden></div>
+                <blockquote class="notebook-handwriting" id="notebook-handwriting" hidden>
+                  <p id="notebook-handwritten-note"></p>
+                  <footer>Granddad</footer>
+                </blockquote>
+                <section class="notebook-tip">
+                  <h3>Try it yourself</h3>
+                  <p id="notebook-tip"></p>
+                </section>
+                <details class="notebook-advanced" id="notebook-details">
+                  <summary>Engineer’s note</summary>
+                  <p id="notebook-advanced"></p>
+                </details>
+                <button class="notebook-sticky" id="notebook-sticky-open" type="button"
+                  aria-haspopup="dialog" aria-controls="notebook-sticky-reader" hidden>
+                  <span>Technical sticky note</span>
+                  <span>Open the mathematics</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <nav class="page-nav notebook-pagination" aria-label="Notebook pages">
+            <button class="ui-button" id="notebook-previous" type="button" aria-keyshortcuts="ArrowLeft">‹ Previous</button>
+            <output id="notebook-page-number" aria-label="Current notebook page"></output>
+            <button class="ui-button" id="notebook-next" type="button" aria-keyshortcuts="ArrowRight">Next ›</button>
+          </nav>
+          <dialog class="notebook-sticky-reader" id="notebook-sticky-reader" aria-labelledby="notebook-sticky-title">
+            <header>
+              <h2 id="notebook-sticky-title">Carrier and Sidebands</h2>
+              <form method="dialog"><button class="ui-button" type="submit" autofocus>‹ Back</button></form>
+            </header>
+            <section aria-labelledby="notebook-mathematics">
+              <h3 id="notebook-mathematics">The Mathematics</h3>
+              <div class="notebook-equations" id="notebook-equations"></div>
+              <dl class="notebook-symbols"></dl>
+            </section>
+            <section aria-labelledby="notebook-in-radio">
+              <h3 id="notebook-in-radio">In This Radio</h3>
+              <p id="notebook-in-radio-copy"></p>
+            </section>
+            <section aria-labelledby="notebook-further-reading">
+              <h3 id="notebook-further-reading">Further Reading</h3>
+              <p class="notebook-reference-date">Modern references added in 2026</p>
+              <ul id="notebook-references"></ul>
+            </section>
+          </dialog>
+        </div>
+      </dialog>
+    </main>
+    <script type="module" src="/src/service-bench/main.ts"></script>
+  </body>
+</html>

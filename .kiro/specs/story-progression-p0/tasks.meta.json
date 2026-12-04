@@ -1,0 +1,895 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "2.1 Export `beginTaskEpoch()` from `src/receiver/dataInterface.ts`": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040767049
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040782273
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040812377
+      }
+    ],
+    "2.2 Add the optional `beginTaskEpoch?(): void` member to `StoryPort` in `storyDirector.ts`": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040767188
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040782901
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040813215
+      }
+    ],
+    "2.3 Call the port method from `engineering()` before `port.setEngineeringTask`": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040767295
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040887443
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040928892
+      }
+    ],
+    "3.1 Review `storyDirector.ts` and fix any gap found": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040767436
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040935202
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041070432
+      }
+    ],
+    "4.1 Put `state` into the fake `TaskMonitorUpdate`s": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040767561
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040821098
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040858060
+      }
+    ],
+    "4.2 Add a `beginTaskEpoch` spy to the harness port": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040767688
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040821251
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040881828
+      }
+    ],
+    "4.3 Controllable illustration promises and `trackReaders` option": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040767778
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040887572
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040929602
+      }
+    ],
+    "4.4 Rewrite `playThrough` for the new flow": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040767870
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040935302
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041070662
+      }
+    ],
+    "5.1 Move existing expectations to the `Begin calibration` / `Continue` flow": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040767973
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041076149
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041227064
+      }
+    ],
+    "5.2 Example tests for the task intros, steps and controls": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040768083
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041237617
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041337046
+      }
+    ],
+    "5.3 Example tests for Continue and blocked reasons": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040768179
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041340977
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041444169
+      }
+    ],
+    "5.4 Example tests for narrative pacing": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040768267
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041449949
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041566283
+      }
+    ],
+    "5.5 Example tests for reading, illustrations and lines": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040768351
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041570255
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041709974
+      }
+    ],
+    "5.6 Example tests for calibration validity and recheck": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040768430
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041713611
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041844150
+      }
+    ],
+    "5.7 Snapshot and event surface test": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040768540
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041848300
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041979659
+      }
+    ],
+    "6.1 Add `beginEpoch()` tests": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040768627
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040821364
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040858564
+      }
+    ],
+    "7.1 Create the integration harness": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040768719
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041076267
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041227813
+      }
+    ],
+    "7.2 Zero-input test": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040768810
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041237755
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041337163
+      }
+    ],
+    "7.3 D PASS needs Continue, E PASS needs Continue": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040768907
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041341767
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041444332
+      }
+    ],
+    "7.4 Out of range after PASS": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040769011
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041450724
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041565657
+      }
+    ],
+    "7.5 Old results never advance": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040769100
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041571098
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041708578
+      }
+    ],
+    "7.6 Update without `state` never latches": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040769194
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041714404
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041844330
+      }
+    ],
+    "7.7 Both epoch paths": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040769281
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041849106
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041980004
+      }
+    ],
+    "8.1 Keep Property 22 (no control written) and Property 20 (`detectorMode` latched) with their mutant checks": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040769375
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041076468
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041228611
+      }
+    ],
+    "8.2 Property 1: progression only by player action or the hidden timer": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040769458
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041237869
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041336838
+      }
+    ],
+    "8.3 Property 2: a task is latched only from a Valid PASS": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040769564
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041342466
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041444476
+      }
+    ],
+    "8.4 Property 3: epoch isolation with the real Task_Monitor": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040769689
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041451321
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041564769
+      }
+    ],
+    "8.5 Property 4: Continue implies a Valid PASS and no reading": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040769846
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041571719
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041709336
+      }
+    ],
+    "8.6 Property 5: setting changes versus Continue": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040769947
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041715065
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041844459
+      }
+    ],
+    "8.7 Property 6: final broadcast needs a valid calibration": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040770032
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041849809
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041978968
+      }
+    ],
+    "8.8 Property 7: no hidden time while reading": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040770119
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041984592
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796042143557
+      }
+    ],
+    "8.9 Property 11: Bobo, desk note and cassette are never early": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040770223
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796042147625
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796042275804
+      }
+    ],
+    "9.1 Update `docs/game-design/integration-contract.md` for the Phase 1 interface only": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040770336
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040935389
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041070945
+      }
+    ],
+    "9.2 Add a handoff note for Codex in `docs/handoff.md`": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040770437
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041076974
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041229215
+      }
+    ],
+    "10.1 Run the RF & DSP Reviewer on `src/receiver/*` and the tests": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040770525
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796042283079
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796042466829
+      }
+    ],
+    "10.2 Run the Gameplay & Audio QA Reviewer on the story flow": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040770612
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796042283187
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796042467084
+      }
+    ],
+    "10.3 Record the findings and the DSP Contract Guard triggers in `docs/kiro-development.md`": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040770706
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796042470905
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796042523361
+      }
+    ],
+    "11.1 Add a `development-log` entry for Phase 1": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040770801
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796042527506
+      },
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796042573364
+      }
+    ],
+    "12. Checkpoint: Phase 1": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040770888
+      },
+      {
+        "executionId": "5246f081-0c4d-4480-9750-958a2a278624",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796043035296
+      },
+      {
+        "executionId": "9cafe121-82da-4de0-a2db-2c9cb1cc55f6",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796048929892
+      },
+      {
+        "executionId": "f40ff4bc-b866-41a0-a062-072d9f642f17",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796049986563
+      },
+      {
+        "executionId": "cce9acd6-6e7f-477f-ab09-8239c07bef9f",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796103179258
+      },
+      {
+        "executionId": "cce9acd6-6e7f-477f-ab09-8239c07bef9f",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796103236993
+      }
+    ],
+    "13.1 `carrierLossDb` from real pre-filter and post-filter carrier levels": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040770979
+      },
+      {
+        "executionId": "9e2988bc-e368-4337-8415-9c05eeedf68c",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796107011826
+      },
+      {
+        "executionId": "9e2988bc-e368-4337-8415-9c05eeedf68c",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796107268064
+      }
+    ],
+    "13.2 WIDE flatness reporting and tuning-offset direction hint note": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040771077
+      },
+      {
+        "executionId": "9e2988bc-e368-4337-8415-9c05eeedf68c",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796107268372
+      },
+      {
+        "executionId": "9e2988bc-e368-4337-8415-9c05eeedf68c",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796107377100
+      }
+    ],
+    "13.3 Detector data": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040771171
+      },
+      {
+        "executionId": "9e2988bc-e368-4337-8415-9c05eeedf68c",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796107377353
+      },
+      {
+        "executionId": "9e2988bc-e368-4337-8415-9c05eeedf68c",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796107624050
+      }
+    ],
+    "13.4 Audio_LPF data and Service Mode centre": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040771278
+      },
+      {
+        "executionId": "9e2988bc-e368-4337-8415-9c05eeedf68c",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796107624651
+      },
+      {
+        "executionId": "9e2988bc-e368-4337-8415-9c05eeedf68c",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796107741524
+      }
+    ],
+    "13.5 Direction hints from formal reason keys and metrics": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040771389
+      },
+      {
+        "executionId": "9e2988bc-e368-4337-8415-9c05eeedf68c",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796107741757
+      },
+      {
+        "executionId": "9e2988bc-e368-4337-8415-9c05eeedf68c",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796109715454
+      },
+      {
+        "executionId": "ecbaeff4-2be4-4f8a-b411-3e0e9d463b2a",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796111130568
+      },
+      {
+        "executionId": "ecbaeff4-2be4-4f8a-b411-3e0e9d463b2a",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796111323357
+      },
+      {
+        "executionId": "92bfff1d-dbbd-45db-8c72-ffdfd4016c33",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796111558160
+      }
+    ],
+    "13.6 Review-1 items": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040771493
+      }
+    ],
+    "13.7 Per-position full-render tests and data-tag tests": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040771588
+      }
+    ],
+    "14.1 Wiring spec for Codex": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040771716
+      }
+    ],
+    "14.2 Sync documents": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040771831
+      }
+    ],
+    "14.3 Clean up `docs/game-design/gameplay-flow.md` and `docs/game-design/story-rewrite.md`": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040771922
+      }
+    ],
+    "14.4 Record reviewer use in `docs/kiro-development.md`": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040772003
+      }
+    ],
+    "6. Task_Monitor epoch tests (`tests/unit/taskMonitor.test.ts`)": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040858654
+      }
+    ],
+    "2. Epoch wiring": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796040929051
+      }
+    ],
+    "3. Review the director against the frozen decisions S1 to S4": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041070538
+      }
+    ],
+    "4. Test harness update (`tests/unit/helpers/storyHarness.ts`)": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041070772
+      }
+    ],
+    "9. Phase 1 contract and Codex handoff (documentation only)": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041229300
+      }
+    ],
+    "5. Update and extend example tests (`tests/unit/storyDirector.test.ts`)": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041979748
+      }
+    ],
+    "7. Integration tests (`tests/unit/storyDirector.integration.test.ts`)": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796041980096
+      }
+    ],
+    "8. Property tests (`tests/unit/storyDirector.property.test.ts`, fast-check, at least 100 runs, seed recorded)": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796042275922
+      }
+    ],
+    "10. Independent review of the actual diff": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796042523483
+      }
+    ],
+    "11. Development log": [
+      {
+        "executionId": "46c263fc-bfbf-40f0-bdcd-42ed060cc0eb",
+        "chatSessionId": "sess_ddfc3815-1209-43a6-b990-4b1e6da06ea9",
+        "timestamp": 1796042573480
+      }
+    ]
+  }
+}

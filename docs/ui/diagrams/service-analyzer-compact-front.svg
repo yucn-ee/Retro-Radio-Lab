@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="708" viewBox="0 0 1140 708" role="img" aria-labelledby="title description">
+<title id="title">Vintage Service Analyzer / compact</title>
+<desc id="description">Native face 720 × 700 px   •   Orthographic front   •   Final A workbench Front wireframe with an upper-left origin, native pixel dimension schedule, and marked rotation pivots.</desc>
+<style>
+          text{font-family:system-ui,sans-serif;fill:#24384a;dominant-baseline:middle}
+          .title{font-size:25px;font-weight:700}.caption{font-size:13px}.note{font-size:12px}
+          .part,.extent,.screen,.sub,.rotor{stroke:#38546f;stroke-width:1.4;vector-effect:non-scaling-stroke}
+          .extent{fill:#f8fafc;stroke-width:2}.part{fill:#edf2f8}.screen{fill:#dbeafa;stroke-width:2}
+          .sub{fill:none;stroke-dasharray:4 3}.rotor{fill:none;stroke-width:2}
+          .part-label{font-size:16px;font-weight:700}.loop-label{font-size:8px;font-weight:700}
+          .pivot{stroke:#a03933;stroke-width:1.5;fill:none;vector-effect:non-scaling-stroke}
+          .dimension{stroke:#5c7489;stroke-width:1;fill:none}
+          .columns{font-size:13px;font-weight:700}.table{font-size:13px}.coords{font:13px ui-monospace,monospace}
+          .rule{stroke:#cfdae3;stroke-width:1}
+        </style>
+<rect fill="#fff" x="0" y="0" width="1140" height="708" rx="0"/>
+<text class="title" x="50" y="38" text-anchor="start">Vintage Service Analyzer / compact</text>
+<text class="caption" x="50" y="67" text-anchor="start">Native face 720 × 700 px   •   Orthographic front   •   Final A workbench</text>
+<path class="dimension" d="M112.71 103H637.29M112.71 98v10M637.29 98v10M97.71 120V630M92.71 120h10M92.71 630h10"/>
+<text class="note" x="375" y="92" text-anchor="middle">720 px</text>
+<text class="note" transform="translate(83.71 375) rotate(-90)" text-anchor="middle">700 px</text>
+<g transform="translate(112.71 120) scale(0.728571)">
+<rect class="extent" x="0" y="0" width="720" height="700" rx="0"/>
+<rect class="part" x="39.6" y="15.4" width="633.6" height="36.4" rx="4"/>
+<text class="part-label" x="356.4" y="33.6" text-anchor="middle">INSTRUMENT NAME</text>
+<rect class="screen" x="23.04" y="60.9" width="673.92" height="336" rx="4"/>
+<text class="part-label" x="360" y="228.9" text-anchor="middle">CRT OPENING</text>
+<rect class="sub" x="23.04" y="122.72" width="673.92" height="231.84" rx="4"/>
+<rect class="sub" x="103.91" y="155.18" width="555.98" height="148.38" rx="4"/>
+<rect class="part" x="28.8" y="410.9" width="201.6" height="86.8" rx="4"/>
+<text class="part-label" x="129.6" y="454.3" text-anchor="middle">POWER</text>
+<rect class="sub" x="48.96" y="447.36" width="15.12" height="13.89" rx="4"/>
+<rect class="part" x="259.2" y="410.9" width="201.6" height="86.8" rx="4"/>
+<text class="part-label" x="360" y="454.3" text-anchor="middle">COMPARE</text>
+<rect class="part" x="489.6" y="410.9" width="201.6" height="86.8" rx="4"/>
+<text class="part-label" x="590.4" y="454.3" text-anchor="middle">HOLD</text>
+<rect class="part" x="28.8" y="510.3" width="662.4" height="77" rx="4"/>
+<text class="part-label" x="360" y="548.8" text-anchor="middle">MODE SELECT</text>
+<rect class="part" x="28.8" y="611.8" width="662.4" height="75.6" rx="4"/>
+<rect class="sub" x="45.36" y="611.8" width="298.08" height="75.6" rx="4"/>
+<path class="pivot" d="M85 651.11h34m-17 -17v34"/>
+<circle class="pivot" cx="102" cy="651.11" r="7.73"/>
+<text class="part-label" x="152.67" y="651.11" text-anchor="start">DETECTOR RC</text>
+<rect class="sub" x="366.62" y="611.8" width="304.7" height="75.6" rx="4"/>
+<path class="pivot" d="M407.52 651.11h34m-17 -17v34"/>
+<circle class="pivot" cx="424.52" cy="651.11" r="7.73"/>
+<text class="part-label" x="476.32" y="651.11" text-anchor="start">AUDIO LPF</text>
+</g>
+<text class="note" x="112.71" y="115" text-anchor="end">(0, 0)</text>
+<text class="columns" x="735" y="127" text-anchor="start">PART</text>
+<text class="columns" x="1110" y="127" text-anchor="end">NATIVE x · y · w · h / PIVOT x · y</text>
+<path class="rule" d="M735 140h375"/>
+<text class="table" x="735" y="154" text-anchor="start">Instrument name</text>
+<text class="coords" x="1110" y="154" text-anchor="end">39.6 · 15.4 · 633.6 · 36.4</text>
+<path class="rule" d="M735 173h375"/>
+<text class="table" x="735" y="187" text-anchor="start">CRT opening</text>
+<text class="coords" x="1110" y="187" text-anchor="end">23.04 · 60.9 · 673.92 · 336</text>
+<path class="rule" d="M735 206h375"/>
+<text class="table" x="735" y="220" text-anchor="start">Canvas</text>
+<text class="coords" x="1110" y="220" text-anchor="end">23.04 · 122.72 · 673.92 · 231.84</text>
+<path class="rule" d="M735 239h375"/>
+<text class="table" x="735" y="253" text-anchor="start">Power</text>
+<text class="coords" x="1110" y="253" text-anchor="end">28.8 · 410.9 · 201.6 · 86.8</text>
+<path class="rule" d="M735 272h375"/>
+<text class="table" x="735" y="286" text-anchor="start">Power lamp</text>
+<text class="coords" x="1110" y="286" text-anchor="end">48.96 · 447.36 · 15.12 · 13.89</text>
+<path class="rule" d="M735 305h375"/>
+<text class="table" x="735" y="319" text-anchor="start">Compare</text>
+<text class="coords" x="1110" y="319" text-anchor="end">259.2 · 410.9 · 201.6 · 86.8</text>
+<path class="rule" d="M735 338h375"/>
+<text class="table" x="735" y="352" text-anchor="start">Hold</text>
+<text class="coords" x="1110" y="352" text-anchor="end">489.6 · 410.9 · 201.6 · 86.8</text>
+<path class="rule" d="M735 371h375"/>
+<text class="table" x="735" y="385" text-anchor="start">Mode select</text>
+<text class="coords" x="1110" y="385" text-anchor="end">28.8 · 510.3 · 662.4 · 77</text>
+<path class="rule" d="M735 404h375"/>
+<text class="table" x="735" y="418" text-anchor="start">Service bay</text>
+<text class="coords" x="1110" y="418" text-anchor="end">28.8 · 611.8 · 662.4 · 75.6</text>
+<path class="rule" d="M735 437h375"/>
+<text class="table" x="735" y="451" text-anchor="start">Detector RC zone</text>
+<text class="coords" x="1110" y="451" text-anchor="end">45.36 · 611.8 · 298.08 · 75.6</text>
+<path class="rule" d="M735 470h375"/>
+<text class="table" x="735" y="484" text-anchor="start">Detector RC pivot</text>
+<text class="coords" x="1110" y="484" text-anchor="end">102 · 651.11</text>
+<path class="rule" d="M735 503h375"/>
+<text class="table" x="735" y="517" text-anchor="start">Audio LPF zone</text>
+<text class="coords" x="1110" y="517" text-anchor="end">366.62 · 611.8 · 304.7 · 75.6</text>
+<path class="rule" d="M735 536h375"/>
+<text class="table" x="735" y="550" text-anchor="start">Audio LPF pivot</text>
+<text class="coords" x="1110" y="550" text-anchor="end">424.52 · 651.11</text>
+<text class="note" x="50" y="681" text-anchor="start">Red crosses mark ±150° rotary centers. Dashed CRT boxes show the canvas and nominal trace area.</text>
+</svg>

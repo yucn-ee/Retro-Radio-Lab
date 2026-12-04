@@ -1,0 +1,105 @@
+#game-host [data-faint] { opacity: .42; }
+
+#game-host #host-workshop-notebook:is(:hover, :focus-visible) .notebook-hit { opacity: .3; }
+#game-host .workshop[data-view="radio"] :is(#host-workshop-notebook, #host-bobo) { visibility: hidden; }
+#game-host .bench-receiver { position: relative; }
+#game-host .bench .bench-receiver { position: absolute; }
+#game-host .bench[data-compact] .bench-receiver { position: relative; }
+
+.game-engineering {
+  margin: .25rem auto 0;
+  width: fit-content;
+  padding: .16rem .48rem;
+  border-radius: .3rem;
+  background: #493350;
+  color: #f6ebdf;
+  font: 650 .8rem Nunito, sans-serif;
+}
+#game-host .bench-footer > #story-reading { position: static; translate: none; margin-inline: auto; }
+
+/* Storm is a top-layer reader, never a second document section below the bench. */
+#storm-dock { display: contents; }
+#storm-dock .storybook-player { position: fixed; inset: 0; width: 100%; height: 100dvh; }
+.game-engineering { max-width: calc(100vw - 1.5rem); overflow-wrap: anywhere; }
+
+.game-audio-status {
+  margin: .25rem auto;
+  max-width: min(42rem, calc(100vw - 2rem));
+  width: fit-content;
+  padding: .2rem .5rem;
+  border-radius: .4rem;
+  color: #514153;
+  background: #f3e9d8ed;
+  font: 650 .8rem/1.4 Nunito, sans-serif;
+  text-align: center;
+}
+
+/* Keep source labels and task feedback inside the existing mobile dialogue safe area. */
+#game-host #workshop #story-reading {
+  max-height: min(38dvh, calc(var(--reading-space) + 4rem));
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+}
+
+#bench-debug .game-engineering {
+  margin: 0;
+  width: auto;
+  max-width: 100%;
+  padding: .4rem 0 0;
+  color: var(--ink);
+  background: none;
+  font-size: .78rem;
+  line-height: 1.4;
+}
+
+.engineering-evidence summary { cursor: pointer; padding-block: .35rem; font-weight: 700; }
+.engineering-evidence pre { max-height: 28dvh; overflow: auto; margin: .25rem 0 0; font-size: .72rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.calibration-status { margin: .3rem auto 0; font: 650 .85rem/1.35 Nunito, sans-serif; text-align: center; color: #514153; }
+.measurement-help { position: absolute; inset: 100% 0 auto; margin: .45rem .35rem 0; padding: .4rem .65rem; border-radius: .6rem; color: #514153; background: #f3e9d8f2; font: 650 .9rem/1.4 Nunito, sans-serif; }
+.rotary-inline[data-locked="true"] .knob { opacity: .65; }
+@media (max-width: 1199px) {
+  #analyzer-panel:has(.measurement-help) .tuning-shortcuts { margin-top: 4rem; }
+}
+
+/* Keep the new reference legend inside the painted CRT opening. */
+#crt[data-many-traces] #crt-canvas { height: 65.5% !important; }
+#crt[data-many-traces] #crt-legend { top: 78.5% !important; height: 20.5% !important; font-size: .68rem; }
+
+/* Calibration feedback shares the existing reading safe area, never the painted face. */
+.calibration-feedback { padding: .55rem .8rem; border-radius: .8rem; background: #f3e9d8f5; color: #514153; font: 650 .9rem/1.45 Nunito, sans-serif; }
+.calibration-feedback .measurement-help { position: static; margin: 0; padding: 0; background: none; }
+.calibration-feedback p { margin: .25rem 0; }
+/* Pass-zone meters: thresholds come from the public task evaluators. */
+.cal-status { display: inline-block; padding: .05rem .5rem; border-radius: .4rem; font-size: .78rem; letter-spacing: .04em; background: #e4d6c1; }
+.cal-status[data-state="calibrated"] { background: #3f7a4d; color: #fff8ec; font-weight: 800; letter-spacing: .12em; }
+.cal-meters { list-style: none; margin: .2rem 0 .35rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .3rem .8rem; }
+.cal-meter-head, .cal-meter-foot { display: flex; justify-content: space-between; gap: .5rem; }
+.cal-meter-label { font-size: .8rem; }
+.cal-meter-value { font-variant-numeric: tabular-nums; font-weight: 800; white-space: nowrap; }
+.cal-meter-foot { font-size: .7rem; opacity: .85; }
+.cal-meter-bar { position: relative; height: .5rem; margin: .15rem 0; border-radius: .25rem; background: #d9c9b2; overflow: hidden; }
+.cal-meter-zone { position: absolute; top: 0; bottom: 0; background: #8fbf8f; }
+.cal-meter-mark { position: absolute; top: -.1rem; bottom: -.1rem; width: .2rem; margin-left: -.1rem; background: #514153; border-radius: .1rem; }
+.cal-meter-verdict { font-weight: 800; color: #9a4b2e; white-space: nowrap; }
+.cal-meter[data-ok="true"] .cal-meter-verdict { color: #3f7a4d; }
+.cal-check .cal-meter-foot { display: block; }
+/* Checking: the rows keep their size, but no old value, marker or verdict stays visible. */
+#calibration-checks[data-checking] :is(.cal-meter-value, .cal-meter-mark, .cal-meter-verdict, .cal-check .cal-meter-foot) { visibility: hidden; }
+#calibration-checks[data-checking] .cal-meter { opacity: .6; }
+.audition-controls { display: flex; gap: .4rem; flex-wrap: wrap; }
+#audition-status { font-size: .8rem; }
+#game-host #story-reading:has(.calibration-feedback:not([hidden])) #dialogue-sheet { display: none; }
+#game-host #workshop #story-reading:has(.calibration-feedback:not([hidden])) { max-height: 42dvh; overflow-y: auto; }
+#analyzer-title { visibility: hidden; }
+#host-workshop-notebook:disabled .notebook-hit { opacity: 0 !important; }
+@media (min-width: 1200px) {
+  #game-host .bench #story-reading:has(.calibration-feedback:not([hidden])) { position: relative; width: min(100%, 50rem); }
+  #game-host .bench #story-reading:has(.calibration-feedback:not([hidden])) .reading-tools {
+    position: absolute;
+    right: .45rem;
+    bottom: 1.9rem;
+  }
+  #game-host .bench .audition-controls { padding-inline-end: 13rem; }
+}
+@media (max-width: 600px) {
+  .calibration-feedback { font-size: .82rem; padding: .45rem .65rem; }
+}

@@ -1,0 +1,193 @@
+{
+  "scene": {
+    "size": [1670, 942],
+    "arrangement": "side-by-side",
+    "parts": {
+      "receiver": [0.1287425, 0.4819533, 0.3407186, 0.3399497],
+      "analyzer": [0.5550898, 0.3853503, 0.3856287, 0.4235809],
+      "bobo": [0.4736527, 0.7324841, 0.0778443, 0.1223219],
+      "notebook": [0.0353293, 0.7929936, 0.2550898, 0.1496815]
+    },
+    "notebookOutline": [[0.0047, 0.9433], [0.1784, 0.1277], [0.2864, 0.0284], [0.4437, 0.0213], [0.5751, 0.1489], [0.669, 0.0567], [0.8169, 0.0426], [0.9695, 0.1489], [0.9953, 0.2908], [0.9131, 0.9433], [0.4953, 0.9858], [0.0047, 0.9787]],
+    "boboHit": [0.11, 0.16, 0.74, 0.84]
+  },
+  "panels": {
+    "analyzer": {
+      "standard": {
+        "size": [1593, 987],
+        "parts": {
+          "name": [0.0615191, 0.1043566, 0.8600126, 0.0597771],
+          "crt": [0.0590082, 0.1864235, 0.8832392, 0.4427558],
+          "power": [0.0590082, 0.6676798, 0.1481481, 0.0992908],
+          "compare": [0.2234777, 0.6676798, 0.1412429, 0.0992908],
+          "hold": [0.3804143, 0.6676798, 0.1412429, 0.0992908],
+          "mode": [0.5486503, 0.6737589, 0.386064, 0.0840932],
+          "service": [0.0590082, 0.7963526, 0.8851224, 0.1205674]
+        }
+      },
+      "compact": {
+        "size": [720, 700],
+        "parts": {
+          "name": [0.055, 0.022, 0.88, 0.052],
+          "crt": [0.032, 0.087, 0.936, 0.48],
+          "power": [0.04, 0.587, 0.28, 0.124],
+          "compare": [0.36, 0.587, 0.28, 0.124],
+          "hold": [0.68, 0.587, 0.28, 0.124],
+          "mode": [0.04, 0.729, 0.92, 0.11],
+          "service": [0.04, 0.874, 0.92, 0.108]
+        }
+      }
+    }
+  },
+  "service": {
+    "detector-rc": [0.025, 0, 0.45, 1],
+    "audio-lpf": [0.51, 0, 0.46, 1]
+  },
+  "illustratedService": {
+    "detector-rc": [0, 0, 0.46, 1],
+    "audio-lpf": [0.46, 0, 0.54, 1]
+  },
+  "analyzerSprites": {
+    "key": { "size": [1774, 887], "crop": [113, 161, 1548, 564] },
+    "knob": { "size": [1254, 1254], "crop": [151, 167, 931, 931] },
+    "pivots": {
+      "detector-rc": [277.5, 844],
+      "audio-lpf": [925.5, 844]
+    }
+  },
+  "screen": {
+    "header": [0.035, 0.027, 0.93, 0.115],
+    "canvas": [0, 0.13, 1, 0.755],
+    "legend": [0.035, 0.885, 0.93, 0.105]
+  },
+  "rotaryFamilies": {
+    "inline": {
+      "maxWidthFraction": 0.33,
+      "maxHeightFraction": 0.94,
+      "minCssPx": 44,
+      "maxCssPx": 58
+    }
+  },
+  "rotaries": {
+    "detectorRcMs": {
+      "pivot": [0.19, 0.52],
+      "stopDegrees": 150
+    },
+    "audioLpfHz": {
+      "pivot": [0.19, 0.52],
+      "stopDegrees": 150
+    }
+  },
+  "indicators": {
+    "analyzerPowerLamp": [0.1, 0.42, 0.075, 0.16]
+  },
+  "reused": {
+    "workshop": {
+      "background": "service-bench-bg.png",
+      "size": [1670, 942]
+    },
+    "receiver": {
+      "artwork": "radio_static.png",
+      "size": [1670, 942],
+      "viewBox": [0, 0, 1672, 941],
+      "registrationSource": "src/game-preview/illustrations.ts",
+      "layers": [
+        "frequency_pointer.png",
+        "tuning_knob_marker.png",
+        "volume_knob_marker.png",
+        "signal_meter_needle.png",
+        "filter_seleted.png",
+        "power_pressed.png",
+        "tuned_on.png"
+      ]
+    },
+    "bobo": {
+      "directory": "src/game-preview/assets/bobo/optimized",
+      "registrationSource": "src/game-preview/bobo.ts"
+    }
+  },
+  "artLayers": [
+    {
+      "z": 0,
+      "file": "bench-analyzer-base.png",
+      "part": "analyzer.standard",
+      "transparent": true,
+      "purpose": "Single case including the lower receiver service bay"
+    },
+    {
+      "z": 0,
+      "file": "bench-analyzer-compact-base.png",
+      "part": "analyzer.compact",
+      "transparent": true,
+      "purpose": "Single handset case with the same controls"
+    },
+    {
+      "z": 1,
+      "file": "bench-crt-glass.png",
+      "part": "analyzer.crt",
+      "transparent": true,
+      "purpose": "Optional screen backing tint, scaled to the CRT opening"
+    },
+    {
+      "z": 2,
+      "file": null,
+      "part": "analyzer.crt",
+      "transparent": true,
+      "purpose": "Canvas plots, measurements and axes"
+    },
+    {
+      "z": 3,
+      "file": "bench-crt-bezel.png",
+      "part": "analyzer.crt",
+      "transparent": true,
+      "purpose": "Optional rim with a fully transparent screen interior"
+    },
+    {
+      "z": 4,
+      "file": "bench-knob-cap.png",
+      "part": "rotaries",
+      "transparent": true,
+      "purpose": "Reusable knob face with no direction mark"
+    },
+    {
+      "z": 5,
+      "file": "bench-knob-marker.png",
+      "part": "rotaries",
+      "transparent": true,
+      "purpose": "Separate rotating direction mark registered to the knob face"
+    },
+    {
+      "z": 5,
+      "file": "bench-key-up.png",
+      "part": "instrument buttons",
+      "transparent": true,
+      "purpose": "Default switch cap without text"
+    },
+    {
+      "z": 5,
+      "file": "bench-key-pressed.png",
+      "part": "instrument buttons",
+      "transparent": true,
+      "purpose": "Selected switch cap without text, using the same bounds as the default cap"
+    },
+    {
+      "z": 5,
+      "file": "bench-power-lamp.png",
+      "part": "analyzer.power",
+      "transparent": true,
+      "purpose": "Powered indicator within the power key"
+    },
+    {
+      "z": 6,
+      "file": null,
+      "part": "all interactive controls",
+      "transparent": true,
+      "purpose": "HTML labels, live values, focus and hit surfaces"
+    }
+  ],
+  "scopeAxisFont": {
+    "narrowCssPx": 12,
+    "wideCssPx": 14,
+    "breakpointCssPx": 395
+  }
+}

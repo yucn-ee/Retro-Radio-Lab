@@ -1,0 +1,291 @@
+@font-face {
+  font-family: "Storybook Nunito";
+  src: url("../game-preview/nunito-latin.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+.storybook-player,
+.storybook-preview {
+  --storybook-ink: #231c27;
+  --storybook-paper: #f3e7da;
+  --storybook-muted: #ccbbcd;
+  --storybook-line: #8f7b91;
+  --storybook-rose: #dbab9e;
+  color: var(--storybook-paper);
+  font-family: "Storybook Nunito", system-ui, sans-serif;
+}
+
+.storybook-player {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: var(--storybook-ink);
+  opacity: 0;
+  transition: opacity .45s ease, display .45s allow-discrete, overlay .45s allow-discrete;
+  outline: none;
+}
+
+.storybook-player[open] { opacity: 1; }
+
+@starting-style {
+  .storybook-player[open] { opacity: 0; }
+}
+
+.storybook-player::backdrop { background: #231c27b3; }
+.storybook-player [hidden] { display: none; }
+
+.storybook-page {
+  display: grid;
+  align-content: center;
+  gap: .55rem;
+  min-height: 100%;
+  width: min(100%, max(25rem, calc((100dvh - 16rem) * 16 / 9)));
+  margin: 0 auto;
+}
+
+.storybook-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .15rem .75rem;
+  padding-inline: .15rem;
+}
+
+.storybook-heading h2 {
+  margin: 0;
+  font: 400 clamp(1.3rem, 3vw, 2.25rem)/1.16 Georgia, serif;
+}
+
+.storybook-heading [data-progress] {
+  color: var(--storybook-muted);
+  font-size: .84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.storybook-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 0;
+  aspect-ratio: 16 / 9;
+  border-radius: .32rem;
+  background: #1a151e;
+}
+
+.storybook-player:not([data-photo]) .storybook-art { cursor: pointer; }
+
+.storybook-art > img,
+.storybook-placeholder {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.storybook-art > img {
+  display: block;
+  object-fit: contain;
+  animation: storybook-drift 32s ease-out both;
+}
+
+@keyframes storybook-drift {
+  from { transform: translate(-.35%, .15%) scale(.985); }
+  to { transform: none; }
+}
+
+.storybook-art::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: #1e192d;
+  opacity: 0;
+  transition: opacity .8s ease;
+  pointer-events: none;
+  content: "";
+}
+
+.storybook-art[data-storm-cut]::after { opacity: .52; }
+
+.storybook-placeholder {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: clamp(.5rem, 1.6vw, 1.2rem);
+  box-shadow: inset 0 0 0 1px #b79aa55e;
+  background: #493f54;
+  color: #faeee1;
+}
+
+.storybook-placeholder-mark {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: clamp(3rem, 13%, 8rem);
+  aspect-ratio: 5 / 4;
+  border: 1px solid #c39ba5;
+  border-radius: .12rem;
+}
+
+.storybook-placeholder-mark::before {
+  width: 63%;
+  aspect-ratio: 5 / 3;
+  background: #c39ba5;
+  clip-path: polygon(0 100%, 36% 30%, 53% 57%, 73% 22%, 100% 100%);
+  content: "";
+}
+
+.storybook-placeholder [data-placeholder] {
+  position: relative;
+  z-index: 2;
+  font-size: clamp(.64rem, 1.4vw, .88rem);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.storybook-panel {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .35rem .8rem;
+  min-height: 5.3rem;
+  color: var(--storybook-paper);
+  text-align: center;
+}
+
+.storybook-panel p { margin: 0 auto; }
+
+.storybook-panel [data-speaker] {
+  color: var(--storybook-rose);
+  font-size: .74rem;
+  font-weight: 800;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+.storybook-panel [data-caption] {
+  max-width: 48ch;
+  margin-top: .25rem;
+  font-size: clamp(1rem, 1.75vw, 1.3rem);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.storybook-actions,
+.storybook-turn,
+.storybook-sound {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .6rem;
+}
+
+.storybook-turn { margin-inline-start: auto; }
+.storybook-actions { align-items: flex-end; }
+
+.storybook-player button,
+.storybook-player summary,
+.storybook-preview button {
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: .4rem;
+  background: transparent;
+  color: inherit;
+  min-height: 44px;
+  font: 750 .88rem/1.2 "Storybook Nunito", system-ui, sans-serif;
+  padding: .52rem .8rem;
+  cursor: pointer;
+}
+
+.storybook-player button:hover,
+.storybook-player summary:hover,
+.storybook-preview button:hover { background: #ffffff19; }
+
+.storybook-player :is(button, summary, input):focus-visible,
+.storybook-preview button:focus-visible {
+  outline: 2px solid var(--storybook-rose);
+  outline-offset: 3px;
+}
+
+.storybook-player [data-continue],
+.storybook-preview .storybook-start {
+  background: var(--storybook-paper);
+  color: var(--storybook-ink);
+}
+
+.storybook-player [data-continue]:hover,
+.storybook-preview .storybook-start:hover { background: #ffece2; }
+.storybook-player [data-skip] { color: var(--storybook-muted); }
+
+.storybook-sound {
+  position: relative;
+  flex: 1;
+}
+
+.storybook-sound details { position: relative; }
+
+.storybook-sound summary {
+  display: list-item;
+  align-content: center;
+}
+
+.storybook-sound fieldset {
+  position: absolute;
+  z-index: 2;
+  inset-block-end: calc(100% + .3rem);
+  inset-inline-start: 0;
+  display: grid;
+  gap: .05rem;
+  width: max-content;
+  margin: 0;
+  padding: .4rem .7rem;
+  border: 1px solid var(--storybook-line);
+  border-radius: .4rem;
+  background: var(--storybook-ink);
+  color: var(--storybook-paper);
+  font-size: .85rem;
+}
+
+.storybook-sound label {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 44px;
+}
+
+.storybook-sound input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: #d8a5aa;
+}
+
+.storybook-sound [data-sound-status] {
+  flex: 1 0 100%;
+  color: var(--storybook-muted);
+  font-size: .78rem;
+}
+
+.storybook-sound [data-sound-status]:empty { display: none; }
+
+@media (max-width: 640px) {
+  .storybook-page { width: 100%; }
+  .storybook-panel { min-height: 6.4rem; padding-inline: .4rem; }
+  .storybook-sound { flex: 1 0 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .storybook-player, .storybook-art::after { transition: none; }
+  .storybook-art > img { animation: none; }
+}

@@ -8,6 +8,156 @@
   <body>
     <h1>AM Receiver Prototype (Milestone 1)</h1>
     <p id="status"></p>
+    <h2>Spectrum and tuning</h2>
+    <canvas id="spectrum" width="960" height="320"></canvas>
+    <p>
+      <button id="render-spectrum" type="button">Render spectrum</button>
+      <button id="tune-a" type="button">Tune A (8000 Hz)</button>
+      <button id="tune-b" type="button">Tune B (16000 Hz)</button>
+    </p>
+    <p>
+      <label for="bpf-center">Band-pass center (Hz)</label>
+      <input id="bpf-center" type="number" step="1" />
+      <button id="bpf-apply" type="button">Apply</button>
+      <span id="tuning-error" role="alert"></span>
+    </p>
+    <p id="tuning-readout"></p>
+    <h2>Run tests</h2>
+    <button id="run-tests" type="button">Run tests</button>
+    <button id="copy-report" type="button" disabled>Copy report</button>
+    <table id="results-table" border="1">
+      <thead>
+        <tr>
+          <th>Test</th>
+          <th>Metric</th>
+          <th>Value</th>
+          <th>Unit</th>
+          <th>Threshold</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <pre id="run-tests-result"></pre>
+    <h2>Temporary checks</h2>
+    <button id="synthesis-check" type="button">Synthesis check</button>
+    <pre id="synthesis-result"></pre>
+    <button id="bpf-check" type="button">BPF check (tuned A)</button>
+    <pre id="bpf-result"></pre>
+    <button id="receiver-check" type="button">Receiver taps check (tuned A)</button>
+    <pre id="receiver-result"></pre>
+    <p>Playback (click only). Expected: tuned A plays the 1 kHz tone, tuned B the 1.4 kHz tone.</p>
+    <button id="play-a" type="button">Play tuned A</button>
+    <button id="play-b" type="button">Play tuned B</button>
+    <pre id="playback-result"></pre>
+    <h2>Speech listening test</h2>
+    <p>
+      Qualitative only. Speech is band-limited to 1.7 kHz, so it sounds muffled by design. Station B
+      (1.4 kHz tone) is present as the interferer. The reference button plays the band-limited clip
+      directly and is not demodulated.
+    </p>
+    <button id="speech-ref" type="button">Play reference (band-limited, not demodulated)</button>
+    <button id="speech-a" type="button">Play demodulated, tuned to A</button>
+    <button id="speech-b" type="button">Play demodulated, tuned to B</button>
+    <p id="speech-status"></p>
+    <pre id="speech-result"></pre>
+    <button id="ct1-check" type="button">Core Test 1 (carrier and sidebands)</button>
+    <pre id="ct1-result"></pre>
+    <button id="ct2-check" type="button">Core Test 2 (recovery quality)</button>
+    <pre id="ct2-result"></pre>
+    <button id="ct3-check" type="button">Core Test 3 (passband, ACR, DIR)</button>
+    <pre id="ct3-result"></pre>
+    <h2>IIRFilterNode vs analytic response (receiver-mvp-dsp 10.2)</h2>
+    <p>
+      Compares each band-pass cascade (WIDE/MED/NARROW at 8000 and 16000 scaled Hz, plus clamped WIDE at
+      6000 and 18000) built from IIRFilterNodes with the analytic response on a 5 Hz grid. No sound.
+    </p>
+    <button id="iir-check" type="button">IIRFilterNode response check</button>
+    <pre id="iir-result"></pre>
+    <h2>Receiver_Core (receiver-mvp-dsp)</h2>
+    <section id="receiver-core">
+      <p>
+        Offline renders on commit only (Render button). Volume is cue playback gain only. Axis
+        "Simulated RF (scaled Hz)" is the scaled DSP plan, not a real RF frequency; "Dial kHz" is the
+        game dial. Cues do not follow the dial.
+      </p>
+      <p>
+        <label><input id="rc-power" type="checkbox" /> Power</label>
+        <label for="rc-dial">Dial kHz</label>
+        <input id="rc-dial" type="number" min="600" max="1600" step="1" />
+        <label for="rc-rf">RF bandwidth</label>
+        <select id="rc-rf">
+          <option value="wide">WIDE (14000 Hz)</option>
+          <option value="medium">MED (5000 Hz)</option>
+          <option value="narrow">NARROW (3000 Hz)</option>
+        </select>
+        <label for="rc-antenna">Antenna angle (deg)</label>
+        <input id="rc-antenna" type="number" min="0" max="179" step="1" />
+        <label for="rc-volume">Volume</label>
+        <input id="rc-volume" type="range" min="0" max="1" step="0.01" />
+        <output id="rc-volume-out"></output>
+        <button id="rc-render" type="button">Render</button>
+      </p>
+      <p>
+        <label for="rc-detector-mode">Detector</label>
+        <select id="rc-detector-mode">
+          <option value="ideal">ideal (Milestone 1 rectifier)</option>
+          <option value="rc">rc (RC detector)</option>
+        </select>
+        <label><input id="rc-service" type="checkbox" /> Service_Mode (test signal only, no antenna/noise)</label>
+        <label for="rc-tau">Tau (us, log 20-2000)</label>
+        <input id="rc-tau" type="range" min="0" max="1000" step="1" />
+        <output id="rc-tau-out"></output>
+      </p>
+      <p>
+        <label for="rc-cutoff">Audio low-pass cutoff (Hz, 1200-6000; rc mode)</label>
+        <input id="rc-cutoff" type="range" min="1200" max="6000" step="25" />
+        <output id="rc-cutoff-out"></output>
+        <label><input id="rc-task-e" type="checkbox" /> Task E: broadcast check includes the audio low-pass</label>
+      </p>
+      <p id="rc-status"></p>
+      <p id="rc-error" role="alert"></p>
+      <canvas id="rc-spectrum" width="960" height="320"></canvas>
+      <p id="rc-spectrum-caption"></p>
+      <canvas id="rc-response" width="960" height="320"></canvas>
+      <p id="rc-response-caption"></p>
+      <p id="rc-offset"></p>
+      <p id="rc-reception"></p>
+      <h3>Detector traces (rc mode)</h3>
+      <canvas id="rc-trace-raw" width="960" height="200"></canvas>
+      <p id="rc-trace-raw-caption"></p>
+      <canvas id="rc-trace-judged" width="960" height="200"></canvas>
+      <p id="rc-trace-judged-caption"></p>
+      <p id="rc-detector-raw"></p>
+      <p id="rc-detector-judged"></p>
+      <p id="rc-detector-broadcast"></p>
+      <h3>Audio low-pass (rc mode, Task E)</h3>
+      <canvas id="rc-audio-spectrum" width="960" height="280"></canvas>
+      <p id="rc-audio-spectrum-caption"></p>
+      <p id="rc-audio-metrics"></p>
+      <p>
+        <button id="rc-cue-whistle" type="button">Audition rx.whistle.1090</button>
+        <button id="rc-cue-station" type="button">Audition rx.station.id</button>
+        <button id="rc-cue-static" type="button">Audition DSP static</button>
+        <button id="rc-stop-cues" type="button">Stop cues</button>
+      </p>
+      <p id="rc-cue-status"></p>
+    </section>
+    <h2>Preview render latency (task 10.3)</h2>
+    <section id="latency">
+      <p>
+        Times the same offline render as the Render button (1 s long) for dial 1080 MED, 1090 WIDE and
+        off-band 1085. The first run per state is a warm-up and is excluded. No sound.
+      </p>
+      <p>
+        <label for="latency-runs">Runs per state</label>
+        <input id="latency-runs" type="number" min="1" max="100" step="1" value="10" />
+        <button id="latency-run" type="button">Measure preview render latency</button>
+        <button id="latency-copy" type="button" disabled>Copy JSON</button>
+      </p>
+      <p id="latency-status"></p>
+      <pre id="latency-result"></pre>
+    </section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -24,6 +24,507 @@
         "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
         "timestamp": 1795079568599
       }
+    ],
+    "1.3 Frequency plan constants": [
+      {
+        "executionId": "1bf07300-755d-4963-ace3-d1612e8151ca",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795081985957
+      },
+      {
+        "executionId": "1bf07300-755d-4963-ace3-d1612e8151ca",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795082088942
+      }
+    ],
+    "1. Project setup": [
+      {
+        "executionId": "1bf07300-755d-4963-ace3-d1612e8151ca",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795082089033
+      }
+    ],
+    "2.1 Implement `src/state/receiverState.ts`": [
+      {
+        "executionId": "85a3bff8-2682-4f26-89a1-afb17abdc751",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795083380961
+      },
+      {
+        "executionId": "85a3bff8-2682-4f26-89a1-afb17abdc751",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795083509902
+      }
+    ],
+    "2.2 Example unit tests for Receiver_State": [
+      {
+        "executionId": "86a9f49f-0550-4180-9d62-5939519603f9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795083679974
+      },
+      {
+        "executionId": "86a9f49f-0550-4180-9d62-5939519603f9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795084599761
+      }
+    ],
+    "2. Receiver_State": [
+      {
+        "executionId": "86a9f49f-0550-4180-9d62-5939519603f9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795084599850
+      }
+    ],
+    "3.1 Implement `src/dsp/sos.ts`": [
+      {
+        "executionId": "73c022fa-869b-467e-bc8d-3238b3235993",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795084920148
+      },
+      {
+        "executionId": "73c022fa-869b-467e-bc8d-3238b3235993",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795085168324
+      }
+    ],
+    "3.2 Unit tests for the filter designs": [
+      {
+        "executionId": "c929adbd-e62c-4a9f-806b-b599d470e014",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795085350549
+      },
+      {
+        "executionId": "c929adbd-e62c-4a9f-806b-b599d470e014",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795086248066
+      }
+    ],
+    "3. SOS filter design module": [
+      {
+        "executionId": "c929adbd-e62c-4a9f-806b-b599d470e014",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795086248144
+      }
+    ],
+    "4.1 Implement `src/audio/offline.ts`": [
+      {
+        "executionId": "063ee702-96fb-4643-b76e-ad90e1a32673",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795086502138
+      },
+      {
+        "executionId": "063ee702-96fb-4643-b76e-ad90e1a32673",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795086531575
+      },
+      {
+        "executionId": "94956283-e689-4454-aea9-4aaf6f527e10",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795089376972
+      },
+      {
+        "executionId": "94956283-e689-4454-aea9-4aaf6f527e10",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795089815407
+      }
+    ],
+    "4.2 Unit tests for helpers": [
+      {
+        "executionId": "e817fe72-2ba9-49ad-ae09-47f4a2b2544a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795090099180
+      },
+      {
+        "executionId": "e817fe72-2ba9-49ad-ae09-47f4a2b2544a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795090339121
+      }
+    ],
+    "4. Offline render helpers": [
+      {
+        "executionId": "e817fe72-2ba9-49ad-ae09-47f4a2b2544a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795090339207
+      }
+    ],
+    "5.1 Implement `src/audio/synthesis.ts`": [
+      {
+        "executionId": "fda40d68-0957-4f27-be49-02c178e14aa9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795116630865
+      },
+      {
+        "executionId": "fda40d68-0957-4f27-be49-02c178e14aa9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795118165712
+      }
+    ],
+    "5.2 Unit tests for station configuration": [
+      {
+        "executionId": "1093b904-7abf-4ef6-ba06-f450f9e17fac",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795118344872
+      },
+      {
+        "executionId": "1093b904-7abf-4ef6-ba06-f450f9e17fac",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795118692034
+      }
+    ],
+    "5.3 Temporary console check from the page": [
+      {
+        "executionId": "f03ab335-69a9-4fd6-b2fe-ecc4b32be06d",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795119154047
+      },
+      {
+        "executionId": "d70e4788-a771-48d9-89c0-15eeb83ca3b8",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795120408379
+      }
+    ],
+    "5. AM signal synthesis": [
+      {
+        "executionId": "d70e4788-a771-48d9-89c0-15eeb83ca3b8",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795120408487
+      }
+    ],
+    "6.1 Bandpass filter graph in `src/audio/receiver.ts`": [
+      {
+        "executionId": "3031b5ad-6ed0-4b51-8340-298c628acce3",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795120760300
+      },
+      {
+        "executionId": "41da2d31-2ae0-4385-acc8-b8dec0ef70a4",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795149858738
+      }
+    ],
+    "9.1 FFT and DFT modules": [
+      {
+        "executionId": "278ab49c-f909-4b6e-9510-687719aa90f8",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795156885818
+      }
+    ],
+    "12.1 Spectrum drawing helpers and canvas view": [
+      {
+        "executionId": "278ab49c-f909-4b6e-9510-687719aa90f8",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795156885934
+      }
+    ],
+    "13.2 Listening log template": [
+      {
+        "executionId": "278ab49c-f909-4b6e-9510-687719aa90f8",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795156886017
+      }
+    ],
+    "6.2 Envelope detector graph and taps in `src/audio/receiver.ts`": [
+      {
+        "executionId": "227dcd75-98d0-4ed3-adb1-0f66278fddfb",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795157186987
+      },
+      {
+        "executionId": "a817bd21-a4f5-4415-a491-735c21c9730d",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795157804181
+      }
+    ],
+    "6.3 Normalisation function, tests and page logging": [
+      {
+        "executionId": "a73aa30b-3eb1-4caf-9be6-15705ea3ab63",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795158133872
+      },
+      {
+        "executionId": "8a2cfd1f-a69a-4f46-8abb-d215a7f660fb",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795177559151
+      }
+    ],
+    "6. Bandpass filter and envelope detector graph": [
+      {
+        "executionId": "8a2cfd1f-a69a-4f46-8abb-d215a7f660fb",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795177559272
+      }
+    ],
+    "7.1 Implement `src/audio/player.ts` and Play buttons": [
+      {
+        "executionId": "f873c3fd-d363-4dd3-b46e-263c789be431",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795179496808
+      },
+      {
+        "executionId": "2a603e70-edb0-4890-bf2f-944430051da0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795182964097
+      }
+    ],
+    "7.2 Developer step: listening confirmation": [
+      {
+        "executionId": "a643a3c5-1045-4327-8803-fc3d39ca571a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795184570192
+      }
+    ],
+    "7. Real audio playback": [
+      {
+        "executionId": "a643a3c5-1045-4327-8803-fc3d39ca571a",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795184570294
+      }
+    ],
+    "8. Checkpoint - Playback works": [
+      {
+        "executionId": "c0987c52-0b1e-4925-b16c-ed00f83d245b",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795414142415
+      },
+      {
+        "executionId": "c0987c52-0b1e-4925-b16c-ed00f83d245b",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795414180714
+      }
+    ],
+    "9.2 SINAD, THD and NRE in `src/verify/metrics.ts`": [
+      {
+        "executionId": "7a222235-1eb0-4d72-85f8-1a3c078b6d7c",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795414546168
+      },
+      {
+        "executionId": "7a222235-1eb0-4d72-85f8-1a3c078b6d7c",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795414848292
+      }
+    ],
+    "9.3 ACR, DIR and classification in `src/verify/metrics.ts`": [
+      {
+        "executionId": "e3dd8e52-2fb3-42c5-b8f9-26a4966de7d2",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795415077852
+      },
+      {
+        "executionId": "e3dd8e52-2fb3-42c5-b8f9-26a4966de7d2",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795415294997
+      }
+    ],
+    "9. Measurement primitives": [
+      {
+        "executionId": "e3dd8e52-2fb3-42c5-b8f9-26a4966de7d2",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795415295110
+      }
+    ],
+    "10.1 Core Test 1: carrier and sidebands": [
+      {
+        "executionId": "1d5e7e41-ebac-4232-a6e2-76b030c5470d",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795415447696
+      },
+      {
+        "executionId": "1bf2a3b2-d55e-4e85-8171-2af4f24234ca",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795416775161
+      },
+      {
+        "executionId": "588f1052-2e9c-4b05-8c08-47e86999fed0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795422481035
+      },
+      {
+        "executionId": "39dabd27-dd0b-4179-af1c-3da4cff74386",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795423653626
+      },
+      {
+        "executionId": "39dabd27-dd0b-4179-af1c-3da4cff74386",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424223963
+      },
+      {
+        "executionId": "348f070f-ac3f-417b-845a-8a103efcd7e0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424854687
+      }
+    ],
+    "10.2 Core Test 2: recovery quality": [
+      {
+        "executionId": "1bf2a3b2-d55e-4e85-8171-2af4f24234ca",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795416775252
+      },
+      {
+        "executionId": "e1e396dd-d8bf-4d58-9044-3e5ba22e2ce9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795419585689
+      },
+      {
+        "executionId": "588f1052-2e9c-4b05-8c08-47e86999fed0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795422481133
+      },
+      {
+        "executionId": "39dabd27-dd0b-4179-af1c-3da4cff74386",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795423653726
+      },
+      {
+        "executionId": "39dabd27-dd0b-4179-af1c-3da4cff74386",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424224158
+      },
+      {
+        "executionId": "348f070f-ac3f-417b-845a-8a103efcd7e0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424855461
+      }
+    ],
+    "10.3 Core Test 3: passband, ACR and DIR": [
+      {
+        "executionId": "e1e396dd-d8bf-4d58-9044-3e5ba22e2ce9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795419585796
+      },
+      {
+        "executionId": "588f1052-2e9c-4b05-8c08-47e86999fed0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795422480892
+      },
+      {
+        "executionId": "588f1052-2e9c-4b05-8c08-47e86999fed0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795422860191
+      },
+      {
+        "executionId": "39dabd27-dd0b-4179-af1c-3da4cff74386",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795423653794
+      },
+      {
+        "executionId": "39dabd27-dd0b-4179-af1c-3da4cff74386",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424224436
+      },
+      {
+        "executionId": "348f070f-ac3f-417b-845a-8a103efcd7e0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424856437
+      }
+    ],
+    "10.4 Reproducibility check and structured report": [
+      {
+        "executionId": "39dabd27-dd0b-4179-af1c-3da4cff74386",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795423653867
+      },
+      {
+        "executionId": "348f070f-ac3f-417b-845a-8a103efcd7e0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424856923
+      }
+    ],
+    "10.5 Developer step: run the core tests in a local browser": [
+      {
+        "executionId": "348f070f-ac3f-417b-845a-8a103efcd7e0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424857739
+      }
+    ],
+    "10. Core verifications": [
+      {
+        "executionId": "348f070f-ac3f-417b-845a-8a103efcd7e0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795424857850
+      }
+    ],
+    "11. Checkpoint - Core verifications": [
+      {
+        "executionId": "75e10877-2fce-4775-b4f0-33d3fc0b5a02",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795425443870
+      },
+      {
+        "executionId": "75e10877-2fce-4775-b4f0-33d3fc0b5a02",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795425510715
+      }
+    ],
+    "12.2 Controls wiring in `src/main.ts` and `index.html`": [
+      {
+        "executionId": "f9a613ee-77d4-461b-85d5-aca51ba1388f",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795426822441
+      },
+      {
+        "executionId": "30caca8f-d5b7-4532-8edb-4a77085e41ee",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795432302307
+      }
+    ],
+    "12. FFT spectrum view and simple UI": [
+      {
+        "executionId": "30caca8f-d5b7-4532-8edb-4a77085e41ee",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795432302397
+      }
+    ],
+    "13.1 Render P and speech run in `src/audio/speech.ts`": [
+      {
+        "executionId": "3372c803-535a-4dbc-ab4e-2668fc0635b0",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795434664025
+      },
+      {
+        "executionId": "1d09d21c-0937-4d92-84c8-cbe22fcd8362",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795435531976
+      }
+    ],
+    "13.3 Developer step (BLOCKED until the developer confirms source and licence): add the speech clip": [
+      {
+        "executionId": "d1ede85b-6238-45f6-885b-4d1cdd8c73ad",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795436242973
+      },
+      {
+        "executionId": "89bd3f3e-5eec-4546-b91c-3308423c53b9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795437858414
+      }
+    ],
+    "13.4 Developer step: perform the listening test and record the result": [
+      {
+        "executionId": "89bd3f3e-5eec-4546-b91c-3308423c53b9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795437858941
+      }
+    ],
+    "13. Speech listening test": [
+      {
+        "executionId": "89bd3f3e-5eec-4546-b91c-3308423c53b9",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795437858999
+      }
+    ],
+    "14. Final checkpoint - Milestone 1 complete": [
+      {
+        "executionId": "e8e7753b-3410-4ae1-be5a-49d901c92343",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795442061695
+      },
+      {
+        "executionId": "e8e7753b-3410-4ae1-be5a-49d901c92343",
+        "chatSessionId": "sess_21c568a6-aa14-4f97-a558-6d72601d79f4",
+        "timestamp": 1795442122536
+      }
     ]
   }
 }
